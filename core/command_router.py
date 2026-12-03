@@ -13,14 +13,14 @@ All natural language => NO hardcoded sites/apps => dynamic type detection.
 """
 
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Dict, List, Optional
 
 from utils.logger import get_logger
 from core.command_spec import COMMAND_SPEC
 from core.network_spec import NETWORK_SPEC
 from core.command_parser import normalize, split_multi_step, session
-from core.app_names import resolve_app
+from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
 from skills import match_skill
@@ -213,6 +213,42 @@ def _match_network_command(normalized: str) -> Dict | None:
 # SINGLE-STEP ROUTER (internal)
 # -------------------------------------------------
 
+_TARGET_REFERENCE = re.compile(
+    r"(?P<verb>open|launch|start|close|terminate|kill|exit|stop)\s+"
+    r"(?P<reference>it|this|that|(?:(?:the|my|this|that|a|an)\s+)?"
+    r"(?:(?:other|previous|different|usual)\s+)?"
+    r"(?:one|app|application|program|process|browser|editor|page|website|document|file))"
+    r"[.!?]?"
+)
+
+
+def target_reply(operation: str, reply: str) -> dict | None:
+    """Bind a concrete answer without reinterpreting the answer as command syntax."""
+    value = reply.strip()
+    name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip()
+    replacement = re.fullmatch(r"(open|launch|start|close|terminate) (.+?) instead[.!]?", name)
+    if replacement and is_known_app(replacement[2]):
+        operation = "close" if replacement[1] in {"close", "terminate"} else "open"
+        name = replacement[2]
+    if is_known_app(name):
+        if operation == "close":
+            return _build("kill_process", resolve_app(name), f"Closing {name}")
+        return _build("open_app", name, f"Opening {name}")
+    if operation == "open":
+        if value.lower().startswith(("https://", "http://")):
+            return _build("open_url", value, "Opening the supplied URL")
+        if Path(value).is_absolute() or PureWindowsPath(value).is_absolute():
+            return _build("open_dynamic", value, "Opening the supplied path", {"resolved_type": "file"})
+    if re.fullmatch(r"(?:yes|ok(?:ay)?|it|(?:this|that|the other|the same)(?: one)?)", name):
+        return _clarify_target(operation)
+    return None
+
+
+def _clarify_target(operation: str) -> dict:
+    question = "Which application should I close?" if operation == "close" else "Which application, file or URL should I open?"
+    return _build("clarify", "", question, {"operation": operation})
+
+
 def route_step(normalized: str, current_app: str | None = None) -> Dict:
     """Route a single normalized command string. Used internally by route_command."""
 
@@ -235,8 +271,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
 
-    if re.fullmatch(r"(?:open|launch|start) (?:it|this|that|this one|that one)", normalized):
-        return _build("clarify", "", "Which application, file or URL should I open?")
+    reference = _TARGET_REFERENCE.fullmatch(normalized)
+    if reference:
+        closing = reference["verb"] in {"close", "terminate", "kill", "exit", "stop"}
+        if closing and current_app and reference["reference"] in {"it", "this", "that", "this app", "that app"}:
+            return _build("kill_process", current_app, f"Closing {current_app}")
+        return _clarify_target("close" if closing else "open")
 
     # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
     skill_match = match_skill(normalized)
@@ -363,7 +403,7 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         target = close_match.group(1).strip()
         if target in {"it", "this", "that", "this app", "that app"}:
             if not current_app:
-                return _build("clarify", "", "Which application should I close?")
+                return _clarify_target("close")
             target = current_app
         
         exe = resolve_app(target)

@@ -25,7 +25,7 @@ from typing import Optional, List
 
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
-from core.command_router import route_command, route_step
+from core.command_router import route_command, route_step, target_reply
 from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
 from core.startup import start_startup_sequence
@@ -333,9 +333,12 @@ class JarvisApp:
             from automation.planner import _is_conversational, _ACTION_PREFIXES
             is_conversational_cmd = _is_conversational(raw_text)
             
-            route_result = route_command(text, context=self._context)
+            source = payload.get("source", "text")
+            pending_operation = self._context.take_target_question(source)
+            answer = target_reply(pending_operation, raw_text) if pending_operation else None
+            route_result = answer or route_command(text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
-            use_router = any(step["action"] in {"clarify", "kill_process", "stop"} for step in routed)
+            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop"} for step in routed)
             is_quick = not is_conversational_cmd and (
                 any(text.startswith(prefix) for prefixes in _ACTION_PREFIXES for prefix in prefixes)
                 or text.startswith("download ")
@@ -354,7 +357,6 @@ class JarvisApp:
                 # The immediate_ack above is sufficient for perceived responsiveness.
 
             # -- [INPUT] --------------------------------------
-            source = payload.get("source", "text")
             if config.LOG_COMMAND_TEXT:
                 logger.info("[INPUT] source=%s text=%r", source, text)
             else:
@@ -495,6 +497,7 @@ class JarvisApp:
                     session.record(action, target, app=self._context.current_app)
 
             if action == "clarify":
+                self._context.ask_for_target(extra.get("operation"), source)
                 result.update({"success": False, "status": "clarification_required"})
             if action == "noop":
                 result.update({"success": False, "status": "not_executed", "message": "No action was requested."})
@@ -623,6 +626,7 @@ class JarvisApp:
                 outcome, ai_steps = self._handle_unknown(parts[index] if len(parts) == len(steps) else text, planned)
                 interaction_steps.extend(ai_steps)
             elif action == "clarify":
+                self._context.ask_for_target(extra.get("operation"), payload.get("source", "text"))
                 outcome = {"success": False, "status": "clarification_required", "message": planned["message"]}
             elif action == "noop":
                 outcome = {"success": False, "status": "not_executed", "message": "No action to execute."}
