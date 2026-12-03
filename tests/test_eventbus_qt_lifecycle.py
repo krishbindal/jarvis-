@@ -48,6 +48,7 @@ class EventBusLifecycleTests(unittest.TestCase):
 class QtLifecycleTests(unittest.TestCase):
     def test_windows_unregister_handlers_and_stop_all_timers(self):
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtCore import QCoreApplication, QEvent
         from PySide6.QtWidgets import QApplication
         from ui.main_window import JarvisWindow
         from ui.overlay import JarvisOverlay
@@ -81,6 +82,9 @@ class QtLifecycleTests(unittest.TestCase):
         self.assertEqual(len(bus._handlers.get("action_approval_requested", [])), 0)
         self.assertEqual(len(bus._handlers.get("proactive_notification", [])), 0)
         bus.emit("command_result", {"message": "After close"})  # No stale slots
+        overlay.deleteLater()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.quit()
 
 

@@ -7,7 +7,6 @@ import time
 from typing import Callable, Optional
 
 import numpy as np
-import sounddevice as sd
 
 import config
 from utils import EventBus
@@ -46,7 +45,7 @@ class ClapDetector:
         self.device = device
 
         self._running = threading.Event()
-        self._stream: Optional[sd.InputStream] = None
+        self._stream = None
         self._first_clap_ts: Optional[float] = None
         self._last_trigger_ts: float = 0.0
         self._above_threshold = False
@@ -69,6 +68,8 @@ class ClapDetector:
         self._above_threshold = False
         print(f"Calibrating ambient noise for {self.calibration_seconds:.1f}s...")
         try:
+            import sounddevice as sd
+
             stream = sd.InputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.chunk_size,

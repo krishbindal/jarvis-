@@ -34,3 +34,14 @@ Do **not** call the project 9/10, production-ready, reliable in every environmen
 ## Version provenance
 
 The direct dependency pins were extracted from the `Successfully installed` record of the successful Windows CI run [44939263779](https://github.com/krishbindal/jarvis-/actions/runs/44939263779) at commit `3aef16dfe1a45f1aa0771cfc93405801653435b7`. The new workflow re-tests the pinned environment and captures the full resolved list in a build artifact.
+
+## Reproduce the offline checks
+
+From the repository root in the configured Python environment, run
+`python -m unittest discover -s tests -v` and check the process exit code
+as well as the unittest summary. Then run
+`python scripts/ci_headless_benchmark.py` for Qt startup timing and RSS.
+The planner regression cases in `tests/test_planner_context_evidence.py`
+exercise empty permissions, step budgets, duplicate tool requests, malformed
+arguments and failed follow-up actions using fixed inputs. They require no
+provider credentials. Live model planning quality needs separate measurement.

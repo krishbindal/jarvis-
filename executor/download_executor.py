@@ -93,7 +93,6 @@ def download_file(url: str) -> Dict:
     if error:
         return {"success": False, "status": "invalid_url", "message": error}
 
-    DEFAULT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
     temp_path = None
     current = url
     try:
@@ -111,6 +110,7 @@ def download_file(url: str) -> Dict:
                     declared = int(response.headers.get("Content-Length", "0") or "0")
                     if declared > MAX_DOWNLOAD_BYTES:
                         return {"success": False, "status": "too_large", "message": "Download exceeds the configured size limit."}
+                    DEFAULT_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
                     fd, name = tempfile.mkstemp(prefix=".jarvis-", suffix=".part", dir=DEFAULT_DOWNLOAD_DIR)
                     temp_path = Path(name)
                     total = 0

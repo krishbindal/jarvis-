@@ -7,8 +7,9 @@ import threading
 import time
 import os
 import psutil
-import win32gui
-import win32process
+if os.name == "nt":
+    import win32gui
+    import win32process
 import ctypes
 from typing import Optional, List
 from utils.logger import get_logger
@@ -57,11 +58,11 @@ class SystemMonitor:
             return
             
         try:
-            # Check C:\ on Windows
-            usage = psutil.disk_usage('C:\\')
+            drive = os.path.abspath(os.sep)
+            usage = psutil.disk_usage(drive)
             if usage.percent > 90.0:
                 free_gb = usage.free / (1024**3)
-                msg = f"Sir, drive C is nearly full ({free_gb:.1f} GB remaining). Shall I perform a system cleanup to free up space?"
+                msg = f"Sir, drive {drive} is nearly full ({free_gb:.1f} GB remaining). Shall I perform a system cleanup to free up space?"
                 self._events.emit("proactive_suggestion", msg)
                 logger.warning(f"[ARMOR] Low disk space: {usage.percent}%")
             self._last_disk_check = now
@@ -70,6 +71,8 @@ class SystemMonitor:
 
     def _check_app_health(self) -> None:
         """Detect unresponsive application windows."""
+        if os.name != "nt":
+            return
         hwnds: List[int] = []
         def callback(hwnd, extra):
             if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd):
