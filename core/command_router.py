@@ -20,7 +20,9 @@ from utils.logger import get_logger
 from core.command_spec import COMMAND_SPEC
 from core.network_spec import NETWORK_SPEC
 from core.command_parser import normalize, split_multi_step, session
+from core.app_names import resolve_app
 from core.command_cache import route_cache
+from core.context_state import ContextState
 from skills import match_skill
 
 logger = get_logger(__name__)
@@ -69,36 +71,6 @@ _FILE_EXTS = (
     ".exe", ".bat", ".msi", ".sh",
     ".log", ".ini", ".cfg", ".conf", ".env",
 )
-
-_APP_MAP = {
-    "chrome":   "chrome",
-    "edge":     "msedge",
-    "firefox":  "firefox",
-    "brave":    "brave",
-    "opera":    "opera",
-    "vscode":   "code",
-    "vs code":  "code",
-    "visual studio code": "code",
-    "notepad":  "notepad",
-    "notepad++": "notepad++",
-    "explorer": "explorer",
-    "file explorer": "explorer",
-    "cmd":      "cmd",
-    "terminal": "wt",
-    "powershell": "powershell",
-    "word":     "winword",
-    "excel":    "excel",
-    "powerpoint": "powerpnt",
-    "discord":  "discord",
-    "spotify":  "spotify",
-    "steam":    "steam",
-    "vlc":      "vlc",
-    "obs":      "obs64",
-    "task manager": "taskmgr",
-    "calculator": "calc",
-    "settings": "ms-settings:",
-    "paint":    "mspaint",
-}
 
 _MEDIA_KEYWORDS = {
     "play": "play", "pause": "pause", "stop": "stop",
@@ -163,8 +135,7 @@ def _resolve_folder(target: str) -> str:
     return _FOLDER_MAP.get(t, target)
 
 
-def _resolve_app(app_name: str) -> str:
-    return _APP_MAP.get(app_name.lower().strip(), app_name.lower().strip())
+
 
 
 # -------------------------------------------------
@@ -242,9 +213,11 @@ def _match_network_command(normalized: str) -> Dict | None:
 # SINGLE-STEP ROUTER (internal)
 # -------------------------------------------------
 
-def _route_single(normalized: str) -> Dict:
+def route_step(normalized: str, current_app: str | None = None) -> Dict:
     """Route a single normalized command string. Used internally by route_command."""
 
+    if current_app:
+        current_app = resolve_app(current_app)
     if not normalized:
         return _build("noop", "", "Empty command.")
 
@@ -261,6 +234,9 @@ def _route_single(normalized: str) -> Dict:
     # -- 1.2. Stop / Cancel (High Priority Reset) --------------
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
+
+    if re.fullmatch(r"(?:open|launch|start) (?:it|this|that|this one|that one)", normalized):
+        return _build("clarify", "", "Which application, file or URL should I open?")
 
     # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
     skill_match = match_skill(normalized)
@@ -308,10 +284,7 @@ def _route_single(normalized: str) -> Dict:
         target = open_with.group(1).strip()
         app = open_with.group(2).strip()
         ttype = _classify_target(target)
-        exe = _resolve_app(app)
-
-        # Record app for context awareness
-        session.record("open_dynamic", target, app=exe)
+        exe = resolve_app(app)
 
         if ttype in ("url", "unknown"):
             url = _resolve_url(target)
@@ -336,14 +309,13 @@ def _route_single(normalized: str) -> Dict:
         ttype = _classify_target(target)
 
         # Context awareness: if last command was a browser, reuse it
-        ctx_app = session.get_context_app()
+        ctx_app = current_app if current_app in {"chrome", "msedge", "firefox", "brave", "opera", "code", "explorer"} else None
 
         if ttype == "url":
             url = _resolve_url(target)
             extra = {"resolved_type": "url"}
             if ctx_app and ctx_app in ("chrome", "msedge", "firefox", "brave"):
                 extra["app"] = ctx_app
-            session.record("open_dynamic", target)
             return _build("open_dynamic", url, f"Opening {target}", extra=extra)
         elif ttype == "file":
             extra = {"resolved_type": "file"}
@@ -354,7 +326,6 @@ def _route_single(normalized: str) -> Dict:
             return _build("open_folder", _resolve_folder(target), f"Opening {target}")
         else:
             # Unknown: treat as app launch
-            session.record("open_app", target, app=_resolve_app(target))
             return _build("open_app", target, f"Opening {target}")
 
     # -- 9. Media Controls -------------------------------------
@@ -390,11 +361,12 @@ def _route_single(normalized: str) -> Dict:
     close_match = re.match(r"^(?:close|kill|stop|terminate|exit)\s+(?:the\s+)?(?:app|application|process|program)?\s*(.+)$", normalized)
     if close_match:
         target = close_match.group(1).strip()
-        if target.lower() == "it":
-            # Co-reference resolution: find last app in session
-            target = session.get_context_app() or "it"
+        if target in {"it", "this", "that", "this app", "that app"}:
+            if not current_app:
+                return _build("clarify", "", "Which application should I close?")
+            target = current_app
         
-        exe = _resolve_app(target)
+        exe = resolve_app(target)
         return _build("kill_process", exe, f"Closing {target}")
 
     # -- 14. Unmatched commands are questions/plans, not implicit Python.
@@ -409,7 +381,7 @@ def _route_single(normalized: str) -> Dict:
 # PUBLIC API
 # -------------------------------------------------
 
-def route_command(text: str) -> Dict | List[Dict]:
+def route_command(text: str, *, context: ContextState | None = None) -> Dict | List[Dict]:
     """
     Route a natural language command to structured action(s).
 
@@ -419,11 +391,15 @@ def route_command(text: str) -> Dict | List[Dict]:
     Includes LRU cache (Phase 11) and multi-step splitting (Phase 5).
     """
     # Phase 11: Check cache first
-    cached = route_cache.get(text)
+    current_app = context.current_app if context is not None else session.last_app
+    key = (text, current_app)
+    cached = route_cache.get(key)
     if cached is not None:
         return cached
 
-    logger.input(text)
+    from config import LOG_COMMAND_TEXT
+    if LOG_COMMAND_TEXT:
+        logger.input(text)
 
     # Phase 5: Multi-step splitting
     steps = split_multi_step(text)
@@ -431,11 +407,11 @@ def route_command(text: str) -> Dict | List[Dict]:
     if len(steps) <= 1:
         # Single command
         normalized = steps[0] if steps else ""
-        result = _route_single(normalized)
-        route_cache.put(text, result)
+        result = route_step(normalized, current_app)
+        route_cache.put(key, result)
         return result
     else:
         # Multi-step: route each independently
-        results = [_route_single(step) for step in steps]
-        route_cache.put(text, results)
+        results = [route_step(step, current_app) for step in steps]
+        route_cache.put(key, results)
         return results

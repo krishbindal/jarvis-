@@ -13,7 +13,7 @@ import threading
 import time
 from copy import deepcopy
 from collections import OrderedDict
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Hashable, Optional
 
 
 class CommandCache:
@@ -21,13 +21,13 @@ class CommandCache:
 
     def __init__(self, max_size: int = 128, ttl_seconds: float = 300.0):
         self._lock = threading.Lock()
-        self._cache: OrderedDict[str, _CacheEntry] = OrderedDict()
+        self._cache: OrderedDict[Hashable, _CacheEntry] = OrderedDict()
         self._max_size = max_size
         self._ttl = ttl_seconds
         self._hits = 0
         self._misses = 0
 
-    def get(self, key: str) -> Optional[Dict[str, Any]]:
+    def get(self, key: Hashable) -> Optional[dict | list]:
         """Retrieve a cached parse result, or None if miss/expired."""
         with self._lock:
             entry = self._cache.get(key)
@@ -45,7 +45,7 @@ class CommandCache:
             # Callers may annotate targets/extra; never expose the cached object.
             return deepcopy(entry.value)
 
-    def put(self, key: str, value: Dict[str, Any]) -> None:
+    def put(self, key: Hashable, value: dict | list) -> None:
         """Store a parse result."""
         with self._lock:
             if key in self._cache:
@@ -56,7 +56,7 @@ class CommandCache:
                     self._cache.popitem(last=False)
                 self._cache[key] = _CacheEntry(deepcopy(value))
 
-    def invalidate(self, key: str) -> None:
+    def invalidate(self, key: Hashable) -> None:
         """Remove a specific key."""
         with self._lock:
             self._cache.pop(key, None)
@@ -80,7 +80,7 @@ class CommandCache:
 class _CacheEntry:
     __slots__ = ("value", "timestamp")
 
-    def __init__(self, value: Dict[str, Any]):
+    def __init__(self, value: dict | list):
         self.value = value
         self.timestamp = time.monotonic()
 

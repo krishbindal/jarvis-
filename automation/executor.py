@@ -49,7 +49,7 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
 
     if action == "open_app":
         res = agent_tools.open_app(app or target)
-        res["app_used"] = app or target
+        res.setdefault("app_used", app or target)
         return res
 
     if action in ("open_url", "search"):
@@ -60,7 +60,7 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
             extra["app"] = app_choice
         res = execute_action("open_dynamic", resolved, extra)
         res["resolved_target"] = resolved
-        res["app_used"] = app_choice
+        res.setdefault("app_used", app_choice)
         return res
 
     if action in ("click", "type", "download"):
@@ -123,7 +123,7 @@ def execute_automation_plan(
             context_state.update_after_action(
                 step.action,
                 result.get("resolved_target", step.target),
-                {"app": step.app or result.get("app_used"), "resolved_url": result.get("resolved_target")},
+                {"app": result.get("app_used"), "resolved_url": result.get("resolved_target")},
                 result,
             )
 
