@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import secrets
 import threading
+import time
 from typing import Any, Dict
 
 from utils.logger import get_logger
@@ -38,7 +39,7 @@ def needs_approval(action: str) -> bool:
 
 @dataclass
 class _Pending:
-    requested_action: str
+    deadline: float
     done: threading.Event = field(default_factory=threading.Event)
     allowed: bool = False
 
@@ -51,16 +52,16 @@ class ActionApprovalManager:
         self._pending: dict[str, _Pending] = {}
 
     def configure(self, event_bus) -> None:
-        self.cancel_all()
         with self._lock:
+            self._cancel_locked()
             self._bus = event_bus
             self._ui_ready = False
 
     def set_ui_ready(self, ready: bool) -> None:
         with self._lock:
             self._ui_ready = bool(ready)
-        if not ready:
-            self.cancel_all()
+            if not ready:
+                self._cancel_locked()
 
     def request(self, action: str, target: Any = "") -> bool:
         if not needs_approval(action):
@@ -74,7 +75,7 @@ class ActionApprovalManager:
                 logger.warning("[APPROVAL] Denied %s: no interactive UI", action)
                 return False
             ticket = secrets.token_urlsafe(24)
-            pending = _Pending(requested_action=action)
+            pending = _Pending(deadline=time.monotonic() + APPROVAL_TIMEOUT_S)
             self._pending[ticket] = pending
             bus = self._bus
 
@@ -89,17 +90,23 @@ class ActionApprovalManager:
             })
         except Exception:
             logger.error("[APPROVAL] Unable to request confirmation", exc_info=True)
-        pending.done.wait(timeout=APPROVAL_TIMEOUT_S)
+        pending.done.wait(timeout=max(0, pending.deadline - time.monotonic()))
         with self._lock:
             self._pending.pop(ticket, None)
+        bus.emit("action_approval_closed", ticket)
         logger.info("[APPROVAL] %s %s", "Allowed" if pending.allowed else "Denied", action)
         return bool(pending.allowed)
+
+    def is_pending(self, request_id: str) -> bool:
+        with self._lock:
+            pending = self._pending.get(request_id)
+            return bool(pending and not pending.done.is_set() and time.monotonic() < pending.deadline)
 
     def respond(self, request_id: str, allowed: bool) -> bool:
         """Called by the trusted Qt dialog after a user click."""
         with self._lock:
             pending = self._pending.get(request_id)
-            if pending is None or pending.done.is_set() or not self._ui_ready:
+            if pending is None or pending.done.is_set() or time.monotonic() >= pending.deadline:
                 return False
             pending.allowed = allowed is True
             pending.done.set()
@@ -107,11 +114,14 @@ class ActionApprovalManager:
 
     def cancel_all(self) -> None:
         with self._lock:
-            items = list(self._pending.values())
-            self._pending.clear()
-        for pending in items:
+            self._cancel_locked()
+
+    def _cancel_locked(self) -> None:
+        for pending in self._pending.values():
             pending.allowed = False
             pending.done.set()
+        self._pending.clear()
+
 
 
 _manager = ActionApprovalManager()
