@@ -5,13 +5,6 @@ from __future__ import annotations
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
-try:
-    import pyautogui
-    _PYAUTOGUI_ERROR = None
-except Exception as exc:  # noqa: BLE001
-    pyautogui = None
-    _PYAUTOGUI_ERROR = exc
-
 from automation.plan import AutomationPlan, AutomationStep
 from executor import agent_tools
 from executor.download_executor import download_file, download_video
@@ -46,13 +39,7 @@ def _search_url(query: str) -> str:
 
 
 def _scroll(amount: int) -> Dict[str, Any]:
-    if not pyautogui:
-        return {"success": False, "status": "error", "message": f"pyautogui unavailable: {_PYAUTOGUI_ERROR}"}
-    try:
-        pyautogui.scroll(amount)
-        return {"success": True, "status": "success", "message": f"Scrolled {amount}"}
-    except Exception as exc:  # noqa: BLE001
-        return {"success": False, "status": "error", "message": str(exc)}
+    return agent_tools.scroll(amount)
 
 
 def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
