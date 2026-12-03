@@ -20,6 +20,31 @@ class TargetValidationTests(unittest.TestCase):
         self.assertFalse(inspect_open_target("ftp://example.com", "url")[0])
         self.assertFalse(inspect_open_target("example.com", "url")[0])
 
+    def test_invalid_targets_stop_before_launch(self):
+        cases = [
+            ("https://[", "url"), ("https://example.org:invalid", "url"),
+            ("https://:443/path", "url"), ("https://two hosts/path", "url"),
+            ("custom:open", "file"), ("--version", "file"), ("docs", "unknown"),
+        ]
+        with patch.object(action_registry, "_native_open") as native:
+            for target, kind in cases:
+                with self.subTest(target=target):
+                    result = action_registry._open_dynamic_handler(target, {"resolved_type": kind})
+                    self.assertEqual(result["status"], "unsafe_target")
+            native.assert_not_called()
+
+    def test_default_browser_fallback_reports_actual_handler(self):
+        with (
+            patch.object(action_registry.webbrowser, "get", side_effect=RuntimeError),
+            patch.object(action_registry.webbrowser, "open", return_value=True),
+        ):
+            result = action_registry._open_dynamic_handler(
+                "https://example.org", {"resolved_type": "url", "app": "chrome"}
+            )
+        self.assertTrue(result["success"])
+        self.assertIn("Default browser", result["message"])
+        self.assertNotIn("chrome", result["message"])
+
     def test_rejects_credentials_embedded_in_url(self):
         valid, _, _ = inspect_open_target("https://alice:password@example.com", "url")
         self.assertFalse(valid)

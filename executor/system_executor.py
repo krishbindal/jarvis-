@@ -15,12 +15,7 @@ from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
 from utils.logger import get_logger
 
-try:
-    import pyautogui
-    _PYAUTOGUI_ERROR = None
-except Exception as exc:  # noqa: BLE001
-    pyautogui = None
-    _PYAUTOGUI_ERROR = exc
+from executor.desktop_input import get_desktop_input
 
 logger = get_logger(__name__)
 
@@ -348,11 +343,13 @@ def execute_file_command(action: str, target: str, extra: dict | None = None) ->
 
 
 def kill_process(target: str) -> Dict:
-    """Terminate a running process by name or PID."""
+    """Request termination of processes with the specified name."""
     if not target:
         return {"success": False, "status": "error", "message": "No process name specified."}
 
-    target_clean = target.lower().strip().replace(".exe", "")
+    target_clean = target.strip()
+    if IS_WINDOWS:
+        target_clean = target_clean.lower().removesuffix(".exe")
     
     # Safety: Do not kill explorer.exe unless the user is very specific, 
     # as it restarts the taskbar/desktop and looks like a crash.
@@ -384,10 +381,12 @@ def kill_process(target: str) -> Dict:
                 return {"success": False, "status": "not_running", "message": f"Sir, {target_clean} is not currently running.", "output": result.stderr}
             return {"success": False, "status": "error", "message": f"Failed to kill {target_clean}: {result.stderr}", "output": result.stderr}
         else:
-            result = subprocess.run(["pkill", "-f", target_clean], capture_output=True, text=True)
+            result = subprocess.run(["pkill", "-x", "--", target_clean.replace(".", r"\.")], capture_output=True, text=True)
             if result.returncode == 0:
-                return {"success": True, "status": "success", "message": f"Terminated {target_clean}.", "output": result.stdout}
-            return {"success": False, "status": "not_running", "message": f"{target_clean} is not currently running.", "output": result.stderr}
+                return {"success": True, "status": "success", "message": f"Termination signal sent to {target_clean}.", "output": result.stdout}
+            if result.returncode == 1:
+                return {"success": False, "status": "unconfirmed", "message": f"No matching process was signalled for {target_clean}.", "output": result.stderr}
+            return {"success": False, "status": "error", "message": "Process termination request failed.", "output": result.stderr}
     except Exception as exc:
         return {"success": False, "status": "error", "message": str(exc)}
 
@@ -399,9 +398,12 @@ def open_app(target: str) -> Dict:
     # Phase 16: Native Start Menu trigger
     if target_lower == "start" or target_lower == "start menu":
         logger.info("[SYSTEM] Triggering native Start Menu (Win key)")
-        if not pyautogui:
-            return {"success": False, "status": "error", "message": f"pyautogui unavailable: {_PYAUTOGUI_ERROR}"}
-        pyautogui.press('win')
+        if not IS_WINDOWS:
+            return {"success": False, "status": "unsupported", "message": "Start Menu requires Windows."}
+        try:
+            get_desktop_input().press("win")
+        except Exception as exc:
+            return {"success": False, "status": "error", "message": str(exc)}
         return {"success": True, "status": "success", "message": "Opening Start Menu", "output": "WIN_KEY"}
 
     logger.info("Opening %s via system executor", target_lower)

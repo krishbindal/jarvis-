@@ -137,13 +137,14 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
                 except Exception:
                     opened = False
                 if not opened:
-                    opened = webbrowser.open(target)
-                if not opened:
+                    if webbrowser.open(target):
+                        return {"success": True, "status": "success",
+                                "message": "Default browser accepted the launch request.", "output": target}
                     raise RuntimeError("The browser did not accept the URL")
             elif app in ("code",):
                 subprocess.Popen(["code", target])
             else:
-                _native_open(target)
+                raise ValueError("Unsupported application for this target")
 
             return {"success": True, "status": "success",
                     "message": f"Launch requested for {target} in {app}; external state not verified.", "output": target}

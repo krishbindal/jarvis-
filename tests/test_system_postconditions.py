@@ -75,6 +75,20 @@ class FilesystemOutcomeTests(unittest.TestCase):
 
 
 class NativeActionOutcomeTests(unittest.TestCase):
+    def test_posix_termination_matches_only_the_literal_process_name(self):
+        with (
+            patch.object(executor, "IS_WINDOWS", False),
+            patch.object(executor.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            result = executor.kill_process("Example.App")
+            self.assertTrue(result["success"])
+            run.assert_called_once_with(
+                ["pkill", "-x", "--", r"Example\.App"], capture_output=True, text=True
+            )
+            run.return_value.returncode = 2
+            self.assertEqual(executor.kill_process("Example.App")["status"], "error")
+
     def test_chrome_rejection_does_not_claim_it_was_launched(self):
         with (
             patch.object(executor, "IS_WINDOWS", False),
