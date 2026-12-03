@@ -11,6 +11,7 @@ import difflib
 from pathlib import Path
 from typing import Dict, List
 
+from core.target_safety import authorize_open_target
 from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
 from utils.logger import get_logger
@@ -392,9 +393,21 @@ def kill_process(target: str) -> Dict:
 
 
 def open_app(target: str) -> Dict:
-    # Aggressively strip punctuation like dots injected by the AI or STT
-    target_lower = target.lower().strip(" .!,?")
-    
+    is_url = isinstance(target, str) and target.strip().lower().startswith(("http://", "https://"))
+    denied = authorize_open_target(target, "url" if is_url else "file")
+    if denied is not None:
+        return denied
+    target = target.strip()
+    # Pass explicit targets through verbatim. App-name matching is for names only.
+    if is_url or "/" in target or "\\" in target or Path(target).is_file():
+        try:
+            _native_open(target)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"success": False, "status": "error", "message": str(exc)}
+        return {"success": True, "status": "success", "app_used": None,
+                "message": "System handler accepted the launch request.", "output": target}
+    target_lower = target.lower()
+
     # Phase 16: Native Start Menu trigger
     if target_lower == "start" or target_lower == "start menu":
         logger.info("[SYSTEM] Triggering native Start Menu (Win key)")
@@ -479,20 +492,11 @@ def open_app(target: str) -> Dict:
 
     # Generic fallback: hand target to the OS default handler (no shell).
     try:
-        _native_open(target_lower)
+        _native_open(target)
         return {"success": True, "status": "success",
-                "app_used": None, "message": f"OS launch requested for {target_lower}; window not verified.",
-                "output": target_lower}
+                "app_used": None, "message": f"OS launch requested for {target}; window not verified.",
+                "output": target}
     except Exception as exc:
-        # Last ditch: try as a URI if not already tried
-        if target_lower not in uri_map:
-            try:
-                _native_open(f"{target_lower}:")
-                return {"success": True, "status": "success",
-                        "app_used": None, "message": f"URI launch requested for {target_lower}; window not verified.",
-                        "output": f"{target_lower}:"}
-            except Exception:
-                pass
         return {"success": False, "status": "error", "message": str(exc)}
 
 try:
