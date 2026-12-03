@@ -23,7 +23,7 @@ from executor.system_executor import _native_open
 from core.mcp_hub import get_mcp_hub
 from core.action_policy import check_action
 from core.execution_evidence import normalize_executor_result
-from core.target_safety import inspect_open_target
+from core.target_safety import authorize_open_target
 
 from executor.conversion_executor import convert_to_mp3, convert_to_pdf
 from executor.download_executor import download_file, download_video
@@ -117,13 +117,9 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
     extra = extra or {}
     app = extra.get("app", "")
     resolved_type = extra.get("resolved_type", "url")
-    valid, needs_confirmation, explanation = inspect_open_target(target, resolved_type)
-    if not valid:
-        return {"success": False, "status": "unsafe_target", "message": explanation}
-    if needs_confirmation:
-        denied = check_action("open_executable", target)
-        if denied is not None:
-            return denied
+    denied = authorize_open_target(target, resolved_type)
+    if denied is not None:
+        return denied
 
     attempts = []
 
@@ -176,8 +172,12 @@ def _open_url_handler(target: str) -> Dict[str, Any]:
 
 def _open_folder_handler(target: str) -> Dict[str, Any]:
     """Open a folder with the OS default file manager (no shell)."""
-    path = Path(target).expanduser().resolve()
+    if not isinstance(target, str) or not target.strip():
+        return {"success": False, "status": "invalid_folder", "message": "Specify an existing folder."}
     try:
+        path = Path(target).expanduser().resolve(strict=True)
+        if not path.is_dir():
+            return {"success": False, "status": "invalid_folder", "message": "The target is not a folder."}
         _native_open(str(path))
         return {"success": True, "status": "success",
                 "message": f"Opening folder: {path}", "output": str(path)}
@@ -265,7 +265,7 @@ def execute_action(
     # Normalize only app names. Never rewrite Python, paths, URLs or messages:
     # '=' and punctuation can be legitimate user input.
     if action in ("open_app", "kill_process") and isinstance(target, str):
-        target = target.strip(" .!,?")
+        target = target.strip()
         for prefix in ("name=", "app="):
             if target.lower().startswith(prefix):
                 target = target[len(prefix):].strip("'\\\" ")

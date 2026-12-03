@@ -1,8 +1,12 @@
 """Conservative checks for untrusted AI-proposed open targets."""
 from __future__ import annotations
 
+import os
+from pathlib import Path
 import re
 from urllib.parse import urlsplit
+
+from core.action_policy import check_action
 
 _DANGEROUS_SCHEMES = (
     "javascript:", "data:", "vbscript:", "shell:", "ms-settings:",
@@ -10,7 +14,8 @@ _DANGEROUS_SCHEMES = (
 )
 _EXECUTABLE_SUFFIXES = frozenset({
     ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse",
-    ".msi", ".scr", ".com", ".lnk", ".hta",
+    ".msi", ".scr", ".com", ".lnk", ".hta", ".py", ".pyw", ".sh",
+    ".desktop", ".app", ".command", ".url", ".reg", ".wsf", ".msc",
 })
 
 
@@ -50,8 +55,29 @@ def inspect_open_target(target: object, resolved_type: object) -> tuple[bool, bo
 
     # Opening executable local files is an action that requires explicit consent.
     # Windows backslash paths need their own suffix handling even on Linux CI.
-    filename = value.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-    suffix = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    filename = value.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].rstrip(" .")
+    suffix = Path(filename).suffix.lower()
     if suffix in _EXECUTABLE_SUFFIXES:
         return True, True, "Opening this file may execute code."
+    path = Path(value)
+    try:
+        if path.is_symlink():
+            path = path.resolve(strict=True)
+        executable = path.suffix.lower() in _EXECUTABLE_SUFFIXES or (
+            os.name == "posix" and path.is_file() and os.access(path, os.X_OK)
+        )
+    except (OSError, RuntimeError):
+        return False, False, "The file target could not be inspected."
+    if executable:
+        return True, True, "Opening this file may execute code."
     return True, False, ""
+
+
+def authorize_open_target(target: object, kind: str) -> dict | None:
+    """Apply the same target and confirmation policy across launch entry points."""
+    valid, needs_confirmation, explanation = inspect_open_target(target, kind)
+    if not valid:
+        return {"success": False, "status": "unsafe_target", "message": explanation}
+    if needs_confirmation:
+        return check_action("open_executable", target)
+    return None
