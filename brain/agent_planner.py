@@ -3,8 +3,9 @@ from __future__ import annotations
 """LLM-driven planner that proposes next tool calls based on context."""
 
 import json
-import re
 from typing import Any, Dict, List, Tuple
+
+from brain.provider_config import PRIMARY_MODEL, PLANNING_TEMP
 
 import requests
 from groq import Groq
@@ -14,7 +15,6 @@ from brain.structured_output import (
     MAX_STEPS,
     clean_message,
     normalize_tool_steps,
-    parse_structured_response,
 )
 from utils.logger import get_logger
 
@@ -66,7 +66,7 @@ Guidelines:
 
 
 def _call_ollama(prompt: str) -> str:
-    resp = requests.post(OLLAMA_URL, json={"model": MODEL_NAME, "prompt": prompt, "stream": False}, timeout=8)
+    resp = requests.post(OLLAMA_URL, json={"model": MODEL_NAME, "prompt": prompt, "stream": False, "format": "json"}, timeout=8)
     resp.raise_for_status()
     return resp.json().get("response", "")
 
@@ -74,57 +74,42 @@ def _call_ollama(prompt: str) -> str:
 def _call_groq(prompt: str) -> str:
     if not GROQ_API_KEY:
         raise RuntimeError("No Groq key")
-    client = Groq(api_key=GROQ_API_KEY, timeout=5.0)
-    completion = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
-        temperature=0.2,
-    )
+    with Groq(api_key=GROQ_API_KEY, timeout=5.0, max_retries=0) as client:
+        completion = client.chat.completions.create(
+            model=PRIMARY_MODEL,
+            response_format={"type": "json_object"},
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
+            temperature=PLANNING_TEMP,
+        )
     return completion.choices[0].message.content or ""
 
 
-def _extract_json(text: str) -> Dict[str, Any]:
-    try:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start == -1 or end == -1:
-            return {}
-        return json.loads(text[start : end + 1])
-    except Exception:
-        return {}
-
-
-_ACTION_RE = re.compile(r"^\s*action\s*:\s*(?P<tool>[a-zA-Z_]+)(?:\s*\(\s*(?P<input>[^)]*)\s*\))?", re.IGNORECASE)
-
-
-def _extract_actions(text: str) -> Tuple[List[Dict[str, Any]], str]:
-    steps: List[Dict[str, Any]] = []
-    message = ""
-    seen = set()
-    for line in text.splitlines():
-        cleaned_line = line.strip()
-        m = _ACTION_RE.search(cleaned_line)
-        if not m:
-            continue
-        tool = (m.group("tool") or "").strip()
-        if tool and tool not in ALLOWED_TOOLS:
-            continue
-        raw_input = (m.group("input") or "").strip()
-        cleaned_input = raw_input.strip(' "\'')
-        reason = ""
-        if "#" in cleaned_line:
-            reason = cleaned_line.split("#", 1)[1].strip()
-        key = (tool, cleaned_input, reason)
-        if tool and key not in seen:
-            seen.add(key)
-            steps.append({"tool": tool, "input": cleaned_input, "reason": reason})
-        if len(steps) >= MAX_STEPS:
-            break
-    for line in reversed(text.splitlines()):
-        if line.lower().startswith(("final:", "message:", "status:")):
-            message = line.split(":", 1)[1].strip()
-            break
-    return steps, message
+def _parse_plan(raw: str) -> Tuple[List[Dict[str, Any]], str]:
+    """Validate the entire provider proposal before admitting any tool."""
+    if not isinstance(raw, str) or len(raw) > 32768:
+        raise ValueError("Invalid planner response size")
+    plan = json.loads(raw)
+    if not isinstance(plan, dict) or plan.get("action", "plan") != "plan":
+        raise ValueError("Expected a plan object")
+    if set(plan) - {"action", "say", "steps"}:
+        raise ValueError("Unknown plan field")
+    steps = plan.get("steps")
+    if not isinstance(steps, list) or len(steps) > MAX_STEPS:
+        raise ValueError("Invalid plan length")
+    for step in steps:
+        if not isinstance(step, dict) or not isinstance(step.get("tool"), str) or step["tool"] not in ALLOWED_TOOLS:
+            raise ValueError("Invalid tool")
+        argument = step.get("input", "")
+        if not isinstance(argument, str) or not isinstance(step.get("reason", ""), str):
+            raise ValueError("Invalid tool arguments")
+        if step["tool"] in {"open_app", "open_url", "type_text", "press_key"} and not argument.strip():
+            raise ValueError("Missing tool input")
+        if set(step) - {"tool", "input", "reason"}:
+            raise ValueError("Unknown tool field")
+    message = plan.get("say", "")
+    if not isinstance(message, str):
+        raise ValueError("Invalid plan narration")
+    return normalize_tool_steps(steps, ALLOWED_TOOLS), clean_message(message, default="Ready.")
 
 
 def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", feedback: str = "") -> Tuple[List[Dict[str, Any]], str]:
@@ -143,24 +128,9 @@ Rules:
 - No site/app-specific logic; rely only on the tools and context.
 - Respond ONLY with the strict JSON format shown above."""
 
-    raw = ""
-    try:
-        raw = _call_groq(prompt)
-    except Exception as exc:
-        logger.debug("[AGENT] Groq planner failed: %s", exc)
-    if not raw:
+    for provider, request in ((_call_groq, prompt), (_call_ollama, f"{SYSTEM_PROMPT}\n{prompt}")):
         try:
-            raw = _call_ollama(f"{SYSTEM_PROMPT}\n{prompt}")
-        except Exception as exc:  # noqa: BLE001
-            logger.error("[AGENT] Planner failed: %s", exc)
-            return [], "Planner unavailable."
-
-    steps, message = parse_structured_response(raw, ALLOWED_TOOLS, default_message="Ready.", max_steps=MAX_STEPS)
-
-    if not steps:
-        action_lines, extracted_msg = _extract_actions(raw)
-        steps = normalize_tool_steps(action_lines, ALLOWED_TOOLS, max_steps=MAX_STEPS)
-        message = message or extracted_msg
-
-    message = clean_message(message, default="Ready.")
-    return steps, message
+            return _parse_plan(provider(request))
+        except Exception as exc:
+            logger.debug("[AGENT] Planner request failed (%s)", type(exc).__name__)
+    return [], "No valid plan was available. No tool was requested."

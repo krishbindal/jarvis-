@@ -50,3 +50,14 @@ To verify MCP locally, install `requirements-mcp.txt` and run
 `python verify_mcp.py`. This starts a temporary local echo server, checks
 discovery and the returned text, and verifies shutdown. The command exits
 with a failure status if the SDK is missing or a check fails.
+
+### Agent planning evaluation
+
+Run `python -m scripts.evaluate_agent_planner` from the repository root.
+It sends six fixed prompts with synthetic context through the normal Groq and
+Ollama planner path. It records the proposed first action, narration, elapsed
+time and pass count as JSON. No proposed action executes. The clarification
+case checks for an empty plan and a question. The typing case compares exact
+text. A missing provider yields failed cases. Record the commit, configured
+providers and models with each run. This narrow evaluation covers first-step
+selection; task completion requires separate execution evidence.
