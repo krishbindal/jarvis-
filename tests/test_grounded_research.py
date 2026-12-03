@@ -28,6 +28,20 @@ class WikipediaSourceTests(unittest.TestCase):
         self.assertIn("NOT a comprehensive web search", output)
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
+    def test_malformed_and_duplicate_links_do_not_displace_valid_sources(self):
+        reply = MagicMock(status_code=200)
+        urls = ["https://[", "https://en.wikipedia.org/wiki/",
+                "https://en.wikipedia.org/wiki/Alpha",
+                "https://en.wikipedia.org/wiki/Alpha",
+                "https://en.wikipedia.org/wiki/Beta"]
+        reply.json.return_value = {"query": {"pages": [
+            {"title": "Article", "extract": "Sample excerpt", "fullurl": url}
+            for url in urls
+        ]}}
+        with patch.object(researcher.requests, "get", return_value=reply):
+            sources = researcher._article_sources("topic", 2)
+        self.assertEqual([source["url"] for source in sources], [urls[2], urls[4]])
+
     def test_network_failure_cannot_claim_research_complete(self):
         with patch.object(researcher.requests, "get", side_effect=researcher.requests.Timeout):
             bot = researcher.DeepResearchAgent(event_bus=MagicMock())

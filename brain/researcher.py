@@ -52,7 +52,8 @@ def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
         return []
 
     results = []
-    for page in pages["pages"][:limit]:
+    seen_urls = set()
+    for page in pages["pages"]:
         if not isinstance(page, dict):
             continue
         title = page.get("title")
@@ -60,17 +61,25 @@ def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
         excerpt = page.get("extract")
         if not all(isinstance(item, str) for item in (title, url, excerpt)):
             continue
-        parsed = urlparse(url)
-        if parsed.scheme != "https" or parsed.netloc != "en.wikipedia.org" or not parsed.path.startswith("/wiki/"):
+        if url in seen_urls or any(char.isspace() or ord(char) < 32 for char in url):
+            continue
+        try:
+            parsed = urlparse(url)
+        except ValueError:
+            continue
+        if parsed.scheme != "https" or parsed.netloc != "en.wikipedia.org" or not parsed.path.startswith("/wiki/") or parsed.path == "/wiki/":
             continue
         excerpt = " ".join(excerpt.split())[:800]
         if not title.strip() or not excerpt:
             continue
+        seen_urls.add(url)
         results.append({
             "title": title.strip()[:200],
             "url": url,
             "excerpt": excerpt,
         })
+        if len(results) == limit:
+            break
     return results
 
 
@@ -90,7 +99,7 @@ class DeepResearchAgent:
 
         try:
             limit = max(1, min(_MAX_RESULTS, int(max_steps)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             limit = 3
         try:
             sources = _article_sources(topic, limit)

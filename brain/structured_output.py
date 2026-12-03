@@ -56,17 +56,17 @@ def normalize_tool_steps(
     """
     steps: List[Dict[str, str]] = []
     seen = set()
-    if not isinstance(raw_steps, list):
+    if max_steps <= 0 or not isinstance(raw_steps, list):
         return steps
 
-    allowed = set(allowed_tools) if allowed_tools else None
+    allowed = set(allowed_tools) if allowed_tools is not None else None
     for step in raw_steps:
         if not isinstance(step, dict):
             continue
         tool = _clean_str(step.get("tool") or step.get("action"))
         if not tool:
             continue
-        if allowed and tool not in allowed:
+        if allowed is not None and tool not in allowed:
             continue
         input_arg = _clean_str(
             step.get("input")
@@ -76,7 +76,7 @@ def normalize_tool_steps(
         )
         reason = _clean_str(step.get("reason") or step.get("why") or step.get("comment"))
 
-        key = (tool, input_arg, reason)
+        key = (tool, input_arg)
         if key in seen:
             continue
         seen.add(key)
@@ -93,9 +93,9 @@ def normalize_action_steps(
     Normalize AI action steps into dictionaries with action/target/extra.
     """
     steps: List[Dict[str, Any]] = []
-    if not isinstance(raw_steps, list):
+    if max_steps <= 0 or not isinstance(raw_steps, list):
         return steps
-    allowed = set(allowed_actions) if allowed_actions else None
+    allowed = set(allowed_actions) if allowed_actions is not None else None
     seen = set()
 
     for step in raw_steps:
@@ -104,10 +104,12 @@ def normalize_action_steps(
         action = _clean_str(step.get("action"))
         if not action:
             continue
-        if allowed and action not in allowed:
+        if allowed is not None and action not in allowed:
             continue
         target = _clean_str(step.get("target"))
-        extra = step.get("extra") or {}
+        extra = step.get("extra", {})
+        if not isinstance(extra, dict):
+            continue
         key = (action, target, json.dumps(extra, sort_keys=True, default=str))
         if key in seen:
             continue

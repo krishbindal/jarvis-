@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Dict, Optional
 
+from core.execution_evidence import normalize_executor_result
 from utils.system_context import get_active_window_title, get_active_process_name
 
 
@@ -37,9 +38,12 @@ class ContextState:
     def update_after_action(self, action: str, target: str, extra: Optional[dict], exec_result: Optional[dict]) -> None:
         with self._lock:
             self._state["last_action"] = action
-            if exec_result:
-                self._state["last_result_message"] = exec_result.get("message")
-                self._state["last_result_status"] = exec_result.get("status")
+            outcome = normalize_executor_result(exec_result, action)
+            self._state["last_result_message"] = outcome["message"]
+            self._state["last_result_status"] = outcome["status"]
+            if not outcome["success"]:
+                self._state["task_in_progress"] = False
+                return
             resolved_url = (extra or {}).get("resolved_url") or target
             if action in ("open_app", "open_dynamic", "open_url", "search"):
                 app = (extra or {}).get("app") or target
@@ -50,8 +54,6 @@ class ContextState:
                 killed = target.lower()
                 if self._state.get("current_app") and killed in (self._state["current_app"] or "").lower():
                     self._state["current_app"] = None
-            if exec_result and exec_result.get("success") is False:
-                self._state["task_in_progress"] = False
 
     def set_task(self, value: bool) -> None:
         with self._lock:
