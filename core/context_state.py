@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Dict, Optional
 
+from core.app_names import resolve_app
 from core.execution_evidence import normalize_executor_result
 from utils.system_context import get_active_window_title, get_active_process_name
 
@@ -44,16 +45,21 @@ class ContextState:
             if not outcome["success"]:
                 self._state["task_in_progress"] = False
                 return
-            resolved_url = (extra or {}).get("resolved_url") or target
-            if action in ("open_app", "open_dynamic", "open_url", "search"):
-                app = (extra or {}).get("app") or target
-                self._state["current_app"] = app
-            if action in ("open_dynamic", "open_url", "search") and resolved_url:
-                self._state["current_url"] = resolved_url
-            if action == "kill_process":
-                killed = target.lower()
-                if self._state.get("current_app") and killed in (self._state["current_app"] or "").lower():
+            if action == "open_app":
+                self._state["current_app"] = outcome.get("app_used", target)
+                self._state["current_url"] = None
+            elif action in ("open_dynamic", "open_url", "search"):
+                self._state["current_app"] = outcome.get("app_used", (extra or {}).get("app"))
+                resolved = (extra or {}).get("resolved_url") or target
+                self._state["current_url"] = (
+                    resolved if isinstance(resolved, str) and resolved.lower().startswith(("http://", "https://"))
+                    else None
+                )
+            elif action == "kill_process" and self._state["current_app"]:
+                killed = target.casefold().removesuffix(".exe")
+                if killed == resolve_app(self._state["current_app"]).removesuffix(".exe"):
                     self._state["current_app"] = None
+                    self._state["current_url"] = None
 
     def set_task(self, value: bool) -> None:
         with self._lock:

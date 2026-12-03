@@ -139,7 +139,7 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
                 if not opened:
                     if webbrowser.open(target):
                         return {"success": True, "status": "success",
-                                "message": "Default browser accepted the launch request.", "output": target}
+                                "app_used": None, "message": "Default browser accepted the launch request.", "output": target}
                     raise RuntimeError("The browser did not accept the URL")
             elif app in ("code",):
                 subprocess.Popen(["code", target])
@@ -147,7 +147,7 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
                 raise ValueError("Unsupported application for this target")
 
             return {"success": True, "status": "success",
-                    "message": f"Launch requested for {target} in {app}; external state not verified.", "output": target}
+                    "app_used": app, "message": f"Launch requested for {target} in {app}; external state not verified.", "output": target}
         except Exception as exc:
             attempts.append(f"App launch failed ({app}): {exc}")
             logger.warning("[EXEC] Attempt 1 failed: %s", exc)
@@ -157,7 +157,7 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
         logger.info("[EXEC] Attempt 2: Opening '%s' with system default", target)
         _native_open(target)
         return {"success": True, "status": "success",
-                "message": f"Launch request sent for {target}; external state not verified.", "output": target}
+                "app_used": None, "message": f"Launch request sent for {target}; external state not verified.", "output": target}
     except Exception as exc:
         attempts.append(f"System open failed: {exc}")
         logger.error("[EXEC] All attempts failed for '%s': %s", target, attempts)

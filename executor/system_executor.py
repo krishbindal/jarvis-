@@ -471,7 +471,7 @@ def open_app(target: str) -> Dict:
             logger.info("Found App Match: %s -> %s", best_match, app_path)
             os.startfile(app_path)
             return {"success": True, "status": "success",
-                    "message": f"Start Menu launch requested for {best_match}; window not verified.",
+                    "app_used": best_match, "message": f"Start Menu launch requested for {best_match}; window not verified.",
                     "output": app_path}
         
     except Exception as e:
@@ -481,7 +481,7 @@ def open_app(target: str) -> Dict:
     try:
         _native_open(target_lower)
         return {"success": True, "status": "success",
-                "message": f"OS launch requested for {target_lower}; window not verified.",
+                "app_used": None, "message": f"OS launch requested for {target_lower}; window not verified.",
                 "output": target_lower}
     except Exception as exc:
         # Last ditch: try as a URI if not already tried
@@ -489,7 +489,7 @@ def open_app(target: str) -> Dict:
             try:
                 _native_open(f"{target_lower}:")
                 return {"success": True, "status": "success",
-                        "message": f"URI launch requested for {target_lower}; window not verified.",
+                        "app_used": None, "message": f"URI launch requested for {target_lower}; window not verified.",
                         "output": f"{target_lower}:"}
             except Exception:
                 pass

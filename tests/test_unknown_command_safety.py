@@ -9,12 +9,12 @@ from core.app import JarvisApp
 class RouterSafetyTests(unittest.TestCase):
     def test_unmatched_request_does_not_auto_run_system_agent(self):
         with patch.object(command_router, "match_skill", return_value=None):
-            result = command_router._route_single("perform this unfamiliar operation")
+            result = command_router.route_step("perform this unfamiliar operation")
         self.assertEqual(result["action"], "unknown")
 
     def test_generated_code_requires_explicit_wording(self):
         with patch.object(command_router, "match_skill", return_value=None):
-            result = command_router._route_single("run generated python to inspect a csv")
+            result = command_router.route_step("run generated python to inspect a csv")
         self.assertEqual(result["action"], "skill:system_agent")
 
     def test_information_request_is_not_a_desktop_action(self):

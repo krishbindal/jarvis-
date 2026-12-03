@@ -115,7 +115,7 @@ class SessionContext:
                 "target": target,
                 "app": app,
             })
-            if app:
+            if app or action in {"open_app", "open_url", "open_dynamic", "search", "kill_process"}:
                 self._last_app = app
             self._last_action = action
             self._last_target = target

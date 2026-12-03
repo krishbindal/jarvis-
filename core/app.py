@@ -25,8 +25,8 @@ from typing import Optional, List
 
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
-from core.command_router import route_command
-from core.command_parser import session
+from core.command_router import route_command, route_step
+from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
 from core.startup import start_startup_sequence
 from memory.memory_store import get_recent_history, get_relevant_context, save_interaction
@@ -333,17 +333,14 @@ class JarvisApp:
             from automation.planner import _is_conversational, _ACTION_PREFIXES
             is_conversational_cmd = _is_conversational(raw_text)
             
-            is_quick = False
-            if not is_conversational_cmd:
-                if any(text.startswith(p) for prefixes in _ACTION_PREFIXES for p in prefixes) or text.startswith("download "):
-                    is_quick = True
-                else:
-                    try:
-                        route_res = route_command(text)
-                        if isinstance(route_res, dict) and route_res.get("action") in QUICK_ACTIONS:
-                            is_quick = True
-                    except Exception:
-                        pass
+            route_result = route_command(text, context=self._context)
+            routed = route_result if isinstance(route_result, list) else [route_result]
+            use_router = any(step["action"] in {"clarify", "kill_process", "stop"} for step in routed)
+            is_quick = not is_conversational_cmd and (
+                any(text.startswith(prefix) for prefixes in _ACTION_PREFIXES for prefix in prefixes)
+                or text.startswith("download ")
+                or (isinstance(route_result, dict) and route_result.get("action") in QUICK_ACTIONS)
+            )
 
             self._interactions.reset()
             if is_quick:
@@ -367,8 +364,7 @@ class JarvisApp:
             self._events.emit("overlay_state", {"state": "thinking", "text": text[:40]})
 
             # -- [AUTOMATION] Universal planner/executor ----
-            if is_conversational_cmd:
-                logger.debug("[APP] Skipping automation for conversational/chat command: '%s'", raw_text)
+            if is_conversational_cmd or use_router:
                 automation_outcome = None
             else:
                 automation_outcome = self._run_automation_flow(raw_text)
@@ -379,7 +375,6 @@ class JarvisApp:
                 return
 
             # -- [PARSED] ------------------------------------─
-            route_result = route_command(text)
             logger.info("[PARSED] route_kind=%s", type(route_result).__name__)
 
             # Informational questions use the AI answer path, never a desktop
@@ -429,6 +424,7 @@ class JarvisApp:
                 self._events.emit("overlay_state", {"state": "idle", "text": "Interrupt requested."})
                 self._context.set_task(False)
                 self._context.clear()
+                session.clear()
                 stop_result = {
                     "action": "stop",
                     "success": False,
@@ -468,16 +464,15 @@ class JarvisApp:
             target = result.get("target", "")
             extra = result.get("extra", {})
 
-            if action not in ("noop",):
+            if action not in ("noop", "clarify"):
                 self._interactions.narrate_action(action, target)
                 logger.info("[ACTION] Executing: %s target_chars=%d", action, len(str(target)))
-                exec_result = execute_action(action, target, extra)
+                exec_result = normalize_executor_result(execute_action(action, target, extra), action)
                 result["exec_result"] = exec_result
                 result["success"] = exec_result.get("success") is True
                 result["status"] = exec_result.get("status", "unverified")
                 result["message"] = exec_result.get("message") or "The executor returned no verified outcome."
-                if result["success"]:
-                    self._context.update_after_action(action, target, extra, exec_result)
+                self._context.update_after_action(action, target, extra, exec_result)
 
                 # Phase 24: Log usage for habits
                 if result["success"] and action in ("open_app", "open_url", "trigger_n8n"):
@@ -497,8 +492,10 @@ class JarvisApp:
 
                 # Record in session for context awareness (Phase 6)
                 if result["success"]:
-                    session.record(action, target, app=extra.get("app"))
+                    session.record(action, target, app=self._context.current_app)
 
+            if action == "clarify":
+                result.update({"success": False, "status": "clarification_required"})
             if action == "noop":
                 result.update({"success": False, "status": "not_executed", "message": "No action was requested."})
             self._events.emit("command_result", result)
@@ -611,7 +608,10 @@ class JarvisApp:
         interaction_steps: List[dict] = []
         reported = []
         previous = None
+        parts = split_multi_step(text)
         for index, planned in enumerate(steps):
+            if index and len(parts) == len(steps):
+                planned = route_step(parts[index], self._context.current_app)
             action = planned.get("action", "") if isinstance(planned, dict) else ""
             target = planned.get("target", "") if isinstance(planned, dict) else ""
             extra = planned.get("extra", {}) if isinstance(planned, dict) else {}
@@ -620,13 +620,16 @@ class JarvisApp:
                 "text": f"Step {index + 1}/{len(steps)}: {action}",
             })
             if action == "unknown":
-                outcome, ai_steps = self._handle_unknown(text, planned)
+                outcome, ai_steps = self._handle_unknown(parts[index] if len(parts) == len(steps) else text, planned)
                 interaction_steps.extend(ai_steps)
+            elif action == "clarify":
+                outcome = {"success": False, "status": "clarification_required", "message": planned["message"]}
             elif action == "noop":
                 outcome = {"success": False, "status": "not_executed", "message": "No action to execute."}
             else:
                 outcome = execute_action(action, target, extra, previous_result=previous)
 
+            outcome = normalize_executor_result(outcome, action)
             result_step = {
                 "action": action,
                 "target": target,
@@ -644,7 +647,7 @@ class JarvisApp:
             self._context.update_after_action(action, target, extra, outcome)
             if action in ("open_app", "open_url", "trigger_n8n"):
                 self._db.log_usage(action, target)
-            session.record(action, target, app=extra.get("app") if isinstance(extra, dict) else None)
+            session.record(action, target, app=self._context.current_app)
             previous = outcome
 
         summary = summarize_execution_results(reported, expected=len(steps))
