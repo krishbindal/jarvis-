@@ -70,3 +70,24 @@ with a 45-second timeout. Both models proposed a tool for the ambiguous
 request. The prompts were used during development. Independent prompts and
 end-to-end task completion remain release tests.
 [Per-case proposals, timings and model digests](evaluations/local-planner-2026-12-03.json)
+
+### Offline speech fixture
+
+With Vosk installed, set `VOICE_MODEL_PATH` to the extracted
+`vosk-model-small-en-us-0.15` directory and `JARVIS_ALLOW_CLOUD_STT=0`.
+Run the following from the repository root with an FFmpeg build that includes
+the Flite speech synthesizer. The silence at the end lets Vosk detect the end
+of the utterance.
+
+```sh
+ffmpeg -v error -f lavfi -i 'flite=text=open the calculator:voice=slt' -af apad=pad_dur=1.5 -ar 16000 -ac 1 command.wav
+python -m scripts.evaluate_voice_wav command.wav "open the calculator"
+```
+
+On Linux with Python 3.12.14, the voice listener delivered the exact expected
+command through the application event bus. One run processed the synthetic
+fixture in 526.61 ms after model initialization. The WAV SHA-256 was
+`4ff35946ab7ceac8113be88e6e99b65c2fe0ff0de64c1e1a8974a16f9088bfba`.
+This exercises offline transcription and command delivery. Wake-word accuracy,
+microphone input, speaker output and acoustic echo require hardware trials.
+[Vosk model downloads](https://alphacephei.com/vosk/models)
