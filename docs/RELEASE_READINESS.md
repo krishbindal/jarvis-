@@ -45,3 +45,8 @@ The planner regression cases in `tests/test_planner_context_evidence.py`
 exercise empty permissions, step budgets, duplicate tool requests, malformed
 arguments and failed follow-up actions using fixed inputs. They require no
 provider credentials. Live model planning quality needs separate measurement.
+
+To verify MCP locally, install `requirements-mcp.txt` and run
+`python verify_mcp.py`. This starts a temporary local echo server, checks
+discovery and the returned text, and verifies shutdown. The command exits
+with a failure status if the SDK is missing or a check fails.

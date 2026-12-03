@@ -31,9 +31,15 @@ def run_diagnostics() -> bool:
     failures = []
     for module, package in required.items():
         ok = _available(module)
-        print(f"{'OK     ' if ok else 'MISSING'} {module}")
+        print(f"{'FOUND  ' if ok else 'MISSING'} {module}")
         if not ok:
             failures.append(package)
+
+    if _available("sounddevice"):
+        try:
+            importlib.import_module("sounddevice")
+        except (ImportError, OSError):
+            print("OPTIONAL Audio backend unavailable. Install PortAudio for microphone input.")
 
     if failures:
         print("\nInstall missing dependencies using:")

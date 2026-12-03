@@ -1,38 +1,21 @@
-import time
-from core.mcp_hub import get_mcp_hub
+"""Run the isolated MCP echo roundtrip and propagate its exit status."""
+from pathlib import Path
+import sys
+import unittest
 
-def test_mcp():
-    print("[TEST] Initializing MCP Hub...")
-    hub = get_mcp_hub()
-    hub.start()
-    
-    # Give it a moment to connect and discover tools
-    print("[TEST] Waiting for tool discovery...")
-    time.sleep(3)
-    
-    tools = hub.get_available_tools()
-    print(f"[TEST] Discovered {len(tools)} tools: {list(tools.keys())}")
-    
-    if not tools:
-        print("[FAIL] No tools discovered.")
-        return
+from core.mcp_hub import _MCP_AVAILABLE
 
-    # Call the mock tool
-    tool_id = "mcp:mock-server:mock_hello"
-    if tool_id not in tools:
-        # Check if the name matches (mock-server is hardcoded in the mock script)
-        tool_id = list(tools.keys())[0]
 
-    print(f"[TEST] Calling tool '{tool_id}'...")
-    result = hub.call_tool(tool_id, {"name": "Krish"})
-    
-    if result["success"]:
-        print(f"[SUCCESS] Tool Result: {result['output']}")
-    else:
-        print(f"[FAIL] Tool execution failed: {result['error']}")
+def main() -> int:
+    if not _MCP_AVAILABLE:
+        print("Install requirements-mcp.txt to run the MCP verification.", file=sys.stderr)
+        return 1
+    suite = unittest.defaultTestLoader.discover(
+        str(Path(__file__).resolve().parent / "tests"), pattern="test_mcp_hub.py"
+    )
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    return 0 if result.testsRun and result.wasSuccessful() and not result.skipped else 1
 
-    hub.stop()
-    print("[TEST] Hub stopped.")
 
 if __name__ == "__main__":
-    test_mcp()
+    raise SystemExit(main())

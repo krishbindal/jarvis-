@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import TimeoutError as FutureTimeout
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 import json
 import os
 import threading
@@ -71,12 +71,20 @@ class MCPHub:
         )
         self._initialized = False
         self._stopped = False
+        self._lifecycle_lock = threading.Lock()
+        self._shutdown = asyncio.Event()
+        self._owner = None
+        self._clean_shutdown = False
 
     def _run_event_loop(self) -> None:
         asyncio.set_event_loop(self._loop)
         self._loop.run_forever()
 
     def start(self) -> bool:
+        with self._lifecycle_lock:
+            return self._start()
+
+    def _start(self) -> bool:
         if not _MCP_AVAILABLE:
             logger.warning("[MCP] SDK unavailable: %s", _MCP_ERROR)
             return False
@@ -87,13 +95,30 @@ class MCPHub:
             return True
         if not self._thread.is_alive():
             self._thread.start()
-        task = asyncio.run_coroutine_threadsafe(self._init_servers(), self._loop)
+        if self._owner is not None and not self._owner.done():
+            return False
+        ready = Future()
+        self._owner = asyncio.run_coroutine_threadsafe(self._serve(ready), self._loop)
         try:
-            return bool(task.result(timeout=45))
+            return ready.result(timeout=45)
         except (Exception, FutureTimeout):
-            task.cancel()
+            self._stop()
             logger.error("[MCP] Hub initialization failed", exc_info=True)
             return False
+
+    async def _serve(self, ready: Future) -> bool:
+        try:
+            connected = await self._init_servers()
+            ready.set_result(connected)
+            if connected:
+                await self._shutdown.wait()
+        except Exception as exc:
+            if not ready.done():
+                ready.set_exception(exc)
+            raise
+        finally:
+            clean = await self._cleanup()
+        return clean
 
     async def _init_servers(self) -> bool:
         config_file = Path(self.config_path)
@@ -110,7 +135,7 @@ class MCPHub:
                 await self._connect_to_server(name, settings)
             except Exception:
                 logger.error("[MCP] Failed connecting to server %s", name, exc_info=True)
-        self._initialized = True
+        self._initialized = bool(self._sessions)
         logger.info("[MCP] Connected to %d server(s)", len(self._sessions))
         return bool(self._sessions)
 
@@ -173,34 +198,43 @@ class MCPHub:
             return {"success": False, "error": str(exc)}
 
     def stop(self) -> bool:
+        with self._lifecycle_lock:
+            return self._stop()
+
+    def _stop(self) -> bool:
         if self._stopped:
-            return True
+            return self._clean_shutdown
         self._stopped = True
         if not self._thread.is_alive():
             self._loop.close()
+            self._clean_shutdown = True
             return True
-        future = asyncio.run_coroutine_threadsafe(self._cleanup(), self._loop)
+        self._loop.call_soon_threadsafe(self._shutdown.set)
         try:
-            future.result(timeout=20)
+            self._clean_shutdown = self._owner.result(timeout=20)
         except Exception:
-            future.cancel()
+            self._owner.cancel()
             logger.error("[MCP] Cleanup incomplete", exc_info=True)
         finally:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join(timeout=5)
             if not self._thread.is_alive():
                 self._loop.close()
-        return not self._thread.is_alive()
+        self._clean_shutdown = self._clean_shutdown and not self._thread.is_alive()
+        return self._clean_shutdown
 
-    async def _cleanup(self) -> None:
+    async def _cleanup(self) -> bool:
+        clean = True
         for name, client in reversed(list(self._sessions.items())):
             try:
                 await client.__aexit__(None, None, None)
             except Exception:
+                clean = False
                 logger.error("[MCP] Failed closing client for server %s", name, exc_info=True)
         self._sessions.clear()
         self._tools.clear()
         self._initialized = False
+        return clean
 
 
 _hub: Optional[MCPHub] = None

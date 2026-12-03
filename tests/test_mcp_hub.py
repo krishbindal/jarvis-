@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from core.mcp_hub import MCPHub, _MCP_AVAILABLE, _server_environment
 
@@ -23,6 +23,15 @@ class McpEnvironmentTests(unittest.TestCase):
 
 @unittest.skipUnless(_MCP_AVAILABLE, "install requirements-mcp.txt first")
 class McpLifecycleTests(unittest.TestCase):
+    def test_cleanup_failure_is_reported_on_repeated_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            hub = MCPHub(config_path=str(Path(folder) / "missing.json"))
+            with patch.object(hub, "_cleanup", new=AsyncMock(return_value=False)):
+                self.assertFalse(hub.start())
+                self.assertFalse(hub.stop())
+                self.assertFalse(hub.stop())
+                self.assertFalse(hub._thread.is_alive())
+
     def test_stdio_tool_roundtrip_and_clean_shutdown(self):
         server = Path(__file__).with_name("mock_mcp_server.py")
         with tempfile.TemporaryDirectory() as folder:
