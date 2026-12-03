@@ -83,6 +83,15 @@ Jarvis will **not register Windows startup automatically**. To opt in: `python m
 
 AI answers require a running Ollama instance with the `MODEL_NAME` model (default `llama3`), or an API key configured for a supported cloud provider. The UI and built-in commands can still be tested without those AI services.
 
+For local agent planning, start Ollama, run `ollama pull llama3`, then run
+`python -m scripts.evaluate_agent_planner` from the repository root. To use a
+smaller model, pull it and set `MODEL_NAME` to its tag in `.env`. On a slow
+CPU, `JARVIS_LOCAL_PLANNER_TIMEOUT` controls the model request timeout
+(default 8 seconds) and `JARVIS_AGENT_DISPATCH_BUDGET` controls the deadline
+for starting tools (default 15 seconds). Restart JARVIS after changing them.
+The release checklist includes measured results for 45 and 60 seconds,
+respectively. [Local planner evaluation](docs/RELEASE_READINESS.md#agent-planning-evaluation)
+
 Background vision, proactive/autonomous monitoring, file organization, knowledge indexing, the sentinel, system monitoring, and MCP subprocesses are **disabled by default**. Enable individual `JARVIS_ENABLE_*` flags in `.env` when you want the respective behavior. The file organizer automatically moves newly created files on Desktop/Downloads. Vision can send screenshots to cloud providers; use it only with explicit intent.
 
 Use `python main.py --doctor` for a dependency and AI setup overview. Logs are in `assets/logs/jarvis.log`. Full microphone, speaker, graphical automation, and Windows integrations must be verified on a Windows PC.
