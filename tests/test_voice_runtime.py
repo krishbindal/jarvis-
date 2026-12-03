@@ -41,6 +41,62 @@ class VoiceRuntimeTests(unittest.TestCase):
             listener._process_audio(b"\\x00" * 256)
         listener.rec.Result.assert_not_called()
 
+    def test_force_flush_finalizes_the_pending_utterance(self):
+        listener = self._listener()
+        listener._listening_for_command = True
+        listener.rec.FinalResult.return_value = '{"text": "open the calculator"}'
+        delivered = threading.Event()
+        listener._event_bus.emit.side_effect = lambda name, *args: (
+            delivered.set() if name == "command_received" else None
+        )
+        with patch("voice.voice_input.config.ALLOW_CLOUD_STT", False):
+            listener._process_audio(bytes(256))
+            self.assertTrue(delivered.wait(2))
+        listener.rec.FinalResult.assert_called_once()
+        listener.rec.Result.assert_not_called()
+        self.assertFalse(listener._listening_for_command)
+
+    def test_offline_frames_are_not_retained_for_upload(self):
+        listener = self._listener()
+        listener._listening_for_command = True
+        listener._audio_buffer = io.BytesIO()
+        with (
+            patch("voice.voice_input.time.time", return_value=11),
+            patch("voice.voice_input.config.ALLOW_CLOUD_STT", False),
+        ):
+            listener._process_audio(bytes(256))
+        listener.rec.AcceptWaveform.assert_called_once()
+        self.assertEqual(listener._audio_buffer.getvalue(), b"")
+
+    def test_short_empty_utterance_completes_without_cloud_transcription(self):
+        listener = self._listener()
+        listener._listening_for_command = True
+        listener.rec.AcceptWaveform.return_value = True
+        listener.rec.Result.return_value = '{"text": ""}'
+        completed = threading.Event()
+        listener._event_bus.emit.side_effect = lambda name, *args: (
+            completed.set() if name == "command_complete" else None
+        )
+        with (
+            patch("voice.voice_input.config.ALLOW_CLOUD_STT", True),
+            patch("voice.voice_input.config.GROQ_API_KEY", "dummy"),
+            patch("voice.voice_input.is_online", return_value=True),
+            patch.object(listener, "_transcribe_online") as upload,
+        ):
+            listener._process_audio(bytes(256))
+            self.assertTrue(completed.wait(2))
+            upload.assert_not_called()
+
+    def test_upload_checks_consent_at_point_of_use(self):
+        listener = self._listener()
+        with (
+            patch("voice.voice_input.config.ALLOW_CLOUD_STT", False),
+            patch("voice.voice_input.config.GROQ_API_KEY", "dummy"),
+            patch("voice.voice_input.requests.post") as post,
+        ):
+            self.assertIsNone(listener._transcribe_online(bytes(256)))
+            post.assert_not_called()
+
     def test_portaudio_callback_only_queues_frames(self):
         listener = self._listener()
         listener._callback(b"frame", 5, None, None)

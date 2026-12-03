@@ -64,7 +64,7 @@ def clean_text(text: str) -> str:
         for w in words:
             word_counts[w] = word_counts.get(w, 0) + 1
         if any(count > len(words) * 0.6 for count in word_counts.values()):
-            logger.debug("[VOICE] Filtered repetitive noise: %s", text)
+            logger.debug("[VOICE] Filtered repetitive noise (%d chars)", len(text))
             return ""
 
     return text
@@ -143,7 +143,7 @@ class VoiceListener:
 
     def _transcribe_online(self, audio_data: bytes) -> Optional[str]:
         """Send audio to Groq Whisper for high-accuracy transcription."""
-        if not config.GROQ_API_KEY:
+        if not config.ALLOW_CLOUD_STT or not config.GROQ_API_KEY:
             return None
             
         try:
@@ -173,14 +173,15 @@ class VoiceListener:
                 headers=headers,
                 files=files,
                 data=data,
-                timeout=5
+                timeout=5,
+                allow_redirects=False,
             )
             
             if response.status_code == 200:
                 result = response.json()
                 return result.get('text', '').strip()
             else:
-                logger.debug(f"[VOICE] Groq error: {response.status_code} {response.text}")
+                logger.debug("[VOICE] Groq transcription returned HTTP %d", response.status_code)
                 return None
         except Exception as e:
             logger.debug(f"[VOICE] Online transcription failed: {e}")
@@ -304,9 +305,10 @@ class VoiceListener:
 
         self._last_audio_ts = time.time()
         
-        # Add to buffer for online use
-        with self._buffer_lock:
-            self._audio_buffer.write(audio_bytes)
+        # Offline recognition consumes frames directly. Retain a copy only for opted-in STT.
+        if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY:
+            with self._buffer_lock:
+                self._audio_buffer.write(audio_bytes)
 
         # Force flush if listening for too long (Phase 32)
         force_flush = False
@@ -314,9 +316,12 @@ class VoiceListener:
             logger.debug("[VOICE] Maximum phrase duration reached. Forcing transcription.")
             force_flush = True
 
-        if self.rec and (self.rec.AcceptWaveform(audio_bytes) or force_flush):
-            # End of utterance detected by Vosk
-            result = json.loads(self.rec.Result())
+        if not self.rec:
+            return
+        endpoint = self.rec.AcceptWaveform(audio_bytes)
+        if endpoint or force_flush:
+            # At the time limit Vosk may still have a partial hypothesis.
+            result = json.loads(self.rec.Result() if endpoint else self.rec.FinalResult())
             offline_text = result.get("text", "").strip()
             
             # Extract full buffer and reset
@@ -334,15 +339,13 @@ class VoiceListener:
                 final_text = offline_text
                 
                 # Noise Gate: Only polish if we have some offline text or substantial audio
-                if config.ALLOW_CLOUD_STT and is_online() and config.GROQ_API_KEY:
+                if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY and is_online():
                     # Skip polishing if Vosk heard nothing and we are just idling in ambient mode
-                    if not offline_text and len(full_audio) < 32000: # Less than 1 second of audio
-                         return
-
-                    online_text = self._transcribe_online(full_audio)
-                    if online_text and len(online_text.strip()) > 2:
-                        logger.info("[VOICE] Cloud STT completed (%d chars)", len(online_text))
-                        final_text = online_text
+                    if full_audio and (offline_text or len(full_audio) >= 32000):
+                        online_text = self._transcribe_online(full_audio)
+                        if online_text and len(online_text.strip()) > 2:
+                            logger.info("[VOICE] Cloud STT completed (%d chars)", len(online_text))
+                            final_text = online_text
                 
                 if self._event_bus:
                     self._event_bus.emit("command_complete")
@@ -362,7 +365,7 @@ class VoiceListener:
                             {"text": final_text, "source": "voice"}
                         )
                     else:
-                        logger.debug("❌ Ignored partial speech: %s", final_text)
+                        logger.debug("[VOICE] Ignored partial speech (%d chars)", len(final_text))
             
             # Process in background to not block the audio thread
             threading.Thread(target=process_voice, daemon=True).start()
