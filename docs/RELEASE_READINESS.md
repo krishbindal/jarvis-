@@ -91,3 +91,12 @@ fixture in 526.61 ms after model initialization. The WAV SHA-256 was
 This exercises offline transcription and command delivery. Wake-word accuracy,
 microphone input, speaker output and acoustic echo require hardware trials.
 [Vosk model downloads](https://alphacephei.com/vosk/models)
+
+### Offscreen approval acceptance
+
+`python -m unittest discover -s tests -p test_approval_dialog.py -v` drives
+the real Qt dialog from a worker request. On Linux, choosing No kept a
+temporary file, and choosing Yes removed it through the action registry.
+An expired request dismissed its dialog, and closing the window denied a
+pending request. The test uses programmatic button clicks with Qt's offscreen
+platform. Windows focus behavior and physical input remain hardware checks.

@@ -45,6 +45,25 @@ class PolicyUnitTests(unittest.TestCase):
         self.assertFalse(manager.respond(tickets[0], True), "Approval ID cannot be reused")
         manager.set_ui_ready(False)
 
+    def test_response_after_deadline_is_denied_before_request_thread_resumes(self):
+        bus = EventBus()
+        manager = ActionApprovalManager()
+        manager.configure(bus)
+        manager.set_ui_ready(True)
+        decisions = []
+        now = [10.0]
+
+        def delayed_response(payload):
+            now[0] += 46
+            decisions.append(manager.respond(payload["request_id"], True))
+
+        bus.subscribe("action_approval_requested", delayed_response)
+        with patch("core.action_policy.time.monotonic", side_effect=lambda: now[0]):
+            worker = threading.Thread(target=lambda: decisions.append(manager.request("delete_file", "fixture")))
+            worker.start()
+            worker.join(timeout=2)
+        self.assertEqual(decisions, [False, False])
+
     def test_cancel_all_denies_pending(self):
         manager = ActionApprovalManager()
         bus = EventBus()

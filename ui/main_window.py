@@ -38,6 +38,7 @@ class SignalBridge(QObject):
     cinematic_signal = Signal(dict)
     progress_signal = Signal(dict)
     approval_signal = Signal(dict)
+    approval_closed_signal = Signal(str)
 
 class JarvisWindow(QMainWindow):
     """Modern, Glassmorphism-themed window for JARVIS-X."""
@@ -59,7 +60,9 @@ class JarvisWindow(QMainWindow):
         self.signals.stream_signal.connect(self._on_stream_output)
         self.signals.cinematic_signal.connect(self._on_cinematic_log)
         self.signals.progress_signal.connect(self._on_command_progress)
+        self._approval_boxes = {}
         self.signals.approval_signal.connect(self._on_action_approval)
+        self.signals.approval_closed_signal.connect(self._dismiss_approval)
 
         self._setup_glass_effect()
         self._build_layout()
@@ -73,6 +76,7 @@ class JarvisWindow(QMainWindow):
                 ("cinematic_log", self.signals.cinematic_signal.emit),
                 ("command_progress", self.signals.progress_signal.emit),
                 ("action_approval_requested", self.signals.approval_signal.emit),
+                ("action_approval_closed", self.signals.approval_closed_signal.emit),
             ):
                 self._events.subscribe(event_name, callback)
                 self._bus_handlers.append((event_name, callback))
@@ -331,7 +335,8 @@ class JarvisWindow(QMainWindow):
         request_id = payload.get("request_id", "")
         action = str(payload.get("action", "unknown"))
         summary = str(payload.get("summary", ""))[:180]
-        if not isinstance(request_id, str) or not request_id:
+        manager = get_action_approvals()
+        if not isinstance(request_id, str) or request_id in self._approval_boxes or not manager.is_pending(request_id):
             return
         if not self.isVisible():
             self.show()
@@ -350,12 +355,27 @@ class JarvisWindow(QMainWindow):
         )
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
-        approved = box.exec() == QMessageBox.StandardButton.Yes
-        get_action_approvals().respond(request_id, approved)
+        self._approval_boxes[request_id] = box
+
+        def finish(result: int) -> None:
+            self._approval_boxes.pop(request_id, None)
+            manager.respond(request_id, result == QMessageBox.StandardButton.Yes)
+            box.deleteLater()
+
+        box.finished.connect(finish)
+        box.open()
+
+    @Slot(str)
+    def _dismiss_approval(self, request_id: str) -> None:
+        box = self._approval_boxes.get(request_id)
+        if box is not None:
+            box.reject()
 
     def closeEvent(self, event) -> None:
         from core.action_policy import get_action_approvals
         get_action_approvals().set_ui_ready(False)
+        for box in list(self._approval_boxes.values()):
+            box.reject()
         # The EventBus outlives this widget; never retain a stale Qt Signal.emit.
         if self._events:
             for event_name, callback in self._bus_handlers:
