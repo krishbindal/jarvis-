@@ -23,6 +23,7 @@ import json
 import config
 from typing import Optional, List
 
+from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
 from core.command_router import route_command
 from core.command_parser import session
@@ -793,8 +794,8 @@ class JarvisApp:
     def _run_agent_loop(self, command: str) -> tuple[dict, list]:
         """Plan => act => observe loop using the tool abstraction layer.
         
-        Fixed: Added 15s global timeout, full step dedup (not just last step),
-        and tighter progress detection to prevent infinite loops.
+        Recheck the dispatch deadline after each planning call. Running tools
+        and approval dialogs retain their own timeouts.
         """
         try:
             visual = ""
@@ -804,36 +805,27 @@ class JarvisApp:
             except Exception:
                 visual = ""
             executed_steps = []
-            pending_steps: List[dict] = []
-            planner_msg = ""
             feedback = ""
             max_steps = 3
             seen_steps = set()  # Track ALL executed (tool, input) to catch any repeat
-            loop_start = time.monotonic()
-            LOOP_TIMEOUT = 15.0  # Hard wall-clock timeout
+            deadline = time.monotonic() + 15.0
+            final_message = f"Reached agent limit of {max_steps} steps."
 
             for _ in range(max_steps):
-                # Global timeout guard
-                if time.monotonic() - loop_start > LOOP_TIMEOUT:
-                    final_message = planner_msg or "Stopping: time limit reached."
-                    result_payload = self._agent_report(executed_steps, final_message)
-                    self._events.emit("command_result", result_payload)
-                    self._interactions.finish(result_payload["message"])
-                    return result_payload, executed_steps
+                if time.monotonic() >= deadline:
+                    final_message = "Stopping: time limit reached."
+                    break
+                ctx_snapshot = self._context.snapshot()
+                steps, _ = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
+                if time.monotonic() >= deadline:
+                    final_message = "Stopping: time limit reached."
+                    break
+                if not steps:
+                    final_message = "Stopping: planner supplied no next step."
+                    break
 
-                if not pending_steps:
-                    ctx_snapshot = self._context.snapshot()
-                    steps, planner_msg = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
-                    feedback = ""
-                    pending_steps = steps or []
-                    if not pending_steps:
-                        final_message = planner_msg or feedback or "Task complete."
-                        result_payload = self._agent_report(executed_steps, final_message)
-                        self._events.emit("command_result", result_payload)
-                        self._interactions.finish(result_payload["message"])
-                        return result_payload, executed_steps
-
-                step = pending_steps.pop(0)
+                # Replan after observing each result before taking another action.
+                step = steps[0]
                 tool = step.get("tool", "")
                 reason = step.get("reason", "")
                 if reason:
@@ -844,15 +836,12 @@ class JarvisApp:
                 # Check if we've already executed this exact step (full dedup)
                 step_key = (tool, input_arg)
                 if step_key in seen_steps:
-                    final_message = planner_msg or f"Stopping: repeated action {tool}."
-                    result_payload = self._agent_report(executed_steps, final_message)
-                    self._events.emit("command_result", result_payload)
-                    self._interactions.finish(result_payload["message"])
-                    return result_payload, executed_steps
+                    final_message = f"Stopping: repeated action {tool}."
+                    break
                 seen_steps.add(step_key)
 
                 before_ctx = self._context.snapshot()
-                result = self._execute_tool_step(tool, input_arg)
+                result = normalize_executor_result(self._execute_tool_step(tool, input_arg), tool)
                 self._context.update_after_action(tool, input_arg, {}, result)
                 after_ctx = self._context.snapshot()
                 executed_steps.append({"step": step, "result": result})
@@ -861,28 +850,17 @@ class JarvisApp:
                 if status_line:
                     self._events.emit("command_progress", {"stage": "agent_step", "text": status_line})
 
-                pending_steps.clear()
-
                 # A failed or missing tool status is not a reason to replan as if
                 # progress happened. Stop with the observed failure instead.
                 if result.get("success") is not True:
-                    result_payload = self._agent_report(executed_steps, "A tool did not report success.")
-                    self._events.emit("command_result", result_payload)
-                    self._interactions.finish(result_payload["message"])
-                    return result_payload, executed_steps
+                    final_message = "A tool did not report success."
+                    break
 
+                feedback = f"Tool {tool} reported status {result['status']}."
                 if not self._has_progress(before_ctx, after_ctx, result):
-                    final_message = planner_msg or "Stopping: no progress detected."
-                    result_payload = self._agent_report(executed_steps, final_message)
-                    self._events.emit("command_result", result_payload)
-                    self._interactions.finish(result_payload["message"])
-                    return result_payload, executed_steps
+                    final_message = "Stopping: no progress detected."
+                    break
 
-            final_message = planner_msg or (executed_steps[-1]["result"].get("message", "") if executed_steps else "Reached agent limit.")
-            if executed_steps and executed_steps[-1]["result"].get("success") is False:
-                final_message = f"{final_message} Need guidance for the next move."
-            if len(executed_steps) >= max_steps and not planner_msg:
-                final_message = f"{final_message} (stopped after {max_steps} steps)"
             result_payload = self._agent_report(executed_steps, final_message)
             self._events.emit("command_result", result_payload)
             self._interactions.finish(result_payload["message"])
