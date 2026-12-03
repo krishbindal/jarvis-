@@ -808,7 +808,8 @@ class JarvisApp:
             feedback = ""
             max_steps = 3
             seen_steps = set()  # Track ALL executed (tool, input) to catch any repeat
-            deadline = time.monotonic() + 15.0
+            clarification = ""
+            deadline = time.monotonic() + config.AGENT_DISPATCH_BUDGET
             final_message = f"Reached agent limit of {max_steps} steps."
 
             for _ in range(max_steps):
@@ -816,11 +817,13 @@ class JarvisApp:
                     final_message = "Stopping: time limit reached."
                     break
                 ctx_snapshot = self._context.snapshot()
-                steps, _ = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
+                steps, narration = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
                 if time.monotonic() >= deadline:
                     final_message = "Stopping: time limit reached."
                     break
                 if not steps:
+                    if narration.endswith("?"):
+                        clarification = narration
                     final_message = "Stopping: planner supplied no next step."
                     break
 
@@ -862,6 +865,9 @@ class JarvisApp:
                     break
 
             result_payload = self._agent_report(executed_steps, final_message)
+            if clarification:
+                result_payload["clarification"] = clarification
+                result_payload["message"] += " " + clarification
             self._events.emit("command_result", result_payload)
             self._interactions.finish(result_payload["message"])
             return result_payload, executed_steps

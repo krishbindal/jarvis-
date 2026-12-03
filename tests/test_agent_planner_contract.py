@@ -31,6 +31,17 @@ class PlannerContractTests(unittest.TestCase):
                 self.assertEqual([(s["tool"], s["input"]) for s in steps], [("open_app", "editor")])
                 local.assert_called_once()
 
+    def test_old_ollama_retries_json_mode_for_unsupported_format(self):
+        rejected = MagicMock(status_code=400, text="unsupported format")
+        accepted = MagicMock(status_code=200)
+        accepted.json.return_value = {"response": VALID}
+        with patch.object(agent_planner.requests, "post", side_effect=[rejected, accepted]) as post:
+            self.assertEqual(agent_planner._call_ollama("test"), VALID)
+        schema = post.call_args_list[0].kwargs["json"]["format"]
+        tool_enum = schema["properties"]["steps"]["items"]["properties"]["tool"]["enum"]
+        self.assertEqual(set(tool_enum), agent_planner.ALLOWED_TOOLS)
+        self.assertEqual(post.call_args_list[1].kwargs["json"]["format"], "json")
+
     def test_valid_abstention_does_not_trigger_another_provider(self):
         with (
             patch.object(agent_planner, "_call_groq", return_value='{"steps":[],"say":"Which file?"}'),
@@ -63,6 +74,16 @@ class AgentDispatchTests(unittest.TestCase):
         self.app = MagicMock()
         self.app._agent_report = JarvisApp._agent_report
         self.proposal = ([{"tool": "open_app", "input": "editor"}], "Task complete.")
+
+    def test_clarification_reaches_ui_without_a_success_claim(self):
+        with (
+            patch("core.app.plan_steps", return_value=([], "Which document?")),
+            patch("brain.vision_provider.get_visual_context", return_value=""),
+        ):
+            report, _ = JarvisApp._run_agent_loop(self.app, "open the document")
+        self.assertFalse(report["success"])
+        self.assertIn("Which document?", report["message"])
+        self.app._execute_tool_step.assert_not_called()
 
     def test_late_provider_result_cannot_dispatch(self):
         with (

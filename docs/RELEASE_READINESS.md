@@ -61,3 +61,12 @@ case checks for an empty plan and a question. The typing case compares exact
 text. A missing provider yields failed cases. Record the commit, configured
 providers and models with each run. This narrow evaluation covers first-step
 selection; task completion requires separate execution evidence.
+
+On 3 December 2026, the six-case planner evaluation ran against two local
+models on a Linux CPU with a two-core quota and 8 GiB memory limit. With the
+schema-constrained planner, Qwen 2.5 1.5B passed 5/6 cases at the default
+8-second timeout. Llama 3 timed out on all six at 8 seconds and passed 5/6
+with a 45-second timeout. Both models proposed a tool for the ambiguous
+request. The prompts were used during development. Independent prompts and
+end-to-end task completion remain release tests.
+[Per-case proposals, timings and model digests](evaluations/local-planner-2026-12-03.json)

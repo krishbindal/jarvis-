@@ -4,6 +4,7 @@ import platform
 from time import perf_counter
 
 from brain.agent_planner import plan_steps
+from config import AGENT_DISPATCH_BUDGET, GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 
 
 # Each case specifies the expected first action. None expects an explicit question.
@@ -48,8 +49,16 @@ def main():
             "elapsed_ms": round((perf_counter() - start) * 1000, 2),
         })
     passed = sum(case["passed"] for case in cases)
-    print(json.dumps({"python": platform.python_version(), "passed": passed,
-                      "total": len(cases), "cases": cases}, indent=2))
+    print(json.dumps({
+        "python": platform.python_version(),
+        "configured_local_model": MODEL_NAME,
+        "groq_configured": bool(GROQ_API_KEY),
+        "local_planner_timeout_seconds": LOCAL_PLANNER_TIMEOUT,
+        "agent_dispatch_budget_seconds": AGENT_DISPATCH_BUDGET,
+        "passed": passed,
+        "total": len(cases),
+        "cases": cases,
+    }, indent=2))
     return int(passed != len(cases))
 
 

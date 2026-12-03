@@ -38,6 +38,8 @@ VOICE_MODEL_PATH = os.getenv("VOICE_MODEL_PATH", "voice/model")
 
 # AI Models
 MODEL_NAME = os.getenv("MODEL_NAME", "llama3")
+LOCAL_PLANNER_TIMEOUT = _env_int("JARVIS_LOCAL_PLANNER_TIMEOUT", 8, 1, 120)
+AGENT_DISPATCH_BUDGET = _env_int("JARVIS_AGENT_DISPATCH_BUDGET", 15, 1, 300)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 

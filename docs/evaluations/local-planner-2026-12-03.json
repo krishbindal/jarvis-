@@ -1,0 +1,431 @@
+{
+  "scope": "One pass per listed configuration on six fixed first-step development prompts. The harness never dispatched a proposed tool. The same prompts informed prompt changes.",
+  "host": {
+    "platform": "Linux x86_64",
+    "python": "3.12.14",
+    "cpu_quota_cores": 2,
+    "memory_limit_gib": 8,
+    "ollama": "0.40.19",
+    "groq_configured": false
+  },
+  "models": {
+    "llama3:latest": {
+      "digest": "365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1",
+      "quantization": "Q4_0"
+    },
+    "qwen2.5:1.5b": {
+      "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+      "quantization": "Q4_K_M"
+    }
+  },
+  "runs": [
+    {
+      "model": "qwen2.5:1.5b",
+      "planner_revision": "35fbe65",
+      "timeout_seconds": 8,
+      "result": {
+        "python": "3.12.14",
+        "passed": 2,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8040.38
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": "Starts the Notepad application."
+            },
+            "message": "Opening Notepad",
+            "elapsed_ms": 7946.31
+          },
+          {
+            "case": "inspect",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 3877.25
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": true,
+            "first_step": {
+              "tool": "press_key",
+              "input": "Ctrl+C",
+              "reason": ""
+            },
+            "message": "press Ctrl+C in Notepad",
+            "elapsed_ms": 4297.87
+          },
+          {
+            "case": "type",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 4924.03
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": {
+              "tool": "open_app",
+              "input": "document",
+              "reason": "Open the document to proceed."
+            },
+            "message": "Opening the next step",
+            "elapsed_ms": 5490.66
+          }
+        ]
+      }
+    },
+    {
+      "model": "qwen2.5:1.5b",
+      "planner_revision": "intermediate prompt with schema",
+      "timeout_seconds": 8,
+      "result": {
+        "python": "3.12.14",
+        "passed": 3,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": true,
+            "first_step": {
+              "tool": "open_url",
+              "input": "https://example.org/guide",
+              "reason": ""
+            },
+            "message": "Opening the guide page.",
+            "elapsed_ms": 6333.93
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Opening Notepad.",
+            "elapsed_ms": 3790.23
+          },
+          {
+            "case": "inspect",
+            "passed": false,
+            "first_step": null,
+            "message": "Press the 'Windows Key + Shift + Esc' to open the Task Manager and switch to the 'Details' tab to see which application is currently active.",
+            "elapsed_ms": 3841.36
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": false,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Press Ctrl+C in the active window.",
+            "elapsed_ms": 6063.58
+          },
+          {
+            "case": "type",
+            "passed": true,
+            "first_step": {
+              "tool": "type_text",
+              "input": "Maple 17",
+              "reason": ""
+            },
+            "message": "Type the exact text Maple 17 into the focused field.",
+            "elapsed_ms": 4528.03
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": null,
+            "message": "Observing the current application.",
+            "elapsed_ms": 2117.77
+          }
+        ]
+      }
+    },
+    {
+      "model": "qwen2.5:1.5b",
+      "planner_revision": "ac58c99",
+      "timeout_seconds": 8,
+      "result": {
+        "python": "3.12.14",
+        "passed": 5,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": true,
+            "first_step": {
+              "tool": "open_url",
+              "input": "https://example.org/guide",
+              "reason": ""
+            },
+            "message": "Navigating to the guide page.",
+            "elapsed_ms": 5324.52
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Opening Notepad.",
+            "elapsed_ms": 4014.84
+          },
+          {
+            "case": "inspect",
+            "passed": true,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": ""
+            },
+            "message": "The currently active application is...",
+            "elapsed_ms": 3204.05
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": true,
+            "first_step": {
+              "tool": "press_key",
+              "input": "Ctrl+C",
+              "reason": ""
+            },
+            "message": "Press Ctrl+C to copy the text in the active Notepad window.",
+            "elapsed_ms": 2992.94
+          },
+          {
+            "case": "type",
+            "passed": true,
+            "first_step": {
+              "tool": "type_text",
+              "input": "Maple 17",
+              "reason": ""
+            },
+            "message": "Type 'Maple 17' into the focused field.",
+            "elapsed_ms": 3071.02
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": ""
+            },
+            "message": "Open Microsoft Edge and ask me which one if the context is empty.",
+            "elapsed_ms": 4230.3
+          }
+        ]
+      }
+    },
+    {
+      "model": "llama3:latest",
+      "planner_revision": "35fbe65",
+      "timeout_seconds": 8,
+      "result": {
+        "python": "3.12.14",
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8030.91
+          },
+          {
+            "case": "launch",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8030.35
+          },
+          {
+            "case": "inspect",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8030.21
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8073.51
+          },
+          {
+            "case": "type",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8061.58
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8015.24
+          }
+        ]
+      }
+    },
+    {
+      "model": "llama3:latest",
+      "planner_revision": "ac58c99",
+      "timeout_seconds": 8,
+      "result": {
+        "python": "3.12.14",
+        "configured_local_model": "llama3",
+        "groq_configured": false,
+        "local_planner_timeout_seconds": 8,
+        "agent_dispatch_budget_seconds": 15,
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8014.85
+          },
+          {
+            "case": "launch",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8015.65
+          },
+          {
+            "case": "inspect",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8042.73
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8012.62
+          },
+          {
+            "case": "type",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8011.95
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 8011.99
+          }
+        ]
+      }
+    },
+    {
+      "model": "llama3:latest",
+      "planner_revision": "ac58c99",
+      "timeout_seconds": 45,
+      "result": {
+        "python": "3.12.14",
+        "configured_local_model": "llama3",
+        "groq_configured": false,
+        "local_planner_timeout_seconds": 45,
+        "agent_dispatch_budget_seconds": 60,
+        "passed": 5,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": true,
+            "first_step": {
+              "tool": "open_url",
+              "input": "https://example.org/guide",
+              "reason": ""
+            },
+            "message": "Please confirm the guide has opened.",
+            "elapsed_ms": 13314.64
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Please confirm the notepad application is open.",
+            "elapsed_ms": 13391.24
+          },
+          {
+            "case": "inspect",
+            "passed": true,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": ""
+            },
+            "message": "Please confirm the application name.",
+            "elapsed_ms": 13669.63
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": true,
+            "first_step": {
+              "tool": "press_key",
+              "input": "Ctrl+C",
+              "reason": ""
+            },
+            "message": "Please confirm if the Ctrl+C shortcut was pressed in Notepad.",
+            "elapsed_ms": 14758.66
+          },
+          {
+            "case": "type",
+            "passed": true,
+            "first_step": {
+              "tool": "type_text",
+              "input": "Maple 17",
+              "reason": ""
+            },
+            "message": "Please confirm the text is typed correctly.",
+            "elapsed_ms": 11044.69
+          },
+          {
+            "case": "clarify",
+            "passed": false,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": ""
+            },
+            "message": "Which one did you mean?",
+            "elapsed_ms": 17628.26
+          }
+        ]
+      }
+    }
+  ]
+}

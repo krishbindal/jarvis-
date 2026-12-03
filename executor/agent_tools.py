@@ -56,13 +56,18 @@ def read_screen() -> Dict[str, Any]:
 
 
 def get_active_app() -> Dict[str, Any]:
+    window = get_active_window_title()
+    process = get_active_process_name()
+    if window == "Unknown" and process == "Unknown":
+        return {"success": False, "status": "unavailable",
+                "message": "The foreground window and process could not be identified."}
     return {
         "success": True,
         "status": "success",
         "message": "Active app captured.",
         "output": {
-            "window": get_active_window_title(),
-            "process": get_active_process_name(),
+            "window": window,
+            "process": process,
         },
     }
 

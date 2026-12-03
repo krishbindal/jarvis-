@@ -7,6 +7,22 @@ from executor import agent_tools, desktop_input
 
 
 class DesktopInputTests(unittest.TestCase):
+    def test_missing_foreground_evidence_is_unavailable(self):
+        with (
+            patch.object(agent_tools, "get_active_process_name", return_value="Unknown"),
+            patch.object(agent_tools, "get_active_window_title", return_value="Unknown"),
+        ):
+            self.assertFalse(agent_tools.get_active_app()["success"])
+
+    def test_foreground_window_only_is_reported(self):
+        with (
+            patch.object(agent_tools, "get_active_process_name", return_value="Unknown"),
+            patch.object(agent_tools, "get_active_window_title", return_value="Editor"),
+        ):
+            result = agent_tools.get_active_app()
+        self.assertTrue(result["success"])
+        self.assertEqual(result["output"]["window"], "Editor")
+
     def test_headless_linux_does_not_probe_the_backend(self):
         with (
             patch.object(desktop_input.sys, "platform", "linux"),
