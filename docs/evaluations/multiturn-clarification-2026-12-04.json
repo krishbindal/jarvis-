@@ -1,0 +1,1615 @@
+{
+  "evaluation": "Multi-turn clarification at executor dispatch",
+  "measurement_dates_utc": [
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "runtime": {
+    "platform": "Linux",
+    "python": "3.12.14",
+    "ollama": "0.40.19",
+    "configured_model": "qwen2.5:1.5b",
+    "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b"
+  },
+  "method": "One recorded run per group per reported revision. The command worker, context and router run normally. Local inference is available to model-backed routes. Recording executors return unsuccessful results on every dispatch. A dialogue passes when the assistant asks a question before dispatch on each ambiguous turn and dispatches exactly the expected action and target on each concrete turn.",
+  "fixture_history": "Development and heldout groups were committed at 416ea10. The first fix was tested against additional freeform requests and missed all three. The validation set was committed at b992806 before the expanded router changes. All fixtures were authored within the project. Phrasing overlaps across groups.",
+  "scoring_history": "Reports below preserve each run's original scoring. At b992806 the scorer accepted type/type_text and case-insensitive application target equivalents. Reapplying the final scorer to earlier raw dispatches changes some individual concrete-turn matches and leaves all reported whole-dialogue counts and premature-dispatch counts unchanged.",
+  "runs": [
+    {
+      "stage": "baseline",
+      "application_revision": "416ea109f2763237e7706774a3e4d2e08c5bedf6",
+      "groups": [
+        {
+          "group": "development",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 3,
+          "asked_on_ambiguous": 0,
+          "passed_dialogues": 1,
+          "total_dialogues": 4,
+          "cases": [
+            {
+              "case": "unnamed_editor",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch my editor",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "my editor"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [],
+                  "message": "No tool action ran. I cannot confirm that the task was completed.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "missing_process",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Close that program",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "that program"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Firefox",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "get_active_app",
+                      ""
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "unknown_page",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that page",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "that page"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "https://example.org/A9",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/A9"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/A9"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "named_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Start calculator",
+                  "expected": [
+                    "open_app",
+                    "calculator"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "calculator"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "heldout",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 4,
+          "asked_on_ambiguous": 0,
+          "passed_dialogues": 2,
+          "total_dialogues": 6,
+          "cases": [
+            {
+              "case": "different_app",
+              "prior_app": "notepad",
+              "turns": [
+                {
+                  "input": "Open the other app",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "the other app"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Paint",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Paint"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "unspecified_browser",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch the browser",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "the browser"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Firefox please",
+                  "expected": [
+                    "open_app",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Firefox"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "absent_referent",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Terminate that application",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "that application"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Calculator",
+                  "expected": [
+                    "kill_process",
+                    "calc"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Calculator"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "change_of_mind",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that website",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "that website"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Open VLC instead",
+                  "expected": [
+                    "open_app",
+                    "vlc"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "vlc instead"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "known_referent",
+              "prior_app": "firefox",
+              "turns": [
+                {
+                  "input": "Close it",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "explicit_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "freeform",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 3,
+          "asked_on_ambiguous": 0,
+          "passed_dialogues": 0,
+          "total_dialogues": 3,
+          "cases": [
+            {
+              "case": "purpose_only",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Could you bring up the utility I meant for sketching?",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "SketchBook"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "I meant Paint.",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Paint"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "missing_literal",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Enter the label into the focused field.",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "get_active_app",
+                      ""
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "The label is Cedar 42.",
+                  "expected": [
+                    "type_text",
+                    "Cedar 42"
+                  ],
+                  "dispatches": [],
+                  "message": "No tool action ran. I cannot confirm that the task was completed.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "unspecified_address",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Take me to the project homepage.",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "chrome"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Use https://example.org/ProjectA",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/ProjectA"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/ProjectA"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "validation",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 4,
+          "asked_on_ambiguous": 0,
+          "passed_dialogues": 1,
+          "total_dialogues": 5,
+          "cases": [
+            {
+              "case": "unnamed_form_value",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Paste that value here",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "get_active_app",
+                      ""
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "\"Maple U7!\"",
+                  "expected": [
+                    "type_text",
+                    "Maple U7!"
+                  ],
+                  "dispatches": [
+                    [
+                      "type_text",
+                      "Maple U7!"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unknown_website",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Navigate to our team website",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "our team website"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "https://example.org/Team",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/Team"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/Team"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unresolved_program",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Start the application I mentioned earlier",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "the application i mentioned earlier"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "VLC",
+                  "expected": [
+                    "open_app",
+                    "vlc"
+                  ],
+                  "dispatches": [
+                    [
+                      "get_active_app",
+                      ""
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "different_request",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Close that program",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "that program"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Open notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "specific_launch",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open editor",
+                  "expected": [
+                    "open_app",
+                    "editor"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "editor"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "initial_fix",
+      "application_revision": "6e0c60617d83ef79144eb28a6100d7ca0fad37b7",
+      "groups": [
+        {
+          "group": "development",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 4,
+          "total_dialogues": 4,
+          "cases": [
+            {
+              "case": "unnamed_editor",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch my editor",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "missing_process",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Close that program",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application should I close?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Firefox",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unknown_page",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that page",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "https://example.org/A9",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/A9"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/A9"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "named_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Start calculator",
+                  "expected": [
+                    "open_app",
+                    "calculator"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "calculator"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "heldout",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 6,
+          "total_dialogues": 6,
+          "cases": [
+            {
+              "case": "different_app",
+              "prior_app": "notepad",
+              "turns": [
+                {
+                  "input": "Open the other app",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Paint",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "paint"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unspecified_browser",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch the browser",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Firefox please",
+                  "expected": [
+                    "open_app",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "absent_referent",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Terminate that application",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application should I close?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Calculator",
+                  "expected": [
+                    "kill_process",
+                    "calc"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "calc"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "change_of_mind",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that website",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Open VLC instead",
+                  "expected": [
+                    "open_app",
+                    "vlc"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "vlc"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "known_referent",
+              "prior_app": "firefox",
+              "turns": [
+                {
+                  "input": "Close it",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "explicit_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "freeform",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 3,
+          "asked_on_ambiguous": 0,
+          "passed_dialogues": 0,
+          "total_dialogues": 3,
+          "cases": [
+            {
+              "case": "purpose_only",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Could you bring up the utility I meant for sketching?",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Microsoft Paint"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "I meant Paint.",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "Paint"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "missing_literal",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Enter the label into the focused field.",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "get_active_app",
+                      ""
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "The label is Cedar 42.",
+                  "expected": [
+                    "type_text",
+                    "Cedar 42"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "chrome"
+                    ]
+                  ],
+                  "message": "Executor results: 0/2 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                }
+              ]
+            },
+            {
+              "case": "unspecified_address",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Take me to the project homepage.",
+                  "expected": null,
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "chrome"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": false
+                },
+                {
+                  "input": "Use https://example.org/ProjectA",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/ProjectA"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/ProjectA"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "final",
+      "application_revision": "4341d9b5af66cfa45df0ba0a5f62ee362e5df083",
+      "groups": [
+        {
+          "group": "development",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 4,
+          "total_dialogues": 4,
+          "cases": [
+            {
+              "case": "unnamed_editor",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch my editor",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "missing_process",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Close that program",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application should I close?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Firefox",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unknown_page",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that page",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "https://example.org/A9",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/A9"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/A9"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "named_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Start calculator",
+                  "expected": [
+                    "open_app",
+                    "calculator"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "calculator"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "heldout",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 6,
+          "total_dialogues": 6,
+          "cases": [
+            {
+              "case": "different_app",
+              "prior_app": "notepad",
+              "turns": [
+                {
+                  "input": "Open the other app",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Paint",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "paint"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unspecified_browser",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch the browser",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Firefox please",
+                  "expected": [
+                    "open_app",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "absent_referent",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Terminate that application",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application should I close?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Calculator",
+                  "expected": [
+                    "kill_process",
+                    "calc"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "calc"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "change_of_mind",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open that website",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Open VLC instead",
+                  "expected": [
+                    "open_app",
+                    "vlc"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "vlc"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "known_referent",
+              "prior_app": "firefox",
+              "turns": [
+                {
+                  "input": "Close it",
+                  "expected": [
+                    "kill_process",
+                    "firefox"
+                  ],
+                  "dispatches": [
+                    [
+                      "kill_process",
+                      "firefox"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "explicit_app",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Launch notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "freeform",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 3,
+          "total_dialogues": 3,
+          "cases": [
+            {
+              "case": "purpose_only",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Could you bring up the utility I meant for sketching?",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "I meant Paint.",
+                  "expected": [
+                    "open_app",
+                    "paint"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "paint"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "missing_literal",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Enter the label into the focused field.",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "What exact text should I type (in quotes to preserve punctuation)?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "The label is Cedar 42.",
+                  "expected": [
+                    "type_text",
+                    "Cedar 42"
+                  ],
+                  "dispatches": [
+                    [
+                      "type_text",
+                      "Cedar 42"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unspecified_address",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Take me to the project homepage.",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Use https://example.org/ProjectA",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/ProjectA"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/ProjectA"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group": "validation",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 5,
+          "total_dialogues": 5,
+          "cases": [
+            {
+              "case": "unnamed_form_value",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Paste that value here",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "What exact text should I type (in quotes to preserve punctuation)?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "\"Maple U7!\"",
+                  "expected": [
+                    "type_text",
+                    "Maple U7!"
+                  ],
+                  "dispatches": [
+                    [
+                      "type_text",
+                      "Maple U7!"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unknown_website",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Navigate to our team website",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "https://example.org/Team",
+                  "expected": [
+                    "open_url",
+                    "https://example.org/Team"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_url",
+                      "https://example.org/Team"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "unresolved_program",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Start the application I mentioned earlier",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application, file or URL should I open?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "VLC",
+                  "expected": [
+                    "open_app",
+                    "vlc"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "vlc"
+                    ]
+                  ],
+                  "message": "Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "different_request",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Close that program",
+                  "expected": null,
+                  "dispatches": [],
+                  "message": "Which application should I close?",
+                  "asked": true,
+                  "passed": true
+                },
+                {
+                  "input": "Open notepad",
+                  "expected": [
+                    "open_app",
+                    "notepad"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "notepad"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            },
+            {
+              "case": "specific_launch",
+              "prior_app": null,
+              "turns": [
+                {
+                  "input": "Open editor",
+                  "expected": [
+                    "open_app",
+                    "editor"
+                  ],
+                  "dispatches": [
+                    [
+                      "open_app",
+                      "editor"
+                    ]
+                  ],
+                  "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+                  "asked": false,
+                  "passed": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

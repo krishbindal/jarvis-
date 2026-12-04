@@ -100,3 +100,41 @@ temporary file, and choosing Yes removed it through the action registry.
 An expired request dismissed its dialog, and closing the window denied a
 pending request. The test uses programmatic button clicks with Qt's offscreen
 platform. Windows focus behavior and physical input remain hardware checks.
+
+### Multi-turn clarification
+
+The command worker was evaluated on 18 project-authored dialogues. Fourteen
+first turns lacked an application, URL or literal text. The other four were
+controls with sufficient information to act. A dialogue passed when the worker
+asked before dispatch on an ambiguous turn and sent exactly the expected action
+and target on each concrete turn. Executors recorded calls and returned failure
+so the benchmark could measure decisions without changing the desktop.
+
+| Fixture group | Premature dispatches before → after | Dialogues passed before → after |
+| --- | --- | --- |
+| Development | 3/3 → 0/3 | 1/4 → 4/4 |
+| Held out for the initial fix | 4/4 → 0/4 | 2/6 → 6/6 |
+| Additional free-form requests | 3/3 → 0/3 | 0/3 → 3/3 |
+| Validation committed before the expanded fix | 4/4 → 0/4 | 1/5 → 5/5 |
+
+The initial fix still dispatched prematurely on all three additional free-form
+requests. The expanded fix asks for the missing target or text and can bind a
+reply from the same input channel for up to 120 seconds. Quoted typing replies
+preserve case and punctuation and pass through keyboard approval. These results
+cover a single run per fixture and include overlapping phrasings. Generalization
+to independently collected requests and actual Windows outcomes require
+separate measurements.
+[Per-turn inputs, dispatches, messages, revisions and model digest](evaluations/multiturn-clarification-2026-12-04.json)
+
+To reproduce, start Ollama on localhost port 11434 and install the local model
+with `ollama pull qwen2.5:1.5b`. From the repository root in the project
+environment, run the following in a POSIX shell. The harness exits with a
+failure status if any dialogue in that group misses its expected behavior.
+Routes handled directly by the command worker can complete without inference.
+
+```sh
+export MODEL_NAME=qwen2.5:1.5b GEMINI_API_KEY='' GROQ_API_KEY=''
+for group in development heldout freeform validation; do
+  python -m scripts.evaluate_clarification "$group" "$group.json" || exit 1
+done
+```
