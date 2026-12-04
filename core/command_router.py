@@ -245,30 +245,30 @@ def target_reply(operation: str, reply: str) -> dict | None:
         declaration = re.fullmatch(r"the (?:text|label|value|word|phrase|message) is (.+?)\.?", value, re.I)
         if declaration:
             return _build("type_text", declaration[1], "Typing the supplied text")
-        # Let a new, complete command replace the question. A bare app name
-        # or other unrecognized answer is never an instruction to launch it.
-        new_command = route_command(value)
-        if isinstance(new_command, list) or new_command["action"] not in {"unknown", "noop"}:
-            return None
-        return _clarify_target("type")
-    value = re.sub(r"^(?:I meant|I mean|use)\s+", "", value, flags=re.I)
-    name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip().removesuffix(".")
-    replacement = re.fullmatch(r"(open|launch|start|close|terminate) (.+?) instead[.!]?", name)
-    if replacement and is_known_app(replacement[2]):
-        operation = "close" if replacement[1] in {"close", "terminate"} else "open"
-        name = replacement[2]
-    if is_known_app(name):
-        if operation == "close":
-            return _build("kill_process", resolve_app(name), f"Closing {name}")
-        return _build("open_app", name, f"Opening {name}")
-    if operation == "open":
-        if value.lower().startswith(("https://", "http://")):
-            return _build("open_url", value, "Opening the supplied URL")
-        if Path(value).is_absolute() or PureWindowsPath(value).is_absolute():
-            return _build("open_dynamic", value, "Opening the supplied path", {"resolved_type": "file"})
-    if re.fullmatch(r"(?:yes|ok(?:ay)?|it|(?:this|that|the other|the same)(?: one)?)", name):
-        return _clarify_target(operation)
-    return None
+    else:
+        value = re.sub(r"^(?:I meant|I mean|use)\s+", "", value, flags=re.I)
+        name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip().removesuffix(".")
+        replacement = re.fullmatch(r"(open|launch|start|close|terminate) (.+?) instead[.!]?", name)
+        if replacement and is_known_app(replacement[2]):
+            operation = "close" if replacement[1] in {"close", "terminate"} else "open"
+            name = replacement[2]
+        if is_known_app(name):
+            if operation == "close":
+                return _build("kill_process", resolve_app(name), f"Closing {name}")
+            return _build("open_app", name, f"Opening {name}")
+        if operation == "open":
+            if value.lower().startswith(("https://", "http://")):
+                return _build("open_url", value, "Opening the supplied URL")
+            if Path(value).is_absolute() or PureWindowsPath(value).is_absolute():
+                return _build("open_dynamic", value, "Opening the supplied path", {"resolved_type": "file"})
+    # An unrecognized reply is still missing the requested value. Only hand a
+    # recognized new command to the router, never an ambiguous reply to a planner.
+    new_command = route_command(reply)
+    if isinstance(new_command, list):
+        recognized = all(step["action"] not in {"unknown", "noop"} for step in new_command)
+    else:
+        recognized = new_command["action"] not in {"unknown", "noop"}
+    return None if recognized else _clarify_target(operation)
 
 
 def _clarify_target(operation: str) -> dict:

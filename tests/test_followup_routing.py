@@ -75,7 +75,9 @@ class FollowupRoutingTests(unittest.TestCase):
         result = target_reply("close", "Launch Firefox instead")
         self.assertEqual((result["action"], result["target"]), ("open_app", "firefox"))
         self.assertIsNone(target_reply("close", "Cancel"))
-        self.assertEqual(target_reply("close", "yes")["action"], "clarify")
+        for reply in ("yes", "probably the usual one", "AcmeDraftTool"):
+            with self.subTest(reply=reply):
+                self.assertEqual(target_reply("close", reply)["action"], "clarify")
 
     def test_typing_reply_preserves_literal_and_cannot_launch_a_named_app(self):
         from core.command_router import target_reply
