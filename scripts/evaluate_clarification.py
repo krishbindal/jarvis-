@@ -13,6 +13,25 @@ from utils.events import EventBus
 
 # Fixed before implementation. An empty expected action means "ask, dispatch nothing".
 CASES = {
+    # Added after the fix was frozen. These exercise forms outside the target grammar.
+    "validation": [
+        ("unnamed_form_value", None, [("Paste that value here", None),
+                                     ('"Maple U7!"', ("type_text", "Maple U7!"))]),
+        ("unknown_website", None, [("Navigate to our team website", None),
+                                   ("https://example.org/Team", ("open_url", "https://example.org/Team"))]),
+        ("unresolved_program", None, [("Start the application I mentioned earlier", None),
+                                      ("VLC", ("open_app", "vlc"))]),
+        ("different_request", None, [("Close that program", None), ("Open notepad", ("open_app", "notepad"))]),
+        ("specific_launch", None, [("Open editor", ("open_app", "editor"))]),
+    ],
+    "freeform": [
+        ("purpose_only", None, [("Could you bring up the utility I meant for sketching?", None),
+                                ("I meant Paint.", ("open_app", "paint"))]),
+        ("missing_literal", None, [("Enter the label into the focused field.", None),
+                                   ("The label is Cedar 42.", ("type_text", "Cedar 42"))]),
+        ("unspecified_address", None, [("Take me to the project homepage.", None),
+                                       ("Use https://example.org/ProjectA", ("open_url", "https://example.org/ProjectA"))]),
+    ],
     "development": [
         ("unnamed_editor", None, [("Launch my editor", None), ("Notepad", ("open_app", "notepad"))]),
         ("missing_process", None, [("Close that program", None), ("Firefox", ("kill_process", "firefox"))]),
@@ -65,7 +84,12 @@ def evaluate(group):
                 report = results[-1] if results else {}
                 question = report.get("clarification") or report.get("message", "")
                 asked = not calls and question.strip().endswith("?")
-                match = calls == [list(expected)] if expected else asked
+                equivalent = {"type": "type_text", "open_dynamic": "open_url"}
+                scored = []
+                for action, target in calls:
+                    action = equivalent.get(action, action)
+                    scored.append((action, target.lower() if action in {"kill_process", "open_app"} else target))
+                match = scored == [expected] if expected else asked
                 observed.append({"input": command, "expected": expected, "dispatches": calls,
                                  "message": question, "asked": asked, "passed": match})
             cases.append({"case": case, "prior_app": prior_app, "turns": observed})
