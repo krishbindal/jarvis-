@@ -85,7 +85,8 @@ class JarvisApp:
         self._clap_detector = ClapDetector(event_bus=self._events)
         self._sys_monitor = SystemMonitor(event_bus=self._events)
         self._listener_thread: Optional[threading.Thread] = None
-        self.voice = VoiceListener(self._events)
+        self._context = ContextState()
+        self.voice = VoiceListener(self._events, pending_question=self._context.voice_question_number)
         self.stop_on_error: bool = True
 
         # Phase 16: Vision Provider
@@ -119,7 +120,6 @@ class JarvisApp:
         # Database for stats
         self._db = MemoryDB()
         self._interactions = InteractionLoop(self._events)
-        self._context = ContextState()
         self._events.subscribe("interrupt_tts", lambda *_: self._interactions.stop())
         self._autonomy = None
         self._web_server = JarvisWebServer(self._events)
@@ -323,6 +323,20 @@ class JarvisApp:
         interaction_done = False
         start = time.monotonic()
 
+        source = payload.get("source", "text")
+        reply_number = payload.get("voice_reply_to") if source == "voice" else None
+        # A transcript can finish after another command has replaced the question.
+        captured_voice = source == "voice" and "voice_reply_to" in payload
+        pending_operation = None
+        if not captured_voice or reply_number is not None:
+            pending_operation = self._context.take_target_question(source, number=reply_number)
+        if reply_number is not None and pending_operation is None:
+            self._events.emit("command_result", {
+                "success": False, "status": "stale_reply",
+                "message": "That voice question has ended. Please repeat the full command.",
+            })
+            return
+
         try:
             raw_text = payload.get("text", "")
             text = raw_text.lower().strip() if raw_text else ""
@@ -333,9 +347,9 @@ class JarvisApp:
             from automation.planner import _is_conversational, _ACTION_PREFIXES
             is_conversational_cmd = _is_conversational(raw_text)
             
-            source = payload.get("source", "text")
-            pending_operation = self._context.take_target_question(source)
-            answer = target_reply(pending_operation, raw_text) if pending_operation else None
+            answer = None
+            if pending_operation:
+                answer = target_reply(pending_operation, raw_text, answer_only=bool(payload.get("voice_reply_only")))
             route_result = answer or route_command(text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
             use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop"} for step in routed)

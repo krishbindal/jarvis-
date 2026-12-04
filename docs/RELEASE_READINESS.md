@@ -138,3 +138,25 @@ for group in development heldout freeform validation; do
   python -m scripts.evaluate_clarification "$group" "$group.json" || exit 1
 done
 ```
+
+### Offline spoken reply and approval
+
+On 4 December 2026, the Linux fixture played “close that program” and
+“calculator” through Vosk on separate TALK activations. At commit `70a4d5e`
+the worker asked which program to close, then timed out waiting for the second
+transcript at the command event. With the voice reply fix, the Qt dialog
+displayed `kill_process` and target `calc`. A programmatic click on **No**
+produced `approval_required`. The test recorded zero calls to the replacement
+process-termination handler. This exercises recognition, routing and denial
+with synthetic audio and offscreen widgets. Microphone capture, acoustic echo
+and physical input on Windows remain acceptance tests.
+
+To reproduce in a POSIX shell, set `VOICE_MODEL_PATH` to the extracted
+`vosk-model-small-en-us-0.15` directory and use FFmpeg with the Flite filter.
+
+```sh
+export JARVIS_VOICE_FIXTURE_DIR="$(mktemp -d)"
+ffmpeg -v error -f lavfi -i 'flite=text=close that program:voice=slt' -af apad=pad_dur=1.5 -ac 1 -ar 16000 "$JARVIS_VOICE_FIXTURE_DIR/close.wav"
+ffmpeg -v error -f lavfi -i 'flite=text=calculator:voice=slt' -af apad=pad_dur=1.5 -ac 1 -ar 16000 "$JARVIS_VOICE_FIXTURE_DIR/calculator.wav"
+QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_approval_dialog.py -k offline_spoken -v
+```

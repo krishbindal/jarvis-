@@ -2,11 +2,13 @@
 import importlib.util
 import os
 from pathlib import Path
+from queue import Queue
 import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+import wave
+from unittest.mock import Mock, patch
 
 from core.action_policy import get_action_approvals
 from utils.events import EventBus
@@ -77,6 +79,63 @@ class ApprovalDialogTests(unittest.TestCase):
                 self.wait_for(lambda: len(self.decisions) == number)
                 self.assertIs(self.decisions[-1]["success"], expected)
                 self.assertIs(fixture.exists(), not expected)
+
+    @unittest.skipUnless(os.getenv("JARVIS_VOICE_FIXTURE_DIR"), "requires two speech WAV fixtures and Vosk model")
+    def test_offline_spoken_close_reply_reaches_denied_confirmation(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.app import JarvisApp
+        from core.context_state import ContextState
+        from core.action_registry import ACTION_REGISTRY
+        from voice.voice_input import VoiceListener
+
+        directory = Path(os.environ["JARVIS_VOICE_FIXTURE_DIR"])
+        controller = JarvisApp.__new__(JarvisApp)
+        controller._events = self.bus
+        controller._context = ContextState()
+        controller._command_gate = threading.BoundedSemaphore(1)
+        controller._interactions = Mock()
+        transcripts = Queue()
+        self.bus.subscribe("command_received", transcripts.put)
+        results = []
+        self.bus.subscribe("command_result", results.append)
+        listener = VoiceListener(self.bus, pending_question=controller._context.voice_question_number)
+        self.assertIsNotNone(listener.rec, "Set VOICE_MODEL_PATH to the Vosk model directory")
+
+        def deliver(name, expected):
+            self.bus.emit("jarvis_wake", {"source": "app_internal"})
+            self.assertTrue(listener._listening_for_command)
+            with wave.open(str(directory / name), "rb") as wav:
+                self.assertEqual((wav.getframerate(), wav.getnchannels(), wav.getsampwidth()), (16000, 1, 2))
+                while listener._listening_for_command and (frame := wav.readframes(1280)):
+                    listener._process_audio(frame)
+            payload = transcripts.get(timeout=3)
+            # Only the expected fixture is permitted to enter the command worker.
+            self.assertEqual(payload["text"], expected)
+            controller._handle_command(payload)
+
+        kill = Mock()
+        with (
+            patch("config.ALLOW_CLOUD_STT", False),
+            patch.dict(ACTION_REGISTRY, {"kill_process": kill}),
+            patch("core.app.save_interaction"), patch("core.app.learn_from_interaction"),
+        ):
+            deliver("close.wav", "close that program")
+            self.wait_for(lambda: len(results) == 1)
+            self.assertEqual(results[0]["status"], "clarification_required")
+            self.assertFalse(self.window._approval_boxes)
+            self.wait_for(lambda: time.time() - listener._last_wake_time >= 2.0)
+            deliver("calculator.wav", "calculator")
+            self.wait_for(lambda: bool(self.window._approval_boxes))
+            box = next(iter(self.window._approval_boxes.values()))
+            self.assertIn("kill_process", box.text())
+            self.assertIn("Target: calc", box.text())
+            box.button(QMessageBox.StandardButton.No).click()
+            self.wait_for(lambda: len(results) == 2)
+            self.assertEqual(results[1]["status"], "approval_required")
+            self.assertFalse(results[1]["success"])
+            kill.assert_not_called()
+            self.assertTrue(controller._command_gate.acquire(timeout=2))
+            controller._command_gate.release()
 
     def test_expiration_dismisses_visible_dialog(self):
         with patch("core.action_policy.APPROVAL_TIMEOUT_S", 0.5):

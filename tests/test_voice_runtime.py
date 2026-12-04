@@ -12,6 +12,8 @@ class VoiceRuntimeTests(unittest.TestCase):
     def _listener(self):
         # Construct state without loading hardware, downloading models or opening a mic.
         listener = VoiceListener.__new__(VoiceListener)
+        listener._pending_question = None
+        listener._voice_reply_to = None
         listener._event_bus = MagicMock()
         listener._last_wake_time = 0.0
         listener._listening_for_command = False
@@ -40,6 +42,44 @@ class VoiceRuntimeTests(unittest.TestCase):
         with patch("voice.voice_input.time.time", return_value=200.25):
             listener._process_audio(b"\\x00" * 256)
         listener.rec.Result.assert_not_called()
+
+    def test_new_wake_cannot_rebind_an_utterance_already_in_progress(self):
+        listener = self._listener()
+        listener._pending_question = MagicMock(side_effect=[17, 18])
+        with patch("voice.voice_input.time.time", return_value=100) as clock:
+            listener._on_jarvis_wake({"source": "app_internal"})
+            clock.return_value = 103
+            listener._on_jarvis_wake({"source": "app_internal"})
+        self.assertEqual(listener._voice_reply_to, 17)
+        self.assertEqual(listener._silence_start_ts, 100)
+        listener._pending_question.assert_called_once()
+
+    def test_transcript_filter_keeps_short_replies_bound_and_stop_words_distinct(self):
+        from unittest.mock import call
+        cases = [
+            ("calculator", None, []),
+            ("calculator", 7, [{"text": "calculator", "source": "voice", "voice_reply_to": 7, "voice_reply_only": True}]),
+            ("stavros", 7, []),
+            ("cancel.", 7, [{"text": "cancel", "source": "voice"}]),
+            ("quiet", 7, []),
+        ]
+        for transcript, question, expected in cases:
+            with self.subTest(transcript=transcript, question=question):
+                listener = self._listener()
+                listener._pending_question = lambda: question
+                listener._on_jarvis_wake({"source": "app_internal"})
+                listener.rec.AcceptWaveform.return_value = True
+                listener.rec.Result.return_value = '{"text": "' + transcript + '"}'
+                with (
+                    patch("voice.voice_input.config.ALLOW_CLOUD_STT", False),
+                    patch("voice.voice_input.threading.Thread") as thread,
+                ):
+                    listener._process_audio(bytes(256))
+                    thread.call_args.kwargs["target"]()
+                calls = listener._event_bus.emit.call_args_list
+                self.assertEqual([item for item in calls if item.args[0] == "command_received"],
+                                 [call("command_received", item) for item in expected])
+                self.assertEqual(call("interrupt_tts") in calls, transcript in {"quiet", "cancel."})
 
     def test_force_flush_finalizes_the_pending_utterance(self):
         listener = self._listener()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Thread-safe global context for cross-command continuity."""
 
+from dataclasses import dataclass
 import threading
 import time
 from typing import Dict, Optional
@@ -11,12 +12,21 @@ from core.execution_evidence import normalize_executor_result
 from utils.system_context import get_active_window_title, get_active_process_name
 
 
+@dataclass(frozen=True)
+class _TargetQuestion:
+    operation: str
+    source: str
+    expires: float
+    number: int
+
+
 class ContextState:
     """Stores coarse session context to enable follow-up reasoning."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._pending_target: tuple[str, str, float] | None = None
+        self._pending_target: _TargetQuestion | None = None
+        self._question_number = 0
         self._state: Dict[str, Optional[str]] = {
             "current_app": None,
             "current_url": None,
@@ -37,16 +47,31 @@ class ContextState:
     def ask_for_target(self, operation: str, source: str) -> None:
         if source in {"text", "voice"} and operation in {"open", "close", "type"}:
             with self._lock:
-                self._pending_target = (operation, source, time.monotonic() + 120)
+                self._question_number += 1
+                self._pending_target = _TargetQuestion(operation, source, time.monotonic() + 120, self._question_number)
 
-    def take_target_question(self, source: str) -> str | None:
-        """A bare reply may answer only the preceding question on its input channel."""
+    def _live_question(self, source: str) -> _TargetQuestion | None:
+        # Caller holds the context lock.
+        pending = self._pending_target
+        if pending and time.monotonic() >= pending.expires:
+            self._pending_target = None
+            return None
+        return pending if pending and pending.source == source else None
+
+    def voice_question_number(self) -> int | None:
+        """Identify the active voice question when a new utterance starts."""
         with self._lock:
-            pending = self._pending_target
-            if pending is None or pending[1] != source:
+            pending = self._live_question("voice")
+            return pending.number if pending else None
+
+    def take_target_question(self, source: str, *, number: int | None = None) -> str | None:
+        """Consume a question once, optionally requiring the one heard at activation."""
+        with self._lock:
+            pending = self._live_question(source)
+            if pending is None or (number is not None and pending.number != number):
                 return None
             self._pending_target = None
-            return pending[0] if time.monotonic() < pending[2] else None
+            return pending.operation
 
     def set_intent(self, intent: str) -> None:
         with self._lock:
