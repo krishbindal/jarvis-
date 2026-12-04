@@ -23,6 +23,7 @@ import json
 import config
 from typing import Optional, List
 
+from core.command_control import CommandGate, cancelled_result, command_cancelled, command_scope
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
 from core.command_router import route_command, route_step, target_reply
@@ -68,7 +69,7 @@ class JarvisApp:
         self.auto_start = auto_start
         self._running = True
         # One command at a time; reject overlaps instead of racing on context.
-        self._command_gate = threading.BoundedSemaphore(1)
+        self._command_gate = CommandGate()
         self._ui_app = None
         self._ui_window = None
         self._ui_overlay = None
@@ -76,7 +77,7 @@ class JarvisApp:
         self._events = EventBus()
         from core.action_policy import get_action_approvals
         get_action_approvals().configure(self._events)
-        self._events.subscribe("interrupt_autonomy", lambda *_: get_action_approvals().cancel_all())
+        self._events.subscribe("interrupt_autonomy", self._interrupt_active_command)
         self._events.subscribe("jarvis_wake", self._handle_activation)
         self._events.subscribe("command_received", self._handle_command)
         self._events.subscribe("proactive_warning", lambda msg: speak(msg))
@@ -270,6 +271,12 @@ class JarvisApp:
 
     # --─ Command Pipeline ------------------------------------
 
+    def _interrupt_active_command(self, *_args) -> None:
+        from core.action_policy import get_action_approvals
+        self._command_gate.interrupt()
+        self._context.cancel_target_question()
+        get_action_approvals().cancel_all()
+
     def _handle_command(self, payload: dict) -> None:
         """Accept at most one active command; interruption always stays available."""
         if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
@@ -282,12 +289,13 @@ class JarvisApp:
         text = payload["text"].strip().lower()
         if not text:
             return
-        if not self._command_gate.acquire(blocking=False):
+        active = self._command_gate.begin()
+        if active is None:
+            if self._command_gate.closed:
+                return
             if text in ("stop", "cancel", "abort", "stop everything", "kill task"):
-                from core.action_policy import get_action_approvals
-                get_action_approvals().cancel_all()
-                self._events.emit("interrupt_tts", {"source": "app_internal"})
                 self._events.emit("interrupt_autonomy", {"source": "user"})
+                self._events.emit("interrupt_tts", {"source": "app_internal"})
                 self._events.emit("command_result", {
                     "success": False,
                     "status": "interrupt_requested",
@@ -302,14 +310,15 @@ class JarvisApp:
 
         def worker() -> None:
             try:
-                self._process_command_threaded(payload)
+                with command_scope(active):
+                    self._process_command_threaded(payload)
             finally:
-                self._command_gate.release()
+                self._command_gate.finish(active)
 
         try:
             threading.Thread(target=worker, name="command-processor", daemon=True).start()
         except Exception:
-            self._command_gate.release()
+            self._command_gate.finish(active)
             logger.error("[APP] Could not start command worker", exc_info=True)
             self._events.emit("command_result", {
                 "success": False, "status": "error",
@@ -380,6 +389,11 @@ class JarvisApp:
             self._events.emit("overlay_state", {"state": "thinking", "text": text[:40]})
 
             # -- [AUTOMATION] Universal planner/executor ----
+            if command_cancelled():
+                final_result = cancelled_result()
+                self._events.emit("command_result", final_result)
+                interaction_done = True
+                return
             if is_conversational_cmd or use_router:
                 automation_outcome = None
             else:
@@ -433,10 +447,8 @@ class JarvisApp:
             # -- 1. Stop / Interruption (Phase 32) ------------
             if action == "stop":
                 logger.info("[ACTION] STOP! Resetting system state.")
-                self._events.emit("interrupt_tts", {"source": "app_internal"})
                 self._events.emit("interrupt_autonomy", {"source": "user"})
-                from core.action_policy import get_action_approvals
-                get_action_approvals().cancel_all()
+                self._events.emit("interrupt_tts", {"source": "app_internal"})
                 self._events.emit("overlay_state", {"state": "idle", "text": "Interrupt requested."})
                 self._context.set_task(False)
                 self._context.clear()
@@ -483,7 +495,9 @@ class JarvisApp:
             if action not in ("noop", "clarify"):
                 self._interactions.narrate_action(action, target)
                 logger.info("[ACTION] Executing: %s target_chars=%d", action, len(str(target)))
-                if answer is not None and action == "type_text":
+                if command_cancelled():
+                    outcome = cancelled_result()
+                elif answer is not None and action == "type_text":
                     outcome = self._execute_tool_step(action, target)
                 else:
                     outcome = execute_action(action, target, extra)
@@ -599,11 +613,13 @@ class JarvisApp:
     def _run_automation_flow(self, raw_text: str) -> tuple[dict, list] | None:
         """LLM-driven universal automation pipeline (intent => plan => execute)."""
         plan = build_automation_plan(raw_text, self._context.snapshot())
-        if not plan.is_actionable():
+        if command_cancelled():
+            result = cancelled_result()
+        elif plan.is_actionable():
+            logger.info("[AUTOMATION] %s", plan.summary())
+            result = execute_automation_plan(plan, self._context, self._events, self._interactions)
+        else:
             return None
-
-        logger.info("[AUTOMATION] %s", plan.summary())
-        result = execute_automation_plan(plan, self._context, self._events, self._interactions)
         payload = {
             "type": "automation",
             "goal": plan.goal or raw_text,
@@ -640,6 +656,8 @@ class JarvisApp:
                 "stage": f"step_{index + 1}",
                 "text": f"Step {index + 1}/{len(steps)}: {action}",
             })
+            if command_cancelled():
+                break
             if action == "unknown":
                 outcome, ai_steps = self._handle_unknown(parts[index] if len(parts) == len(steps) else text, planned)
                 interaction_steps.extend(ai_steps)
@@ -673,6 +691,8 @@ class JarvisApp:
             previous = outcome
 
         summary = summarize_execution_results(reported, expected=len(steps))
+        if command_cancelled() and len(reported) < len(steps):
+            summary = cancelled_result(reported)
         final_result = {**summary, "type": "multi_step", "steps": reported}
         self._events.emit("command_result", final_result)
         return final_result, interaction_steps
@@ -687,6 +707,8 @@ class JarvisApp:
             history_entries = get_recent_history()
             relevant_entries = get_relevant_context(text)
             ai_result = interpret_command(text, history=history_entries, relevant=relevant_entries)
+            if command_cancelled():
+                return cancelled_result(), []
             steps = ai_result.get("steps") or []
             if not steps:
                 # A valid no-action response may explain limitations or answer
@@ -724,6 +746,8 @@ class JarvisApp:
 
             step_results = []
             for step in validated["steps"]:
+                if command_cancelled():
+                    break
                 execution = self._execute_step(step, previous_result=step_results[-1] if step_results else None)
                 step_results.append(execution)
                 if execution.get("success") is not True:
@@ -739,6 +763,8 @@ class JarvisApp:
                 for step, execution in zip(validated["steps"], step_results)
             ]
             summary = summarize_execution_results(step_results, expected=len(validated["steps"]))
+            if command_cancelled() and len(step_results) < len(validated["steps"]):
+                summary = cancelled_result(step_results)
             return {
                 **summary,
                 "type": "ai",
@@ -838,6 +864,8 @@ class JarvisApp:
             final_message = f"Reached agent limit of {max_steps} steps."
 
             for _ in range(max_steps):
+                if command_cancelled():
+                    break
                 if time.monotonic() >= deadline:
                     final_message = "Stopping: time limit reached."
                     break
@@ -845,6 +873,8 @@ class JarvisApp:
                 steps, narration = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
                 if time.monotonic() >= deadline:
                     final_message = "Stopping: time limit reached."
+                    break
+                if command_cancelled():
                     break
                 if not steps:
                     if narration.endswith("?"):
@@ -869,6 +899,8 @@ class JarvisApp:
                 seen_steps.add(step_key)
 
                 before_ctx = self._context.snapshot()
+                if command_cancelled():
+                    break
                 result = normalize_executor_result(self._execute_tool_step(tool, input_arg), tool)
                 self._context.update_after_action(tool, input_arg, {}, result)
                 after_ctx = self._context.snapshot()
@@ -890,7 +922,9 @@ class JarvisApp:
                     break
 
             result_payload = self._agent_report(executed_steps, final_message)
-            if clarification:
+            if command_cancelled():
+                result_payload.update(cancelled_result([step["result"] for step in executed_steps]))
+            elif clarification:
                 result_payload["clarification"] = clarification
                 result_payload["message"] += " " + clarification
             self._events.emit("command_result", result_payload)
@@ -999,6 +1033,7 @@ class JarvisApp:
 
     def _shutdown(self) -> None:
         from core.action_policy import get_action_approvals
+        self._command_gate.close()
         get_action_approvals().set_ui_ready(False)
         self._running = False
         try:

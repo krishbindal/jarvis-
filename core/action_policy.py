@@ -13,6 +13,7 @@ import threading
 import time
 from typing import Any, Dict
 
+from core.command_control import cancelled_result, command_cancelled
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -71,6 +72,8 @@ class ActionApprovalManager:
             logger.warning("[APPROVAL] Denied %s: action called on main thread", action)
             return False
         with self._lock:
+            if command_cancelled():
+                return False
             if not self._ui_ready or self._bus is None:
                 logger.warning("[APPROVAL] Denied %s: no interactive UI", action)
                 return False
@@ -133,9 +136,14 @@ def get_action_approvals() -> ActionApprovalManager:
 
 def check_action(action: str, target: Any = "") -> Dict[str, Any] | None:
     """Return a denial payload or None if the action can proceed."""
+    if command_cancelled():
+        return cancelled_result()
     if not needs_approval(action):
         return None
-    if get_action_approvals().request(action, target):
+    approved = get_action_approvals().request(action, target)
+    if command_cancelled():
+        return cancelled_result()
+    if approved:
         return None
     return {
         "success": False,

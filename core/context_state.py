@@ -8,6 +8,7 @@ import time
 from typing import Dict, Optional
 
 from core.app_names import resolve_app
+from core.command_control import command_cancelled
 from core.execution_evidence import normalize_executor_result
 from utils.system_context import get_active_window_title, get_active_process_name
 
@@ -47,8 +48,14 @@ class ContextState:
     def ask_for_target(self, operation: str, source: str) -> None:
         if source in {"text", "voice"} and operation in {"open", "close", "type"}:
             with self._lock:
+                if command_cancelled():
+                    return
                 self._question_number += 1
                 self._pending_target = _TargetQuestion(operation, source, time.monotonic() + 120, self._question_number)
+
+    def cancel_target_question(self) -> None:
+        with self._lock:
+            self._pending_target = None
 
     def _live_question(self, source: str) -> _TargetQuestion | None:
         # Caller holds the context lock.

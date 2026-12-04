@@ -309,9 +309,9 @@ class JarvisWindow(QMainWindow):
     def _request_stop(self) -> None:
         """Request cancellation, without falsely promising that external actions stopped."""
         from core.action_policy import get_action_approvals
+        self._events.emit("interrupt_autonomy", {"source": "ui"})
         get_action_approvals().cancel_all()
         self._events.emit("interrupt_tts", {"source": "ui"})
-        self._events.emit("interrupt_autonomy", {"source": "ui"})
         self.status_label.setText("INTERRUPT REQUESTED")
         self.execution_label.setText(
             "Cancellation requested. External actions already running may still finish."

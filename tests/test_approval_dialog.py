@@ -85,6 +85,7 @@ class ApprovalDialogTests(unittest.TestCase):
         from PySide6.QtWidgets import QMessageBox
         from core.app import JarvisApp
         from core.context_state import ContextState
+        from core.command_control import CommandGate
         from core.action_registry import ACTION_REGISTRY
         from voice.voice_input import VoiceListener
 
@@ -92,7 +93,7 @@ class ApprovalDialogTests(unittest.TestCase):
         controller = JarvisApp.__new__(JarvisApp)
         controller._events = self.bus
         controller._context = ContextState()
-        controller._command_gate = threading.BoundedSemaphore(1)
+        controller._command_gate = CommandGate()
         controller._interactions = Mock()
         transcripts = Queue()
         self.bus.subscribe("command_received", transcripts.put)
@@ -114,13 +115,22 @@ class ApprovalDialogTests(unittest.TestCase):
             controller._handle_command(payload)
 
         kill = Mock()
+        finished = Queue()
+        finish_command = controller._command_gate.finish
+
+        def record_exit(active):
+            finish_command(active)
+            finished.put(True)
+
         with (
+            patch.object(controller._command_gate, "finish", side_effect=record_exit),
             patch("config.ALLOW_CLOUD_STT", False),
             patch.dict(ACTION_REGISTRY, {"kill_process": kill}),
             patch("core.app.save_interaction"), patch("core.app.learn_from_interaction"),
         ):
             deliver("close.wav", "close that program")
             self.wait_for(lambda: len(results) == 1)
+            self.assertTrue(finished.get(timeout=2))
             self.assertEqual(results[0]["status"], "clarification_required")
             self.assertFalse(self.window._approval_boxes)
             self.wait_for(lambda: time.time() - listener._last_wake_time >= 2.0)
@@ -134,8 +144,34 @@ class ApprovalDialogTests(unittest.TestCase):
             self.assertEqual(results[1]["status"], "approval_required")
             self.assertFalse(results[1]["success"])
             kill.assert_not_called()
-            self.assertTrue(controller._command_gate.acquire(timeout=2))
-            controller._command_gate.release()
+            self.assertTrue(finished.get(timeout=2))
+
+    def test_stop_button_cancels_command_and_blocks_new_approval_requests(self):
+        from PySide6.QtWidgets import QPushButton
+        from core.app import JarvisApp
+        from core.command_control import CommandGate, command_scope
+        from core.context_state import ContextState
+        from core.action_policy import check_action
+
+        controller = JarvisApp.__new__(JarvisApp)
+        controller._command_gate = CommandGate()
+        controller._context = ContextState()
+        self.bus.subscribe("interrupt_autonomy", controller._interrupt_active_command)
+        active = controller._command_gate.begin()
+        requests = []
+        self.bus.subscribe("action_approval_requested", requests.append)
+
+        def request_pair():
+            with command_scope(active):
+                return [check_action("delete_file", "fixture.txt") for _ in range(2)]
+
+        self.request(request_pair)
+        self.window.findChild(QPushButton, "StopAction").click()
+        self.wait_for(lambda: self.decisions and not self.window._approval_boxes)
+        self.assertTrue(active.is_set())
+        self.assertEqual(len(requests), 1)
+        self.assertEqual([r["status"] for r in self.decisions[0]], ["cancelled", "cancelled"])
+        controller._command_gate.finish(active)
 
     def test_expiration_dismisses_visible_dialog(self):
         with patch("core.action_policy.APPROVAL_TIMEOUT_S", 0.5):

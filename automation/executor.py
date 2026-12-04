@@ -12,6 +12,7 @@ from utils.logger import get_logger
 from core.action_registry import execute_action
 from core.execution_evidence import normalize_executor_result, summarize_execution_results
 from core.action_policy import check_action
+from core.command_control import command_cancelled, cancelled_result
 
 logger = get_logger(__name__)
 
@@ -101,13 +102,16 @@ def execute_automation_plan(
     """
     step_results: List[Dict[str, Any]] = []
 
-
     _safe_emit(events, "command_progress", {"stage": "plan", "text": plan.goal or "automation"})
 
     for idx, step in enumerate(plan.steps, start=1):
+        if command_cancelled():
+            break
         _safe_emit(events, "command_progress", {"stage": f"step_{idx}", "text": f"{step.action}: {step.target}"})
         _announce(interactions, step.action, step.target)
 
+        if command_cancelled():
+            break
         result = normalize_executor_result(_execute_step(step, context_state), step.action)
         step_result = {
             "action": step.action,
@@ -131,6 +135,8 @@ def execute_automation_plan(
             break
 
     observed = summarize_execution_results(step_results, expected=len(plan.steps))
+    if command_cancelled() and (not plan.steps or len(step_results) < len(plan.steps)):
+        observed = cancelled_result(step_results)
     return {
         "success": observed["success"],
         "status": observed["status"],
