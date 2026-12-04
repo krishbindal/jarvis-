@@ -3,6 +3,7 @@ from __future__ import annotations
 """Thread-safe global context for cross-command continuity."""
 
 import threading
+import time
 from typing import Dict, Optional
 
 from core.app_names import resolve_app
@@ -15,6 +16,7 @@ class ContextState:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._pending_target: tuple[str, str, float] | None = None
         self._state: Dict[str, Optional[str]] = {
             "current_app": None,
             "current_url": None,
@@ -31,6 +33,20 @@ class ContextState:
         snap["active_window"] = get_active_window_title()
         snap["active_process"] = get_active_process_name()
         return snap
+
+    def ask_for_target(self, operation: str, source: str) -> None:
+        if source in {"text", "voice"} and operation in {"open", "close", "type"}:
+            with self._lock:
+                self._pending_target = (operation, source, time.monotonic() + 120)
+
+    def take_target_question(self, source: str) -> str | None:
+        """A bare reply may answer only the preceding question on its input channel."""
+        with self._lock:
+            pending = self._pending_target
+            if pending is None or pending[1] != source:
+                return None
+            self._pending_target = None
+            return pending[0] if time.monotonic() < pending[2] else None
 
     def set_intent(self, intent: str) -> None:
         with self._lock:
@@ -97,6 +113,7 @@ class ContextState:
     def clear(self) -> None:
         """Reset all context state to defaults."""
         with self._lock:
+            self._pending_target = None
             self._state = {
                 "current_app": None,
                 "current_url": None,

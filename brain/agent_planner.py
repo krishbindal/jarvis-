@@ -122,6 +122,9 @@ def _parse_plan(raw: str) -> Tuple[List[Dict[str, Any]], str]:
     message = plan.get("say", "")
     if not isinstance(message, str):
         raise ValueError("Invalid plan narration")
+    if message.rstrip().endswith("?"):
+        # A provider asking for user input must wait before dispatching its proposed tools.
+        return [], clean_message(message)
     return normalize_tool_steps(steps, ALLOWED_TOOLS), clean_message(message, default="Ready.")
 
 

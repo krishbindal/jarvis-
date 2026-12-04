@@ -13,14 +13,14 @@ All natural language => NO hardcoded sites/apps => dynamic type detection.
 """
 
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Dict, List, Optional
 
 from utils.logger import get_logger
 from core.command_spec import COMMAND_SPEC
 from core.network_spec import NETWORK_SPEC
 from core.command_parser import normalize, split_multi_step, session
-from core.app_names import resolve_app
+from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
 from skills import match_skill
@@ -213,6 +213,73 @@ def _match_network_command(normalized: str) -> Dict | None:
 # SINGLE-STEP ROUTER (internal)
 # -------------------------------------------------
 
+_TARGET_REFERENCE = re.compile(
+    r"(?P<verb>open|launch|start|bring up|close|terminate|kill|exit|stop)\s+"
+    r"(?P<reference>it|this|that|(?:the|my|our|this|that|a|an)\s+"
+    r"(?:(?:other|previous|different|usual)\s+)?"
+    r"(?:one|app|application|program|utility|process|browser|editor|page|website|document|file)"
+    r"(?: (?:i|we) (?:meant|mentioned|used|selected|discussed)\b[^.!?]*)?)"
+    r"[.!?]?"
+)
+
+
+_MISSING_TEXT = re.compile(
+    r"(?:type|enter|paste|insert|write) (?:the|that|this|my|our) "
+    r"(?:text|label|value|sentence|word|phrase|message|code)"
+    r"(?: here| there| (?:in|into) (?:the |this |that )?(?:focused |active )?(?:field|box|window))?[.!?]?"
+)
+_UNNAMED_SITE = re.compile(
+    r"(?:navigate to|go to|take me to|visit|open) (?:the|our|my|that|this) "
+    r"(?:[\w-]+ ){0,3}(?:homepage|home page|website|site|portal)[.!?]?"
+)
+
+
+def target_reply(operation: str, reply: str) -> dict | None:
+    """Bind a concrete answer without reinterpreting the answer as command syntax."""
+    value = reply.strip()
+    if operation == "type":
+        # Quoting distinguishes literal data (including commands and punctuation)
+        # from cancellation or a new instruction. A declarative reply is also explicit.
+        if len(value) > 2 and value[0] in {'"', "'"} and value[-1] == value[0]:
+            return _build("type_text", value[1:-1], "Typing the supplied text")
+        declaration = re.fullmatch(r"the (?:text|label|value|word|phrase|message) is (.+?)\.?", value, re.I)
+        if declaration:
+            return _build("type_text", declaration[1], "Typing the supplied text")
+    else:
+        value = re.sub(r"^(?:I meant|I mean|use)\s+", "", value, flags=re.I)
+        name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip().removesuffix(".")
+        replacement = re.fullmatch(r"(open|launch|start|close|terminate) (.+?) instead[.!]?", name)
+        if replacement and is_known_app(replacement[2]):
+            operation = "close" if replacement[1] in {"close", "terminate"} else "open"
+            name = replacement[2]
+        if is_known_app(name):
+            if operation == "close":
+                return _build("kill_process", resolve_app(name), f"Closing {name}")
+            return _build("open_app", name, f"Opening {name}")
+        if operation == "open":
+            if value.lower().startswith(("https://", "http://")):
+                return _build("open_url", value, "Opening the supplied URL")
+            if Path(value).is_absolute() or PureWindowsPath(value).is_absolute():
+                return _build("open_dynamic", value, "Opening the supplied path", {"resolved_type": "file"})
+    # An unrecognized reply is still missing the requested value. Only hand a
+    # recognized new command to the router, never an ambiguous reply to a planner.
+    new_command = route_command(reply)
+    if isinstance(new_command, list):
+        recognized = all(step["action"] not in {"unknown", "noop"} for step in new_command)
+    else:
+        recognized = new_command["action"] not in {"unknown", "noop"}
+    return None if recognized else _clarify_target(operation)
+
+
+def _clarify_target(operation: str) -> dict:
+    question = {
+        "close": "Which application should I close?",
+        "open": "Which application, file or URL should I open?",
+        "type": "What exact text should I type (in quotes to preserve punctuation)?",
+    }[operation]
+    return _build("clarify", "", question, {"operation": operation})
+
+
 def route_step(normalized: str, current_app: str | None = None) -> Dict:
     """Route a single normalized command string. Used internally by route_command."""
 
@@ -235,8 +302,16 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
 
-    if re.fullmatch(r"(?:open|launch|start) (?:it|this|that|this one|that one)", normalized):
-        return _build("clarify", "", "Which application, file or URL should I open?")
+    if _MISSING_TEXT.fullmatch(normalized):
+        return _clarify_target("type")
+    if _UNNAMED_SITE.fullmatch(normalized):
+        return _clarify_target("open")
+    reference = _TARGET_REFERENCE.fullmatch(normalized)
+    if reference:
+        closing = reference["verb"] in {"close", "terminate", "kill", "exit", "stop"}
+        if closing and current_app and reference["reference"] in {"it", "this", "that", "this app", "that app"}:
+            return _build("kill_process", current_app, f"Closing {current_app}")
+        return _clarify_target("close" if closing else "open")
 
     # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
     skill_match = match_skill(normalized)
@@ -363,7 +438,7 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         target = close_match.group(1).strip()
         if target in {"it", "this", "that", "this app", "that app"}:
             if not current_app:
-                return _build("clarify", "", "Which application should I close?")
+                return _clarify_target("close")
             target = current_app
         
         exe = resolve_app(target)

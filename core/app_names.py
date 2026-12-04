@@ -32,3 +32,7 @@ _APP_MAP = {
 
 def resolve_app(app_name: str) -> str:
     return _APP_MAP.get(app_name.lower().strip(), app_name.lower().strip())
+
+
+def is_known_app(name: str) -> bool:
+    return name in _APP_MAP or name in _APP_MAP.values()
