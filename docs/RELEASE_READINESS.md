@@ -160,3 +160,20 @@ ffmpeg -v error -f lavfi -i 'flite=text=close that program:voice=slt' -af apad=p
 ffmpeg -v error -f lavfi -i 'flite=text=calculator:voice=slt' -af apad=pad_dur=1.5 -ac 1 -ar 16000 "$JARVIS_VOICE_FIXTURE_DIR/calculator.wav"
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_approval_dialog.py -k offline_spoken -v
 ```
+
+### Stop during planning or between actions
+
+The command-concurrency tests hold the automation planner at a synchronization
+point, submit Stop through the command entry point, then release the planner.
+On the baseline at `a8854f4` the recording executor received one app launch
+after Stop. With cooperative cancellation the executor received zero calls
+and the worker returned `cancelled`. A two-step plan interrupted during its
+first action retained that action's successful result and skipped the second.
+The offscreen Qt Stop button test also checks that a cancelled worker cannot
+open a second approval dialog.
+
+Run `python -m unittest discover -s tests -p test_command_concurrency.py -v`
+and `python -m unittest discover -s tests -p test_approval_dialog.py -k stop_button -v`.
+The fixtures use a controlled planner and recording tools. Stop is cooperative
+at foreground dispatch boundaries. An already running provider call can occupy
+the command slot until it returns, and an external tool already started may finish.
