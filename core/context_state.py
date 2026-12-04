@@ -35,7 +35,7 @@ class ContextState:
         return snap
 
     def ask_for_target(self, operation: str, source: str) -> None:
-        if source in {"text", "voice"} and operation in {"open", "close"}:
+        if source in {"text", "voice"} and operation in {"open", "close", "type"}:
             with self._lock:
                 self._pending_target = (operation, source, time.monotonic() + 120)
 

@@ -469,7 +469,11 @@ class JarvisApp:
             if action not in ("noop", "clarify"):
                 self._interactions.narrate_action(action, target)
                 logger.info("[ACTION] Executing: %s target_chars=%d", action, len(str(target)))
-                exec_result = normalize_executor_result(execute_action(action, target, extra), action)
+                if answer is not None and action == "type_text":
+                    outcome = self._execute_tool_step(action, target)
+                else:
+                    outcome = execute_action(action, target, extra)
+                exec_result = normalize_executor_result(outcome, action)
                 result["exec_result"] = exec_result
                 result["success"] = exec_result.get("success") is True
                 result["status"] = exec_result.get("status", "unverified")

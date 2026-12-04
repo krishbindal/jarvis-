@@ -214,18 +214,45 @@ def _match_network_command(normalized: str) -> Dict | None:
 # -------------------------------------------------
 
 _TARGET_REFERENCE = re.compile(
-    r"(?P<verb>open|launch|start|close|terminate|kill|exit|stop)\s+"
-    r"(?P<reference>it|this|that|(?:(?:the|my|this|that|a|an)\s+)?"
+    r"(?P<verb>open|launch|start|bring up|close|terminate|kill|exit|stop)\s+"
+    r"(?P<reference>it|this|that|(?:the|my|our|this|that|a|an)\s+"
     r"(?:(?:other|previous|different|usual)\s+)?"
-    r"(?:one|app|application|program|process|browser|editor|page|website|document|file))"
+    r"(?:one|app|application|program|utility|process|browser|editor|page|website|document|file)"
+    r"(?: (?:i|we) (?:meant|mentioned|used|selected|discussed)\b[^.!?]*)?)"
     r"[.!?]?"
+)
+
+
+_MISSING_TEXT = re.compile(
+    r"(?:type|enter|paste|insert|write) (?:the|that|this|my|our) "
+    r"(?:text|label|value|sentence|word|phrase|message|code)"
+    r"(?: here| there| (?:in|into) (?:the |this |that )?(?:focused |active )?(?:field|box|window))?[.!?]?"
+)
+_UNNAMED_SITE = re.compile(
+    r"(?:navigate to|go to|take me to|visit|open) (?:the|our|my|that|this) "
+    r"(?:[\w-]+ ){0,3}(?:homepage|home page|website|site|portal)[.!?]?"
 )
 
 
 def target_reply(operation: str, reply: str) -> dict | None:
     """Bind a concrete answer without reinterpreting the answer as command syntax."""
     value = reply.strip()
-    name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip()
+    if operation == "type":
+        # Quoting distinguishes literal data (including commands and punctuation)
+        # from cancellation or a new instruction. A declarative reply is also explicit.
+        if len(value) > 2 and value[0] in {'"', "'"} and value[-1] == value[0]:
+            return _build("type_text", value[1:-1], "Typing the supplied text")
+        declaration = re.fullmatch(r"the (?:text|label|value|word|phrase|message) is (.+?)\.?", value, re.I)
+        if declaration:
+            return _build("type_text", declaration[1], "Typing the supplied text")
+        # Let a new, complete command replace the question. A bare app name
+        # or other unrecognized answer is never an instruction to launch it.
+        new_command = route_command(value)
+        if isinstance(new_command, list) or new_command["action"] not in {"unknown", "noop"}:
+            return None
+        return _clarify_target("type")
+    value = re.sub(r"^(?:I meant|I mean|use)\s+", "", value, flags=re.I)
+    name = re.sub(r"[, ]+please[.!]?$", "", value.casefold()).strip().removesuffix(".")
     replacement = re.fullmatch(r"(open|launch|start|close|terminate) (.+?) instead[.!]?", name)
     if replacement and is_known_app(replacement[2]):
         operation = "close" if replacement[1] in {"close", "terminate"} else "open"
@@ -245,7 +272,11 @@ def target_reply(operation: str, reply: str) -> dict | None:
 
 
 def _clarify_target(operation: str) -> dict:
-    question = "Which application should I close?" if operation == "close" else "Which application, file or URL should I open?"
+    question = {
+        "close": "Which application should I close?",
+        "open": "Which application, file or URL should I open?",
+        "type": "What exact text should I type (in quotes to preserve punctuation)?",
+    }[operation]
     return _build("clarify", "", question, {"operation": operation})
 
 
@@ -271,6 +302,10 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
 
+    if _MISSING_TEXT.fullmatch(normalized):
+        return _clarify_target("type")
+    if _UNNAMED_SITE.fullmatch(normalized):
+        return _clarify_target("open")
     reference = _TARGET_REFERENCE.fullmatch(normalized)
     if reference:
         closing = reference["verb"] in {"close", "terminate", "kill", "exit", "stop"}
