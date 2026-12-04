@@ -65,6 +65,8 @@ class PrivacyDefaultsTests(unittest.TestCase):
         from voice.voice_input import VoiceListener
         import voice.voice_input as module
         listener = VoiceListener.__new__(VoiceListener)
+        listener._pending_question = None
+        listener._voice_reply_to = None
         listener._is_jarvis_speaking = False
         listener._last_speaking_ts = 0.0
         listener.ambient_mode = True

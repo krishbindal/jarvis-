@@ -70,6 +70,38 @@ class FollowupRoutingTests(unittest.TestCase):
         self.context.clear()
         self.assertIsNone(self.context.take_target_question("text"))
 
+    def test_delayed_voice_result_cannot_claim_a_replacement_question(self):
+        self.context.ask_for_target("open", "voice")
+        previous = self.context.voice_question_number()
+        self.context.clear()
+        self.context.ask_for_target("close", "voice")
+        app = JarvisApp.__new__(JarvisApp)
+        app._context = self.context
+        app._events = EventBus()
+        results = []
+        app._events.subscribe("command_result", results.append)
+        with patch("core.app.execute_action") as executor:
+            app._process_command_threaded({"source": "voice", "text": "paint", "voice_reply_to": previous,
+                                           "voice_reply_only": True})
+        self.assertEqual(results[-1]["status"], "stale_reply")
+        executor.assert_not_called()
+        self.assertEqual(self.context.take_target_question("voice"), "close")
+
+    def test_short_voice_input_cannot_be_reinterpreted_as_a_new_command(self):
+        from core.command_router import target_reply
+        for operation in ("open", "close", "type"):
+            with self.subTest(operation=operation):
+                self.assertEqual(target_reply(operation, "shutdown", answer_only=True)["action"], "clarify")
+
+    def test_voice_capture_does_not_match_text_or_expired_questions(self):
+        self.context.ask_for_target("close", "text")
+        self.assertIsNone(self.context.voice_question_number())
+        with patch("core.context_state.time.monotonic", side_effect=[1, 2, 130]):
+            self.context.ask_for_target("open", "voice")
+            number = self.context.voice_question_number()
+            self.assertIsNotNone(number)
+            self.assertIsNone(self.context.take_target_question("voice", number=number))
+
     def test_corrective_command_replaces_pending_close(self):
         from core.command_router import target_reply
         result = target_reply("close", "Launch Firefox instead")

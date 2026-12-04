@@ -11,7 +11,7 @@ import requests
 import os
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from utils.logger import get_logger
 from utils.connectivity import is_online
@@ -70,8 +70,10 @@ def clean_text(text: str) -> str:
     return text
 
 class VoiceListener:
-    def __init__(self, event_bus):
+    def __init__(self, event_bus, *, pending_question: Callable[[], int | None] | None = None):
         self._event_bus = event_bus
+        self._pending_question = pending_question
+        self._voice_reply_to: int | None = None
         self._running = False
         self._thread: Optional[threading.Thread] = None
         
@@ -193,13 +195,14 @@ class VoiceListener:
         now = time.time()
         
         # 2-second Cooldown: prevent self-triggering loops if echo cancellation fails
-        if now - self._last_wake_time < 2.0:
-            logger.debug("[VOICE] Wake event ignored (cooldown active)")
+        if self._listening_for_command or now - self._last_wake_time < 2.0:
+            logger.debug("[VOICE] Wake ignored during active capture or cooldown")
             return
             
         self._last_wake_time = now
         logger.info("[VOICE] JARVIS WAKE signal received. Starting command listener...")
         
+        self._voice_reply_to = self._pending_question() if self._pending_question else None
         self._listening_for_command = True
         # Begin the utterance timeout at activation, not object construction.
         self._silence_start_ts = now
@@ -303,6 +306,7 @@ class VoiceListener:
             # Drop audio if wake word hasn't triggered
             return
 
+        reply_number = self._voice_reply_to
         self._last_audio_ts = time.time()
         
         # Offline recognition consumes frames directly. Retain a copy only for opted-in STT.
@@ -350,23 +354,27 @@ class VoiceListener:
                 if self._event_bus:
                     self._event_bus.emit("command_complete")
                 
-                if final_text:
-                    final_text = clean_text(final_text)
-                    if final_text.strip().lower() in ("stop", "cancel", "abort", "quiet"):
-                        logger.info("[VOICE] Stop word detected, interrupting speech/streams.")
-                        self._event_bus.emit("interrupt_tts")
-                        self._event_bus.emit("command_progress", {"stage": "interrupt", "text": "User requested stop"})
-                        return
-                    # Broad criteria to avoid noise triggering commands
-                    if any(word in final_text.lower() for word in COMMAND_KEYWORDS) or len(final_text.split()) > 2:
-                        logger.info("[VOICE] Command recognized (%d chars)", len(final_text))
-                        self._event_bus.emit(
-                            "command_received",
-                            {"text": final_text, "source": "voice"}
-                        )
-                    else:
+                final_text = clean_text(final_text).strip()
+                if not final_text or not self._event_bus:
+                    return
+                word = final_text.casefold().rstrip(".!?")
+                if word in {"stop", "cancel", "abort", "quiet"}:
+                    self._event_bus.emit("interrupt_tts")
+                    if word != "quiet":
+                        self._event_bus.emit("command_received", {"text": word, "source": "voice"})
+                    return
+
+                payload = {"text": final_text, "source": "voice"}
+                if self._pending_question is not None:
+                    payload["voice_reply_to"] = reply_number
+                if not (any(k in final_text.lower() for k in COMMAND_KEYWORDS) or len(final_text.split()) > 2):
+                    if reply_number is None:
                         logger.debug("[VOICE] Ignored partial speech (%d chars)", len(final_text))
-            
+                        return
+                    payload["voice_reply_only"] = True
+                logger.info("[VOICE] Command recognized (%d chars)", len(final_text))
+                self._event_bus.emit("command_received", payload)
+
             # Process in background to not block the audio thread
             threading.Thread(target=process_voice, daemon=True).start()
 

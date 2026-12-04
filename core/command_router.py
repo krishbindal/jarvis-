@@ -234,7 +234,7 @@ _UNNAMED_SITE = re.compile(
 )
 
 
-def target_reply(operation: str, reply: str) -> dict | None:
+def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> dict | None:
     """Bind a concrete answer without reinterpreting the answer as command syntax."""
     value = reply.strip()
     if operation == "type":
@@ -261,6 +261,8 @@ def target_reply(operation: str, reply: str) -> dict | None:
                 return _build("open_url", value, "Opening the supplied URL")
             if Path(value).is_absolute() or PureWindowsPath(value).is_absolute():
                 return _build("open_dynamic", value, "Opening the supplied path", {"resolved_type": "file"})
+    if answer_only:
+        return _clarify_target(operation)
     # An unrecognized reply is still missing the requested value. Only hand a
     # recognized new command to the router, never an ambiguous reply to a planner.
     new_command = route_command(reply)
