@@ -2,6 +2,7 @@ from typing import Dict, Any
 import time
 import requests
 from utils.logger import get_logger
+from core.command_control import check_provider_stop
 from config import MODEL_NAME
 from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
 from brain.provider_config import NORMAL_TIMEOUT
@@ -40,6 +41,7 @@ class OllamaProvider(AIProvider):
             raise ValueError(f"Provider {self.name} is not reachable.")
 
         logger.info(f"[AI] Attempting {self.name} ({MODEL_NAME} - High Resource Usage)...")
+        check_provider_stop()
         payload = {
             "model": MODEL_NAME,
             "messages": [
@@ -66,6 +68,7 @@ class OllamaProvider(AIProvider):
         if not self.is_available():
             raise ValueError(f"Provider {self.name} is not reachable.")
 
+        check_provider_stop()
         payload = {
             "model": MODEL_NAME,
             "messages": [

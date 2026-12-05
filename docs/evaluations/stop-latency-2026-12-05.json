@@ -1,0 +1,128 @@
+{
+  "fixture_revision": "809ab5a",
+  "platform": "Linux",
+  "python": "3.12.14",
+  "local_service": "Loopback Ollama-compatible HTTP server, fixed plan and 500 ms response delay",
+  "baseline_application": "121e1e4",
+  "updated_application": "809ab5a",
+  "original": {
+    "delay_s": 0.5,
+    "runs": [
+      {
+        "stop_to_gate_release_ms": 501.95,
+        "stop_to_followup_finished_ms": 503.19,
+        "followup_finished_before_response": false,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 501.61,
+        "stop_to_followup_finished_ms": 502.29,
+        "followup_finished_before_response": false,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 501.88,
+        "stop_to_followup_finished_ms": 502.54,
+        "followup_finished_before_response": false,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 501.48,
+        "stop_to_followup_finished_ms": 502.19,
+        "followup_finished_before_response": false,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 501.74,
+        "stop_to_followup_finished_ms": 502.35,
+        "followup_finished_before_response": false,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      }
+    ]
+  },
+  "fixed": {
+    "delay_s": 0.5,
+    "runs": [
+      {
+        "stop_to_gate_release_ms": 21.6,
+        "stop_to_followup_finished_ms": 22.39,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.72,
+        "stop_to_followup_finished_ms": 24.4,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 24.06,
+        "stop_to_followup_finished_ms": 24.99,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.83,
+        "stop_to_followup_finished_ms": 28.32,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.8,
+        "stop_to_followup_finished_ms": 25.04,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      }
+    ]
+  }
+}

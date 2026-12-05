@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 
 from brain.structured_output import parse_json_block
 from core.command_parser import split_multi_step, normalize
+from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 
 from automation.plan import (
@@ -79,12 +80,14 @@ def _call_provider(prompt: str) -> Dict[str, Any]:
 
     for provider in providers:
         try:
-            raw = provider.query(PLAN_SYSTEM_MSG, prompt)
+            raw = call_provider(provider.query, PLAN_SYSTEM_MSG, prompt)
             data = parse_json_block(raw)
             if data:
                 data.setdefault("_raw", raw)
                 data.setdefault("_provider", provider.name)
                 return data
+        except ProviderStopped:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.debug("Planner provider %s failed: %s", provider.name, exc)
     return {}

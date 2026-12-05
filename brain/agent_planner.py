@@ -15,6 +15,7 @@ from brain.structured_output import (
     clean_message,
     normalize_tool_steps,
 )
+from core.command_control import ProviderStopped, call_provider, check_provider_stop
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -78,6 +79,7 @@ def _call_ollama(prompt: str) -> str:
     resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT)
     if resp.status_code == 400 and "format" in resp.text.lower():
         # Older Ollama servers accept JSON mode but cannot constrain a JSON schema.
+        check_provider_stop()
         payload = {**payload, "format": "json"}
         resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT)
     resp.raise_for_status()
@@ -141,7 +143,9 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
 
     for provider in (_call_groq, _call_ollama):
         try:
-            return _parse_plan(provider(prompt))
+            return _parse_plan(call_provider(provider, prompt))
+        except ProviderStopped:
+            raise
         except Exception as exc:
             logger.debug("[AGENT] Planner request failed (%s)", type(exc).__name__)
     return [], "No valid plan was available. No tool was requested."

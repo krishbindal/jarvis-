@@ -1,7 +1,8 @@
 """Cooperative cancellation at foreground command dispatch boundaries."""
+from concurrent.futures import Future
 from contextlib import contextmanager
-from contextvars import ContextVar
-from threading import Event, Lock
+from contextvars import ContextVar, copy_context
+from threading import BoundedSemaphore, Event, Lock, Thread
 
 
 _current: ContextVar[Event | None] = ContextVar("jarvis_command_stop", default=None)
@@ -54,6 +55,58 @@ def command_scope(active: Event):
 def command_cancelled() -> bool:
     active = _current.get()
     return active is not None and active.is_set()
+
+
+# One active foreground request can coexist with one stopped request still in
+# transport. Keep permits until transport exits, including on SDK exceptions.
+_provider_slots = BoundedSemaphore(2)
+_STOP_CHECK_SECONDS = 0.025
+
+
+class ProviderStopped(Exception):
+    """The foreground command stopped waiting for inference."""
+
+
+def check_provider_stop() -> None:
+    if command_cancelled():
+        raise ProviderStopped()
+
+
+def call_provider(request, *args, **kwargs):
+    """Run inference only. Tool dispatch and application updates stay on the caller."""
+    active = _current.get()
+    if active is None:
+        return request(*args, **kwargs)
+
+    while not active.is_set():
+        if _provider_slots.acquire(timeout=_STOP_CHECK_SECONDS):
+            break
+    else:
+        raise ProviderStopped()
+
+    outcome = Future()
+    done = Event()
+
+    def run():
+        try:
+            check_provider_stop()
+            outcome.set_result(request(*args, **kwargs))
+        except BaseException as exc:
+            outcome.set_exception(exc)
+        finally:
+            _provider_slots.release()
+            done.set()
+
+    try:
+        Thread(target=copy_context().run, args=(run,), name="provider-request", daemon=True).start()
+    except BaseException:
+        _provider_slots.release()
+        raise
+
+    while not done.wait(_STOP_CHECK_SECONDS):
+        check_provider_stop()
+    check_provider_stop()
+    return outcome.result()
 
 
 def cancelled_result(steps=()) -> dict:

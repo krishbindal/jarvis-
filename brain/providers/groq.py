@@ -1,6 +1,8 @@
+from contextlib import closing
 from typing import Dict, Any
 from groq import Groq
 from utils.logger import get_logger
+from core.command_control import check_provider_stop
 from config import GROQ_API_KEY
 from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
 from brain.provider_config import PRIMARY_MODEL, FALLBACK_MODEL, FAST_MODEL, COMMAND_TEMP, QUERY_TEMP, NORMAL_TIMEOUT
@@ -23,17 +25,18 @@ class GroqProvider(AIProvider):
             raise ValueError(f"Provider {self.name} is not available (Missing API Key).")
 
         for current_model in self.models:
+            check_provider_stop()
             try:
                 logger.info(f"[AI] Attempting {self.name} ({current_model})...")
-                client = Groq(api_key=GROQ_API_KEY, timeout=NORMAL_TIMEOUT)
-                completion = client.chat.completions.create(
-                    model=current_model,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": f"{context}\n\nUser: {user_input}"},
-                    ],
-                    temperature=COMMAND_TEMP,
-                )
+                with closing(Groq(api_key=GROQ_API_KEY, timeout=NORMAL_TIMEOUT, max_retries=0)) as client:
+                    completion = client.chat.completions.create(
+                        model=current_model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": f"{context}\n\nUser: {user_input}"},
+                        ],
+                        temperature=COMMAND_TEMP,
+                    )
                 output = completion.choices[0].message.content
                 parsed = _safe_json_extract(output)
                 if _valid_command_response(parsed):
@@ -56,13 +59,13 @@ class GroqProvider(AIProvider):
         if not self.is_available():
             raise ValueError(f"Provider {self.name} is not available.")
             
-        client = Groq(api_key=GROQ_API_KEY, timeout=NORMAL_TIMEOUT)
-        completion = client.chat.completions.create(
-            model=PRIMARY_MODEL,
-            messages=[
-                {"role": "system", "content": system_msg},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=QUERY_TEMP,
-        )
+        with closing(Groq(api_key=GROQ_API_KEY, timeout=NORMAL_TIMEOUT, max_retries=0)) as client:
+            completion = client.chat.completions.create(
+                model=PRIMARY_MODEL,
+                messages=[
+                    {"role": "system", "content": system_msg},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=QUERY_TEMP,
+            )
         return completion.choices[0].message.content.strip()
