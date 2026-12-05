@@ -18,13 +18,17 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 - Scheduler supports one-off or recurring commands with safe auto-execution and self-healing fallbacks (retries via `open_dynamic` when a launch fails).
 - All observations, patterns, and schedules are stored in `memory/jarvis.db` for long-term learning.
 
+## Conversation history
+
+Ask “What did I just ask?”, “What was your last reply?” or “What happened to my last command?” by text or voice. JARVIS reads the last saved request from local SQLite, including after a restart. The outcome comes from the stored status. Older entries may have only transcript text. A recall question leaves the original turn available for the next question. The interface displays the transcript and the speech engine receives a short acknowledgment.
+
 ## Folder Structure
 - `core/` – application orchestration and startup sequence
 - `triggers/` – activation inputs (double-clap detector)
 - `ui/` – PySide6 frontend
-- `brain/` – AI reasoning (placeholder for later phases)
-- `executor/` – tool execution (placeholder)
-- `memory/` – storage layer (placeholder)
+- `brain/` – AI planning, provider selection and research
+- `executor/` – desktop, file and workflow execution
+- `memory/` – local SQLite history, embeddings and retrieval
 - `utils/` – shared helpers
 - `main.py` – entrypoint
 - `requirements.txt` – runtime dependencies
@@ -62,7 +66,6 @@ Place your track at `assets/sounds/startup.mp3`. Playback is blocking to keep th
 ## Notes
 - Clap detection uses an amplitude threshold; if your environment is noisy, tune `clap_threshold`, `max_gap_s`, and `cooldown_s` in `triggers/clap_detector.py`.
 - The detector now auto-calibrates ambient noise for the first two seconds, looks for two distinct peaks 0.5–1.0s apart, ignores continuous noise, and enforces a ~2.5s cooldown after a trigger.
-- Future phases will fill `brain/`, `executor/`, and `memory/` with AI, automation, and persistence modules.
 
 ## Windows reliability quick start
 

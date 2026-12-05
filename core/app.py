@@ -30,6 +30,7 @@ from core.command_router import route_command, route_step, target_reply
 from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
 from core.startup import start_startup_sequence
+from memory.recall import recall_subject, recall_turn
 from memory.memory_store import get_recent_history, get_relevant_context, save_interaction
 from memory.personality import get_personality_context, learn_from_interaction
 from triggers.clap_detector import ClapDetector
@@ -333,6 +334,27 @@ class JarvisApp:
         start = time.monotonic()
 
         source = payload.get("source", "text")
+        # A standalone recall request reads history without consuming a pending
+        # clarification or inserting a duplicate of the recalled transcript.
+        subject = recall_subject(payload.get("text") or "")
+        if subject and not payload.get("voice_reply_only"):
+            if command_cancelled():
+                result = cancelled_result()
+            elif source not in ("text", "voice"):
+                result = {"success": False, "status": "unavailable", "message": "Recall is available for text and voice input."}
+            elif payload.get("voice_reply_to") is not None and self._context.voice_question_number() != payload["voice_reply_to"]:
+                result = {"success": False, "status": "stale_reply", "message": "That voice question has ended."}
+            else:
+                result = recall_turn(subject)
+                if command_cancelled():
+                    result = cancelled_result()
+            self._events.emit("command_result", {"action": "recall_turn", **result})
+            self._interactions.reset()
+            # The normal speech backend can be remote. Keep the recalled
+            # transcript on the display and speak only a generic acknowledgment.
+            self._interactions.finish("See the conversation history result on screen." if result["success"] else result["message"])
+            return
+
         reply_number = payload.get("voice_reply_to") if source == "voice" else None
         # A transcript can finish after another command has replaced the question.
         captured_voice = source == "voice" and "voice_reply_to" in payload
@@ -544,8 +566,12 @@ class JarvisApp:
             self._events.emit("command_result", final_result)
             interaction_done = True
         except Exception as exc:
-            final_result = {"action": "error", "message": str(exc), "type": "error"}
-            logger.error("[ERROR] Command handling failed: %s", exc, exc_info=True)
+            final_result = {
+                "action": "error", "type": "error", "status": "error", "success": False,
+                "message": "Command handling failed. The final outcome could not be verified.",
+            }
+            logger.error("[ERROR] Command handling failed (%s)", type(exc).__name__)
+            self._events.emit("command_result", final_result)
         finally:
             try:
                 if not interaction_done and final_result is not None:
@@ -557,7 +583,7 @@ class JarvisApp:
             elapsed = time.monotonic() - start
             logger.info("[PERF] Command processed in %.3fs", elapsed)
             try:
-                save_interaction(payload.get("text", ""), interaction_steps, final_result or {})
+                save_interaction(payload.get("text", ""), interaction_steps, final_result or {}, source=source)
             except Exception as exc:
                 logger.error("[ERROR] Memory persistence failed: %s", exc)
             self._context.set_task(False)
