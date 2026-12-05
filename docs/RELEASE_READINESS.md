@@ -238,3 +238,7 @@ for phrase in 'what did i just ask' 'what was your last reply' 'what happened to
 done
 python -m scripts.evaluate_conversation_recall "$wav_dir"
 ```
+
+### Identifying headless Qt measurements
+
+Run `python scripts/ci_headless_benchmark.py` locally or in GitHub Actions. The JSON records the observed Qt platform, OS, Python version, GitHub Actions environment flag, checkout commit and working-tree status. An exported source directory has a null commit and working-tree status. Failed widget checks produce a nonzero exit even with Python optimization enabled.
