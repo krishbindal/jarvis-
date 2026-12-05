@@ -216,3 +216,9 @@ These fixtures also cover denial, missing credentials, expired background
 summaries, local-only photographic memory and out-of-monitor element coordinates.
 They use synthetic pixels and provider replies. Visual interpretation accuracy
 and capture across physical Windows displays require separate testing.
+
+### Background observer shutdown and restart
+
+On the Linux fixture at `3a8525d`, a stopped background worker resumed capturing after a restart. A separate test with identical clock readings allowed an older response to replace the new screen summary. The observer now signals each session independently and invalidates each abandoned capture. A restart requested during a blocked call reuses the worker after that call returns. A request already sent can still finish.
+
+Run `python -m unittest discover -s tests -p test_vision_lifecycle.py -v`. The six cases exercise restart, capture cancellation before upload, obsolete responses, repeated timestamps, interruptible failure backoff and shutdown subscriptions. Ten consecutive runs passed all 60 case executions using synthetic observations.
