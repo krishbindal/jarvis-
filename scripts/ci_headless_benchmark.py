@@ -1,4 +1,4 @@
-"""Measure real headless Qt bootstrap on the CI host.
+"""Measure headless Qt bootstrap on the current host.
 
 This is not a microphone, voice, model, or laptop benchmark. No synthetic
 performance metrics are generated; every number comes from the current process.
@@ -10,8 +10,46 @@ import json
 import os
 from pathlib import Path
 import platform
+import subprocess
 import sys
 import time
+
+
+def checkout_state(root: Path) -> dict:
+    """Identify the measured checkout, including uncommitted source changes."""
+    try:
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-C", str(root), *args], text=True, stderr=subprocess.DEVNULL, timeout=5,
+            ).strip()
+
+        if Path(git("rev-parse", "--show-toplevel")).resolve() == root.resolve():
+            return {"commit": git("rev-parse", "HEAD"), "worktree_dirty": bool(git("status", "--porcelain"))}
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {"commit": None, "worktree_dirty": None}
+
+
+def check_dashboard(window) -> dict:
+    widgets = ("status_label", "privacy_label", "execution_label", "command_input", "console")
+    for name in widgets:
+        if getattr(window, name, None) is None:
+            raise RuntimeError(f"Missing dashboard widget: {name}")
+    window._prefill_command("system check")
+    prefill_ok = window.command_input.text() == "system check"
+    window.command_input.clear()
+    window._append_log("<b>literal user text</b>")
+    literal_ok = "<b>literal user text</b>" in window.console.toPlainText()
+    window._on_command_result({"status": "error", "success": False, "message": "Simulated denial"})
+    error_ok = "ATTENTION" in window.status_label.text()
+    window._on_command_result({"status": "success", "success": True, "message": "Simulated tool result"})
+    success_ok = "REPORTED SUCCESS" in window.status_label.text()
+    return {
+        "required_dashboard_widgets": len(widgets),
+        "command_prefill": prefill_ok,
+        "literal_text_not_html": literal_ok,
+        "failure_and_success_states_checked": error_ok and success_ok,
+    }
 
 
 def main() -> int:
@@ -48,24 +86,7 @@ def main() -> int:
         app.processEvents()
         qt_ms = (time.perf_counter() - qt_start) * 1000
 
-        # Functional dashboard smoke test: this checks real Qt widgets, not a
-        # static mockup or model-invented visual performance.
-        for name in ("status_label", "privacy_label", "execution_label", "command_input", "console"):
-            assert getattr(window, name, None) is not None, f"Missing dashboard widget: {name}"
-
-        window._prefill_command("system check")
-        assert window.command_input.text() == "system check"
-        window.command_input.clear()
-        window._append_log("<b>literal user text</b>")
-        assert "<b>literal user text</b>" in window.console.toPlainText()
-        window._on_command_result({
-            "status": "error", "success": False, "message": "Simulated denial",
-        })
-        assert "ATTENTION" in window.status_label.text()
-        window._on_command_result({
-            "status": "success", "success": True, "message": "Simulated tool result",
-        })
-        assert "REPORTED SUCCESS" in window.status_label.text()
+        checks = check_dashboard(window)
 
         # Screenshot is from actual headless Qt rendering, not an illustration.
         preview = Path("artifacts") / "jarvis-dashboard-headless.png"
@@ -73,8 +94,9 @@ def main() -> int:
         preview_ok = bool(window.grab().save(str(preview), "PNG"))
         rss_after = proc.memory_info().rss
         result = {
-            "environment": "GitHub Actions headless Qt offscreen (NOT a real Windows desktop)",
-            "commit": os.environ.get("GITHUB_SHA"),
+            "environment": f"Headless Qt ({app.platformName()})",
+            "github_actions": os.environ.get("GITHUB_ACTIONS") == "true",
+            **checkout_state(Path(root)),
             "platform": platform.platform(),
             "python": platform.python_version(),
             "headless_font_diagnostics": {
@@ -85,9 +107,7 @@ def main() -> int:
                 "font_samples": QFontDatabase.families()[:12],
             },
             "ui_smoke_checks": {
-                "required_dashboard_widgets": 5,
-                "literal_text_not_html": True,
-                "failure_and_success_states_checked": True,
+                **checks,
                 "headless_preview_written": preview_ok,
             },
             "measured": {
@@ -105,7 +125,7 @@ def main() -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(result, indent=2), encoding="utf-8")
         print(json.dumps(result, indent=2))
-        return 0
+        return 0 if all(checks.values()) else 1
     finally:
         # Qt wrappers must be destroyed while QApplication is still alive.
         # EventBus callbacks otherwise retain SignalBridge/QWidget references
