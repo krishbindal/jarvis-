@@ -33,6 +33,7 @@ NEON_GLOW = "rgba(0, 255, 255, 120)"
 
 class SignalBridge(QObject):
     """Bridge for thread-safe EventBus communication."""
+    toggle_signal = Signal()
     result_signal = Signal(dict)
     stream_signal = Signal(dict)
     cinematic_signal = Signal(dict)
@@ -45,6 +46,7 @@ class JarvisWindow(QMainWindow):
 
     def __init__(self, event_bus: EventBus) -> None:
         super().__init__()
+        self._closed = False
         self._events = event_bus
         self.setWindowTitle("JARVIS-X")
         self.setMinimumSize(980, 700)
@@ -55,7 +57,8 @@ class JarvisWindow(QMainWindow):
         self.setAttribute(Qt.WA_TranslucentBackground)
         
         # Signals Bridge (more robust for experimental PySide6/Python environments)
-        self.signals = SignalBridge()
+        self.signals = SignalBridge(self)
+        self.signals.toggle_signal.connect(self._toggle_window)
         self.signals.result_signal.connect(self._on_command_result)
         self.signals.stream_signal.connect(self._on_stream_output)
         self.signals.cinematic_signal.connect(self._on_cinematic_log)
@@ -71,6 +74,7 @@ class JarvisWindow(QMainWindow):
         self._bus_handlers = []
         if self._events:
             for event_name, callback in (
+                ("toggle_main_window", self.signals.toggle_signal.emit),
                 ("command_result", self.signals.result_signal.emit),
                 ("stream_output", self.signals.stream_signal.emit),
                 ("cinematic_log", self.signals.cinematic_signal.emit),
@@ -303,6 +307,17 @@ class JarvisWindow(QMainWindow):
         footer.setAlignment(Qt.AlignCenter)
         layout.addWidget(footer)
 
+    @Slot()
+    def _toggle_window(self) -> None:
+        if self._closed:
+            return
+        if self.isVisible():
+            self.hide()
+        else:
+            self.show()
+            self.raise_()
+            self.activateWindow()
+
     def _prefill_command(self, text: str) -> None:
         """Suggestions fill the field; no action occurs without another click."""
         self.command_input.setText(text)
@@ -333,6 +348,8 @@ class JarvisWindow(QMainWindow):
     @Slot(dict)
     def _on_action_approval(self, payload: dict) -> None:
         """Show a real local user confirmation, never auto-approve LLM input."""
+        if self._closed:
+            return
         from core.action_policy import get_action_approvals
         request_id = payload.get("request_id", "")
         action = str(payload.get("action", "unknown"))
@@ -374,6 +391,8 @@ class JarvisWindow(QMainWindow):
             box.reject()
 
     def closeEvent(self, event) -> None:
+        self._closed = True
+        self.signals.blockSignals(True)
         from core.action_policy import get_action_approvals
         get_action_approvals().set_ui_ready(False)
         for box in list(self._approval_boxes.values()):
@@ -463,6 +482,8 @@ class JarvisWindow(QMainWindow):
             self._queue_type_line(f"[STATUS] {text[:500]}")
 
     def _queue_type_line(self, text: str) -> None:
+        if self._closed:
+            return
         text = str(text)[:500]
         if self._typing_timer.isActive():
             self._type_queue.append(text)

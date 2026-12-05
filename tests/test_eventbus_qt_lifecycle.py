@@ -46,6 +46,46 @@ class EventBusLifecycleTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("PySide6") is not None, "Qt not installed")
 class QtLifecycleTests(unittest.TestCase):
+    def test_close_ignores_pending_worker_signals_and_detaches_toggle(self):
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtWidgets import QApplication
+        from ui.application import launch_ui
+
+        app = QApplication.instance() or QApplication([])
+        app.setQuitOnLastWindowClosed(False)
+        bus = EventBus()
+        window, overlay = launch_ui(bus)
+        try:
+            bus.emit("toggle_main_window")
+            self.assertFalse(window.isVisible())
+            bus.emit("toggle_main_window")
+            self.assertTrue(window.isVisible())
+
+            def post_late_events():
+                bus.emit("toggle_main_window")
+                bus.emit("cinematic_log", {"text": "late log"})
+                bus.emit("command_result", {"message": "late result"})
+                bus.emit("proactive_notification", {"message": "late notification"})
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(post_late_events).result(timeout=2)
+            window.close()
+            overlay.close()
+            bus.emit("toggle_main_window")
+            app.processEvents()
+            self.assertFalse(window.isVisible())
+            self.assertFalse(any(bus._handlers.values()))
+            self.assertFalse(window._typing_timer.isActive())
+            self.assertFalse(overlay._status_reset_timer.isActive())
+            self.assertFalse(overlay._proactive_timer.isActive())
+        finally:
+            overlay.close()
+            window.close()
+            overlay.deleteLater()
+            window.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def test_windows_unregister_handlers_and_stop_all_timers(self):
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         from PySide6.QtCore import QCoreApplication, QEvent

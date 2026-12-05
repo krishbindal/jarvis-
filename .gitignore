@@ -48,5 +48,7 @@ data/generated_skills_pending/
 
 # Generated diagnostics and measured local evidence (not project source)
 artifacts/
+.coverage
+.coverage.*
 READINESS_REPORT.md
 diagnostics/reports/*.json

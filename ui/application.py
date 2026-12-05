@@ -11,7 +11,7 @@ from ui.overlay import JarvisOverlay
 from utils import EventBus
 
 
-def launch_ui(event_bus: EventBus) -> None:
+def launch_ui(event_bus: EventBus) -> tuple[JarvisWindow, JarvisOverlay]:
     """Create and start the Qt application with main window + floating overlay."""
     from utils.logger import get_logger
     ui_logger = get_logger("ui.launch")
@@ -31,21 +31,6 @@ def launch_ui(event_bus: EventBus) -> None:
         overlay.show()
         ui_logger.info("Overlay HUD displayed.")
 
-        # Wire toggle event so double-clicking overlay shows/hides main window
-        def _toggle_main():
-            if window.isVisible():
-                window.hide()
-            else:
-                window.show()
-                window.raise_()
-                window.activateWindow()
-
-        event_bus.subscribe("toggle_main_window", _toggle_main)
-
-        ui_logger.info("Entering event loop...")
-        # Since app.exec() is blocking, we use it to keep the process alive
-        # but we return the objects first for persistence if called differently
-        # However, for this architecture, we just return them and let app.run() manage lifecycle.
         return window, overlay
 
     except Exception as e:

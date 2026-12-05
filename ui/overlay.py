@@ -51,6 +51,7 @@ class JarvisOverlay(QWidget):
 
     def __init__(self, event_bus=None) -> None:
         super().__init__()
+        self._closed = False
         self._events = event_bus
         self._state = OverlayState.IDLE
         self._status_text = "SYSTEM READY"
@@ -83,7 +84,7 @@ class JarvisOverlay(QWidget):
         self._proactive_timer.timeout.connect(self._clear_proactive_notification)
 
         # Signals Bridge (more robust for experimental PySide6/Python environments)
-        self.signals = OverlaySignals()
+        self.signals = OverlaySignals(self)
         self.signals.state_signal.connect(self._on_state_change)
         self.signals.result_signal.connect(self._on_command_result)
         self.signals.notification_signal.connect(self._on_proactive_notification)
@@ -102,6 +103,8 @@ class JarvisOverlay(QWidget):
 
     def closeEvent(self, event) -> None:
         """Release subscriptions and QTimers before the widget is destroyed."""
+        self._closed = True
+        self.signals.blockSignals(True)
         self._timer.stop()
         self._status_reset_timer.stop()
         self._proactive_timer.stop()
@@ -145,6 +148,8 @@ class JarvisOverlay(QWidget):
 
     @Slot(dict)
     def _on_command_result(self, payload: dict) -> None:
+        if self._closed:
+            return
         msg = payload.get("message", "")
         if msg:
             self.set_state(OverlayState.SPEAKING, msg[:40])
@@ -276,6 +281,8 @@ class JarvisOverlay(QWidget):
 
     @Slot(dict)
     def _on_proactive_notification(self, payload: dict) -> None:
+        if self._closed:
+            return
         self._proactive_text = payload.get("message", "")
         self.set_state(OverlayState.OBSERVING)
         
