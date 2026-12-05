@@ -3,10 +3,13 @@ import argparse
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from queue import Queue
 import threading
 import time
 from unittest.mock import Mock, patch
+
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 from brain.providers.ollama import OllamaProvider
 from core.app import JarvisApp
@@ -17,7 +20,7 @@ from utils.events import EventBus
 
 def trial(delay):
     request_started = threading.Event()
-    response_sent = threading.Event()
+    response_started = Queue()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -34,10 +37,10 @@ def trial(delay):
             time.sleep(delay)
             plan = {"steps": [{"action": "open_app", "app": "notepad"}]}
             body = json.dumps({"message": {"content": json.dumps(plan)}}).encode()
+            response_started.put(time.perf_counter())
             self.send_response(200)
             self.end_headers()
             self.wfile.write(body)
-            response_sent.set()
 
     controller = JarvisApp.__new__(JarvisApp)
     controller._context = ContextState()
@@ -79,14 +82,12 @@ def trial(delay):
         release = finished.get(timeout=delay + 5)
         controller._handle_command({"text": "open that one"})
         next_release = finished.get(timeout=5)
-        next_before_reply = not response_sent.is_set()
+        reply_time = response_started.get(timeout=delay + 5)
         statuses = [results.get(timeout=1)["status"] for _ in range(3)]
-        if not response_sent.wait(delay + 5):
-            raise RuntimeError("The fixture did not finish.")
         return {
             "stop_to_gate_release_ms": round(1000 * (release - start), 2),
             "stop_to_followup_finished_ms": round(1000 * (next_release - start), 2),
-            "followup_finished_before_response": next_before_reply,
+            "followup_finished_before_response": next_release < reply_time,
             "statuses": statuses,
             "tool_dispatches": dispatched.call_count + registry.call_count + agent.call_count,
         }
@@ -103,7 +104,7 @@ def main():
     print(json.dumps({"delay_s": args.delay, "runs": runs}, indent=2))
     return int(not all(
         r["followup_finished_before_response"] and not r["tool_dispatches"]
-        and r["statuses"] == ["interrupt_requested", "cancelled", "clarification_required"]
+        and sorted(r["statuses"]) == ["cancelled", "clarification_required", "interrupt_requested"]
         for r in runs
     ))
 

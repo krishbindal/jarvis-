@@ -23,7 +23,7 @@ import json
 import config
 from typing import Optional, List
 
-from core.command_control import CommandGate, cancelled_result, command_cancelled, command_scope
+from core.command_control import CommandGate, ProviderStopped, cancelled_result, command_cancelled, command_scope
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
 from core.command_router import route_command, route_step, target_reply
@@ -540,6 +540,10 @@ class JarvisApp:
                 self._interactions.finish(result.get("message", "Done."), emotion=result.get("emotion", "normal"))
                 interaction_done = True
 
+        except ProviderStopped:
+            final_result = cancelled_result()
+            self._events.emit("command_result", final_result)
+            interaction_done = True
         except Exception as exc:
             final_result = {"action": "error", "message": str(exc), "type": "error"}
             logger.error("[ERROR] Command handling failed: %s", exc, exc_info=True)
@@ -603,6 +607,8 @@ class JarvisApp:
                 "success": False,
                 "message": "AI answer (not independently verified): " + answer.strip()[:1800],
             }
+        except ProviderStopped:
+            return cancelled_result()
         except Exception:
             logger.error("[APP] Chat inference failed", exc_info=True)
             return {
@@ -771,6 +777,8 @@ class JarvisApp:
                 "steps": step_results,
                 # The AI's proposed confirmation is deliberately not emitted.
             }, interaction_steps
+        except ProviderStopped:
+            return cancelled_result(), []
         except Exception as exc:
             logger.error("[AI-FALLBACK] Interpretation failed: %s", exc, exc_info=True)
             return {
@@ -870,7 +878,10 @@ class JarvisApp:
                     final_message = "Stopping: time limit reached."
                     break
                 ctx_snapshot = self._context.snapshot()
-                steps, narration = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
+                try:
+                    steps, narration = plan_steps(command, ctx_snapshot, visual, feedback=feedback)
+                except ProviderStopped:
+                    break
                 if time.monotonic() >= deadline:
                     final_message = "Stopping: time limit reached."
                     break

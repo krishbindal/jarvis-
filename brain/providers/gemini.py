@@ -1,11 +1,18 @@
+from contextlib import closing
 from typing import Dict, Any
 from google import genai
 from utils.logger import get_logger
 from config import GEMINI_API_KEY
 from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
-from brain.provider_config import GEMINI_MODEL, COMMAND_TEMP
+from brain.provider_config import GEMINI_MODEL, COMMAND_TEMP, NORMAL_TIMEOUT
 
 logger = get_logger(__name__)
+
+def generate_content(api_key: str, **kwargs):
+    options = genai.types.HttpOptions(timeout=int(NORMAL_TIMEOUT * 1000), retry_options={"attempts": 1})
+    with closing(genai.Client(api_key=api_key, http_options=options)) as client:
+        return client.models.generate_content(**kwargs)
+
 
 class GeminiProvider(AIProvider):
     @property
@@ -22,8 +29,8 @@ class GeminiProvider(AIProvider):
         full_prompt = f"{system_prompt}\n{context}\n\nUser: {user_input}\nAssistant:"
         
         logger.info(f"[AI] Attempting {self.name} (Cloud)...")
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
+        response = generate_content(
+            GEMINI_API_KEY,
             model=GEMINI_MODEL,
             contents=full_prompt,
             config=genai.types.GenerateContentConfig(
@@ -41,8 +48,8 @@ class GeminiProvider(AIProvider):
             raise ValueError(f"Provider {self.name} is not available.")
             
         full_prompt = f"{system_msg}\n\nTask: {prompt}\n\nResponse:"
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
+        response = generate_content(
+            GEMINI_API_KEY,
             model=GEMINI_MODEL,
             contents=full_prompt,
         )

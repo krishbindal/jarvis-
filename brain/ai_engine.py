@@ -9,15 +9,16 @@ import time
 from typing import Any, Dict, Iterable
 
 import requests
-from google import genai
 from groq import Groq
 
+from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 from config import MODEL_NAME, GEMINI_API_KEY, GROQ_API_KEY, ALLOW_CLOUD_VISION
 from utils.system_context import get_system_stats
 from core.mcp_hub import get_mcp_hub
 from brain.provider_config import VISION_MODEL
 from brain.providers import registry
+from brain.providers.gemini import generate_content
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
 logger = get_logger(__name__)
@@ -164,17 +165,16 @@ def describe_screen(prompt: str = "What is on the screen?") -> str:
         return "I need a Gemini API key to see the screen without lagging your PC."
 
     try:
-        from PIL import Image
         logger.info("[VISION] Sending screen to Gemini (Cloud)...")
-        
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        img = Image.open(img_path)
-        
-        response = client.models.generate_content(
-            model=VISION_MODEL,
-            contents=[prompt, img]
-        )
+        def query_screen():
+            from PIL import Image
+            with Image.open(img_path) as screen:
+                return generate_content(GEMINI_API_KEY, model=VISION_MODEL, contents=[prompt, screen])
+
+        response = call_provider(query_screen)
         return response.text.strip()
+    except ProviderStopped:
+        raise
     except Exception as exc:
         logger.error(f"Vision analysis failed: {exc}")
         return f"Vision error: {exc}"
@@ -239,7 +239,9 @@ def interpret_command(
 
     for provider in registry.get_providers():
         try:
-            return provider.generate_command(SYSTEM_PROMPT, context, user_input)
+            return call_provider(provider.generate_command, SYSTEM_PROMPT, context, user_input)
+        except ProviderStopped:
+            raise
         except Exception as e:
             logger.debug(f"Provider {provider.name} failed: {e}")
             continue
@@ -260,7 +262,9 @@ def query_ai(prompt: str, system_msg: str = "You are Jarvis, a professional copi
 
     for provider in registry.get_providers():
         try:
-            return provider.query(system_msg, prompt)
+            return call_provider(provider.query, system_msg, prompt)
+        except ProviderStopped:
+            raise
         except Exception as e:
             logger.debug(f"Provider {provider.name} query failed: {e}")
             continue
