@@ -175,5 +175,28 @@ open a second approval dialog.
 Run `python -m unittest discover -s tests -p test_command_concurrency.py -v`
 and `python -m unittest discover -s tests -p test_approval_dialog.py -k stop_button -v`.
 The fixtures use a controlled planner and recording tools. Stop is cooperative
-at foreground dispatch boundaries. An already running provider call can occupy
-the command slot until it returns, and an external tool already started may finish.
+at foreground dispatch boundaries. An external tool already started may finish. The provider-wait measurement below covers the separate inference path.
+
+### Foreground recovery during a delayed model request
+
+Run `python -m scripts.evaluate_stop_latency --trials 5 --delay 0.5`.
+A local HTTP server holds an Ollama-compatible model response for half a second.
+After the server receives the request, the harness submits Stop. As soon as
+the foreground worker releases its slot, the harness submits “open that one”
+and waits for the next clarification to finish. Tool executors, speech and
+memory writes are replaced for this measurement.
+
+| Linux, five trials per revision | Baseline | Updated |
+| --- | ---: | ---: |
+| Median Stop to worker release | 501.74 ms | 23.80 ms |
+| Median Stop to next command finished | 502.35 ms | 24.99 ms |
+| Next command finished before the HTTP response | 0/5 | 5/5 |
+| Tool dispatches | 0 | 0 |
+
+A stopped provider request may continue at the service. Up to two foreground
+inference requests can remain in transport. When both slots are occupied,
+another request for inference waits for capacity and can itself be stopped.
+Deterministic commands can run during that wait once the foreground command
+has been stopped. Desktop actions retain their normal execution and approval
+boundaries. These timings cover the Linux fixture with synthetic model output.
+[Individual trial results](evaluations/stop-latency-2026-12-05.json)
