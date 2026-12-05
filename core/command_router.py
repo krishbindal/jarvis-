@@ -304,6 +304,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
 
+    if re.fullmatch(
+        r"(?:(?:describe|read|analy[sz]e) (?:my|the|this) screen|what(?: is|'s) on (?:my|the) screen|what do you see)[?.!]?",
+        normalized,
+    ):
+        return _build("describe_screen", "", "Describing the current screen")
+
     if _MISSING_TEXT.fullmatch(normalized):
         return _clarify_target("type")
     if _UNNAMED_SITE.fullmatch(normalized):

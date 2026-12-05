@@ -119,7 +119,7 @@ class TTSEngine:
         if not text:
             return
         if not _EDGE_AVAILABLE:
-            logger.warning("[TTS] Edge TTS not installed; continuing without synthesis for '%s'", text)
+            logger.warning("[TTS] Edge TTS not installed; skipping synthesis.")
             self._simulate_ducking(text)
 
         self._is_speaking = True
@@ -174,7 +174,7 @@ class TTSEngine:
                             logger.error(f"[TTS] Playback failed: {play_err}")
                     else:
                         # Log but don't fail — we already signaled overlay state
-                        logger.debug(f"[TTS] Silent play (mixer unavailable): {text[:20]}...")
+                        logger.debug("[TTS] Silent play (mixer unavailable).")
                         time.sleep(len(text) * 0.05) # Brief pause to simulate speech time
 
                 except Exception as e:
@@ -215,7 +215,7 @@ class TTSEngine:
 
             if ducking_applied:
                 pygame.mixer.music.set_volume(old_music_vol)
-            logger.debug("[TTS] Simulated ducking for '%s' (no backend available).", text)
+            logger.debug("[TTS] Simulated ducking (no backend available).")
         except Exception:
             logger.debug("[TTS] Ducking simulation skipped.")
 

@@ -2,25 +2,17 @@ from __future__ import annotations
 
 """AI engine using Ollama as a fallback command interpreter."""
 
-import json
-import base64
-import os
-import time
 from typing import Any, Dict, Iterable
 
-import requests
-from groq import Groq
 
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
-from config import MODEL_NAME, GEMINI_API_KEY, GROQ_API_KEY, ALLOW_CLOUD_VISION
+from config import GEMINI_API_KEY, GROQ_API_KEY
 from utils.system_context import get_system_stats
 from core.mcp_hub import get_mcp_hub
-from brain.provider_config import VISION_MODEL
 from brain.providers import registry
-from brain.providers.gemini import generate_content
+from brain.screen_observation import describe_current_screen
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
 logger = get_logger(__name__)
 
 SYSTEM_PROMPT = """
@@ -127,57 +119,8 @@ def _format_relevant(relevant: Iterable[Dict[str, Any]] | None) -> str:
 
 
 def describe_screen(prompt: str = "What is on the screen?") -> str:
-    """Analyze the last captured screen using Gemini Vision (Cloud) for speed on low-end PCs."""
-    if not ALLOW_CLOUD_VISION:
-        return "Cloud screen analysis is disabled; set JARVIS_ALLOW_CLOUD_VISION=1 only if you consent to sending screenshots."
-
-    img_path = "assets/memory/last_screen.png"
-    
-    # Capture screen on-demand if it does not exist or is stale (older than 5 seconds)
-    try:
-        import mss
-        from PIL import Image
-        stale = True
-        if os.path.exists(img_path):
-            stale = (time.time() - os.path.getmtime(img_path)) > 5.0
-            
-        if not os.path.exists(img_path) or stale:
-            logger.info("[VISION] Capturing fresh screen for on-demand analysis...")
-            os.makedirs(os.path.dirname(img_path), exist_ok=True)
-            with mss.mss() as sct:
-                if len(sct.monitors) > 2:
-                    screenshot = sct.grab(sct.monitors[0])
-                else:
-                    screenshot = sct.grab(sct.monitors[1])
-                img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
-                max_width = 1280
-                if img.width > max_width:
-                    ratio = max_width / img.width
-                    img = img.resize((max_width, int(img.height * ratio)), Image.LANCZOS)
-                img.save(img_path, "PNG")
-    except Exception as e:
-        logger.warning(f"On-demand screen capture failed: {e}")
-
-    if not os.path.exists(img_path):
-        return "I can't see the screen right now. Please tell me to capture it first."
-    
-    if not GEMINI_API_KEY:
-        return "I need a Gemini API key to see the screen without lagging your PC."
-
-    try:
-        logger.info("[VISION] Sending screen to Gemini (Cloud)...")
-        def query_screen():
-            from PIL import Image
-            with Image.open(img_path) as screen:
-                return generate_content(GEMINI_API_KEY, model=VISION_MODEL, contents=[prompt, screen])
-
-        response = call_provider(query_screen)
-        return response.text.strip()
-    except ProviderStopped:
-        raise
-    except Exception as exc:
-        logger.error(f"Vision analysis failed: {exc}")
-        return f"Vision error: {exc}"
+    """Describe a fresh observation or report why it is unavailable."""
+    return describe_current_screen(prompt)["message"]
 
 
 def interpret_command(
@@ -220,8 +163,10 @@ def interpret_command(
     # Explicit screen analysis
     vision_triggers = ["on the screen", "read the screen", "what do you see", "analyze screen", "look at the screen", "describe the screen"]
     if any(k in user_input.lower() for k in vision_triggers):
-        analysis = describe_screen("Analyze this screen carefully and describe what's happening.")
-        screen_context += f"\n\nLIVE SCREEN ANALYSIS (on-demand):\n{analysis}"
+        observation = describe_current_screen()
+        if not observation["success"]:
+            return {**observation, "steps": [], "type": "ai"}
+        screen_context = f"\n\nLIVE SCREEN ANALYSIS (on-demand):\n{observation['message']}"
 
     # MCP Dynamic Tools
     mcp_tool_context = ""

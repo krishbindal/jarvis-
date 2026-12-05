@@ -361,7 +361,7 @@ class JarvisApp:
                 answer = target_reply(pending_operation, raw_text, answer_only=bool(payload.get("voice_reply_only")))
             route_result = answer or route_command(text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
-            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop"} for step in routed)
+            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop", "describe_screen"} for step in routed)
             is_quick = not is_conversational_cmd and (
                 any(text.startswith(prefix) for prefixes in _ACTION_PREFIXES for prefix in prefixes)
                 or text.startswith("download ")
@@ -513,8 +513,7 @@ class JarvisApp:
                     self._db.log_usage(action, target)
 
                 # -- [EXECUTION] Log result ------------------─
-                logger.info("[EXECUTION] status=%s message='%s'",
-                            exec_result.get("status"), exec_result.get("message", ""))
+                logger.info("[EXECUTION] action=%s status=%s", action, exec_result.get("status"))
 
                 interaction_steps = [{
                     "action": action,

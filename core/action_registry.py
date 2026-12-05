@@ -21,6 +21,7 @@ from skills import execute_skill
 from executor.system_executor import _native_open
 
 from core.mcp_hub import get_mcp_hub
+from brain.screen_observation import describe_current_screen
 from core.action_policy import check_action
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
@@ -236,6 +237,7 @@ ACTION_REGISTRY = {
     "media_control": media_control,
     "power_state": power_state,
     "capture_screen": capture_screen,
+    "describe_screen": describe_current_screen,
     "quick_search": quick_search,
     # Conversation
     "chat": _chat_handler,

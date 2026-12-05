@@ -200,3 +200,19 @@ Deterministic commands can run during that wait once the foreground command
 has been stopped. Desktop actions retain their normal execution and approval
 boundaries. These timings cover the Linux fixture with synthetic model output.
 [Individual trial results](evaluations/stop-latency-2026-12-05.json)
+
+### Current screen evidence
+
+At `c4bd56b`, a forced capture failure and a previously saved synthetic PNG
+caused the on-demand description path to submit the old pixels to a recording
+provider. The updated regression exercises both recent and old file timestamps.
+In each case the capture failure returns unavailable with zero provider calls.
+A successful synthetic capture travels through the command worker after approval
+and reaches the recording provider with the expected pixels. The description
+path leaves its temporary working directory empty.
+
+Run `python -m unittest discover -s tests -p test_screen_observations.py -v`.
+These fixtures also cover denial, missing credentials, expired background
+summaries, local-only photographic memory and out-of-monitor element coordinates.
+They use synthetic pixels and provider replies. Visual interpretation accuracy
+and capture across physical Windows displays require separate testing.
