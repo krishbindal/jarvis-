@@ -44,7 +44,7 @@ class PrivacyDefaultsTests(unittest.TestCase):
         import brain.vision_provider as vision
         provider = vision.VisionProvider()
         with patch("config.ALLOW_CLOUD_VISION", False):
-            self.assertIn("disabled", provider._capture_and_analyze().lower())
+            self.assertIn("disabled", provider.capture_now().lower())
             self.assertIsNone(provider.find_element("submit button"))
             provider.start()
             self.assertFalse(provider.is_active)

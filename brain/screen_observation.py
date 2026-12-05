@@ -1,4 +1,6 @@
 """Capture current pixels in memory and describe only the supplied image."""
+from threading import Event
+
 import config
 from PIL import Image
 
@@ -31,10 +33,16 @@ def capture_desktop(max_width=1280):
     return image
 
 
-def analyze_image(image, prompt: str) -> str:
+def _check_observation(discarded: Event | None):
+    if discarded is not None and discarded.is_set():
+        raise ScreenUnavailable("This screen observation is no longer current.")
+
+
+def analyze_image(image, prompt: str, *, discarded: Event | None = None) -> str:
     def request():
         # Consent may have changed while this request waited for capacity.
         _require_cloud_vision()
+        _check_observation(discarded)
         return generate_content(config.GEMINI_API_KEY, model=VISION_MODEL, contents=[prompt, image])
 
     try:
@@ -49,13 +57,14 @@ def analyze_image(image, prompt: str) -> str:
     raise ScreenUnavailable("The vision provider returned no screen description.")
 
 
-def observe_screen(prompt: str) -> str:
+def observe_screen(prompt: str, *, discarded: Event | None = None) -> str:
     _require_cloud_vision()
+    _check_observation(discarded)
     try:
         image = capture_desktop()
     except Exception as exc:
         raise ScreenUnavailable("Current screen capture failed.") from exc
-    return analyze_image(image, prompt)
+    return analyze_image(image, prompt, discarded=discarded)
 
 
 def describe_current_screen(prompt: str = "") -> dict:
