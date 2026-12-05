@@ -43,11 +43,13 @@ jobs:
           python -m pip install "coverage>=7,<9"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          python -m coverage run --branch --source=core,brain,executor,voice,automation,skills,ui,triggers,memory,utils -m unittest discover -s tests -v
+          python -m scripts.coverage_tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m coverage report --skip-covered
+          Write-Host "coverage report exited $LASTEXITCODE"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m coverage json --pretty-print -o artifacts/coverage.json
+          Write-Host "coverage json exited $LASTEXITCODE"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Capture exact resolved installed package versions
         run: |

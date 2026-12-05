@@ -242,3 +242,9 @@ python -m scripts.evaluate_conversation_recall "$wav_dir"
 ### Identifying headless Qt measurements
 
 Run `python scripts/ci_headless_benchmark.py` locally or in GitHub Actions. The JSON records the observed Qt platform, OS, Python version, GitHub Actions environment flag, checkout commit and working-tree status. An exported source directory has a null commit and working-tree status. Failed widget checks produce a nonzero exit even with Python optimization enabled.
+
+### Coverage process exit and UI shutdown
+
+From the repository root with coverage.py installed, run `python -m scripts.coverage_tests`. Use `--pattern test_eventbus_qt_lifecycle.py` for the window and event-bus cases. Each run creates a directory under `artifacts/` with the child process log and `process.json`, including the checkout, test pattern, Python version and raw exit code. The log enables Python's fault handler and marks when the interpreter reaches the registered exit hook. An exit marker alone cannot confirm successful process teardown. The parent reports failure when the child exits abnormally, even if unittest already printed OK.
+
+On the Linux offscreen platform at `1b2cdbf`, closing the dashboard left a subscribed toggle callback that could reopen it. The regression now posts events from a worker, closes the dashboard and overlay, then drains queued Qt events and checks the timers and subscriptions. Five consecutive focused runs completed with zero process exit codes. The intermittent Windows coverage exit remains open in [issue #42](https://github.com/krishbindal/jarvis-/issues/42).
