@@ -166,6 +166,7 @@ class JarvisWindow(QMainWindow):
         hero_layout.addWidget(eyebrow)
 
         self.status_label = QLabel("READY FOR COMMANDS")
+        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setObjectName("Status")
         self.status_label.setProperty("resultState", "ready")
         hero_layout.addWidget(self.status_label)
@@ -208,6 +209,7 @@ class JarvisWindow(QMainWindow):
         state_heading.setObjectName("InfoHeading")
         insights_layout.addWidget(state_heading)
         self.execution_label = QLabel("No actions executed in this session.")
+        self.execution_label.setTextFormat(Qt.TextFormat.PlainText)
         self.execution_label.setWordWrap(True)
         self.execution_label.setObjectName("ExecutionSummary")
         insights_layout.addWidget(self.execution_label)
@@ -399,10 +401,12 @@ class JarvisWindow(QMainWindow):
     @Slot(dict)
     def _on_command_result(self, payload: dict) -> None:
         """Render the executor's status, not an unverified AI completion claim."""
-        message = str(payload.get("message") or "No execution result details.")[:500]
+        message = str(payload.get("message") or "No execution result details.")
         status = str(payload.get("status") or "unverified").lower()
         reported_success = payload.get("success") is True
-        if reported_success:
+        if status == "memory_recalled":
+            label = "LOCAL CONVERSATION HISTORY"
+        elif reported_success:
             label = "EXECUTOR REPORTED SUCCESS"
         elif status == "ai_answer_unverified":
             label = "AI ANSWER • FACTS NOT VERIFIED"
@@ -413,8 +417,9 @@ class JarvisWindow(QMainWindow):
         else:
             label = "ATTENTION REQUIRED • NOT COMPLETED"
         self.status_label.setText(label)
-        self.execution_label.setText(f"{status.upper()}: {message}")
-        self._append_log(f"JARVIS [{status.upper()}] > {message}")
+        summary = message if len(message) <= 500 else message[:499] + "…"
+        self.execution_label.setText(f"{status.upper()}: {summary}")
+        self._append_log(f"JARVIS [{status.upper()}] > {message if status == 'memory_recalled' else summary}")
         self._streaming = False
 
     def _append_log(self, line: str) -> None:
@@ -423,7 +428,8 @@ class JarvisWindow(QMainWindow):
         cursor.movePosition(QTextCursor.End)
         if not self.console.document().isEmpty():
             cursor.insertBlock()
-        cursor.insertText(str(line)[:8000])
+        line = str(line)
+        cursor.insertText(line if len(line) <= 8000 else line[:7999] + "…")
         self.console.setTextCursor(cursor)
         self.console.ensureCursorVisible()
 
@@ -448,6 +454,8 @@ class JarvisWindow(QMainWindow):
 
     @Slot(dict)
     def _on_command_progress(self, payload: dict) -> None:
+        if payload.get("stage") == "done":
+            return  # The structured command_result owns the final status.
         text = payload.get("text", "")
         if isinstance(text, str) and text:
             self.status_label.setText("RUNNING / " + text[:56].upper())

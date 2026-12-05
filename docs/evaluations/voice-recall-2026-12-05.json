@@ -1,0 +1,35 @@
+{
+  "passed": 3,
+  "total": 3,
+  "cases": [
+    {
+      "expected": "what did i just ask",
+      "recognized": "what did i just ask",
+      "passed": true,
+      "message": "The last recorded request was “Close Notepad”.",
+      "elapsed_ms": 472.26,
+      "wav_sha256": "e047e995b375aae324a56deccb66aeca1c7a0c1c8fd638704385448e7df13d6d"
+    },
+    {
+      "expected": "what was your last reply",
+      "recognized": "what was your last reply",
+      "passed": true,
+      "message": "The recorded reply was “The user declined the approval dialog.”.",
+      "elapsed_ms": 555.98,
+      "wav_sha256": "afd976492f39549f08551517bf2eaa52cfbb2f88ec425e4df91428d28eddcef0"
+    },
+    {
+      "expected": "what happened to my last command",
+      "recognized": "what happened to my last command",
+      "passed": true,
+      "message": "The recorded status was denied. The reply was “The user declined the approval dialog.”.",
+      "elapsed_ms": 601.62,
+      "wav_sha256": "69b6e6c7f5c9261912a7e035faaa72957f6cdcb79b6f04e3d766f650b3fb0a4e"
+    }
+  ],
+  "platform": "Linux",
+  "python": "3.12.14",
+  "model": "vosk-model-small-en-us-0.15",
+  "audio": "FFmpeg Flite slt, 16 kHz mono PCM, 1.5 seconds trailing silence",
+  "timing": "WAV processing through command result, excluding model initialization and speech output"
+}

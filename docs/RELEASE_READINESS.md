@@ -222,3 +222,19 @@ and capture across physical Windows displays require separate testing.
 On the Linux fixture at `3a8525d`, a stopped background worker resumed capturing after a restart. A separate test with identical clock readings allowed an older response to replace the new screen summary. The observer now signals each session independently and invalidates each abandoned capture. A restart requested during a blocked call reuses the worker after that call returns. A request already sent can still finish.
 
 Run `python -m unittest discover -s tests -p test_vision_lifecycle.py -v`. The six cases exercise restart, capture cancellation before upload, obsolete responses, repeated timestamps, interruptible failure backoff and shutdown subscriptions. Ten consecutive runs passed all 60 case executions using synthetic observations.
+
+### Local recall after restart
+
+At `a10e53e`, the router returned `unknown` for “What was my last command?”, “What did I just ask?”, “What was your last reply?” and “What happened to my last command?”. The foreground worker now handles standalone recall directly from SQLite. Run `python -m unittest discover -s tests -p test_conversation_recall.py -v` to exercise recall, interrupted reads, denied actions, write rollback, legacy records, display and error handling.
+
+The speech benchmark writes a synthetic denied request into a temporary database, exits the writer, then starts a fresh process for offline recognition and recall. On Linux with Python 3.12.14 and `vosk-model-small-en-us-0.15`, all three synthesized questions returned the expected stored evidence. One run took 472, 556 and 602 ms respectively, from WAV processing through the command result after model initialization. Each case starts its own listener. Speech output is stubbed. Physical audio and wake-word activation require separate trials. [Per-question results and WAV hashes](evaluations/voice-recall-2026-12-05.json)
+
+To reproduce with FFmpeg/Flite, set `VOICE_MODEL_PATH` to the installed model directory and run from the repository root in a POSIX shell.
+
+```sh
+wav_dir=$(mktemp -d)
+for phrase in 'what did i just ask' 'what was your last reply' 'what happened to my last command'; do
+    ffmpeg -v error -f lavfi -i "flite=text=$phrase:voice=slt" -af apad=pad_dur=1.5 -ar 16000 -ac 1 "$wav_dir/$phrase.wav" || exit 1
+done
+python -m scripts.evaluate_conversation_recall "$wav_dir"
+```

@@ -56,7 +56,9 @@ def _fetch_embedding_in_bg(interaction_id: int, content: str) -> None:
         _EMBEDDING_SLOTS.release()
 
 
-def save_interaction(user_input: str, steps: List[Dict[str, Any]], result: Dict[str, Any]) -> None:
+def save_interaction(
+    user_input: str, steps: List[Dict[str, Any]], result: Dict[str, Any], *, source: str | None = None,
+) -> None:
     """Persist user/assistant text in order before requesting optional embeddings.
 
     SQLite inserts are bounded and synchronous; embeddings are best-effort.
@@ -65,12 +67,12 @@ def save_interaction(user_input: str, steps: List[Dict[str, Any]], result: Dict[
     user_text = str(user_input or "").strip()
     result = result if isinstance(result, dict) else {}
     assistant_text = str(result.get("output") or result.get("message") or "").strip()
-    rows = []
+    user_context = {"source": source, "steps": steps, "status": result.get("status")}
+    reply_context = {}
+    if result.get("message") != assistant_text:
+        reply_context["message"] = result.get("message")
     with _LOCK:
-        if user_text:
-            rows.append((_DB.add_interaction("user", user_text, {"steps": steps}), user_text))
-        if assistant_text:
-            rows.append((_DB.add_interaction("assistant", assistant_text, {"original_query": user_text}), assistant_text))
+        rows = _DB.add_turn(user_text, assistant_text, user_context, reply_context)
 
     for interaction_id, content in rows:
         if not _EMBEDDING_SLOTS.acquire(blocking=False):
@@ -85,6 +87,11 @@ def save_interaction(user_input: str, steps: List[Dict[str, Any]], result: Dict[
             worker.start()
         except (OSError, RuntimeError):
             _EMBEDDING_SLOTS.release()
+
+
+def latest_conversation_turn():
+    with _LOCK:
+        return _DB.latest_conversation_turn()
 
 
 def get_recent_history(limit: int = 5) -> List[Dict[str, Any]]:

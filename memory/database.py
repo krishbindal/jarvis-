@@ -153,6 +153,76 @@ class MemoryDB:
             conn.commit()
             return cursor.lastrowid
 
+    def add_turn(self, user_text, assistant_text, user_context, assistant_context):
+        """Commit both sides together so readers cannot pair half-written turns."""
+        rows = []
+        statement = "INSERT INTO interactions (timestamp, role, content, context) VALUES (?, ?, ?, ?)"
+        stamp = datetime.now().isoformat()
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            user_id = None
+            if user_text:
+                user_id = conn.execute(statement, (
+                    stamp, "user", user_text, json.dumps(user_context, default=str),
+                )).lastrowid
+                rows.append((user_id, user_text))
+            if assistant_text:
+                context = {**assistant_context, "reply_to": user_id}
+                reply_id = conn.execute(statement, (
+                    stamp, "assistant", assistant_text, json.dumps(context, default=str),
+                )).lastrowid
+                rows.append((reply_id, assistant_text))
+        return rows
+
+    def latest_conversation_turn(self):
+        """Read the last human request and its recorded reply in one SQLite snapshot.
+
+        Older rows have no input source. Return them as unattributed history.
+        Never use an indexed document or a new autonomous task as a human turn.
+        """
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN")
+            users = conn.execute(
+                "SELECT id, content, context FROM interactions WHERE role='user' ORDER BY id DESC"
+            )
+            for user in users:
+                metadata = self._turn_metadata(user["context"])
+                if metadata.get("source") in (None, "voice", "text"):
+                    break
+            else:
+                return None
+            reply = conn.execute(
+                "SELECT role, content, context FROM interactions WHERE id > ? AND role IN ('user','assistant') "
+                "ORDER BY id LIMIT 1", (user["id"],),
+            ).fetchone()
+            status = metadata.get("status")
+            turn = {"request": user["content"], "reply": None,
+                    "status": status if isinstance(status, str) and status else None}
+            if reply is None or reply["role"] != "assistant":
+                return turn
+            evidence = self._turn_metadata(reply["context"])
+            if "reply_to" in evidence or "source" in metadata:
+                if evidence.get("reply_to") != user["id"]:
+                    return turn
+            else:
+                # The old writer stored exactly this Python repr. Match it as
+                # text so an unrelated legacy response cannot be attributed.
+                if reply["context"] != str({"original_query": user["content"]}):
+                    return turn
+            message = evidence.get("message")
+            turn["reply"] = message if isinstance(message, str) and message else reply["content"]
+            return turn
+
+    @staticmethod
+    def _turn_metadata(raw):
+        # Previous versions stored Python repr strings. Those rows can supply
+        # transcript text but cannot establish a structured execution status.
+        try:
+            value = json.loads(raw) if raw else {}
+        except (ValueError, TypeError, RecursionError):
+            return {}
+        return value if isinstance(value, dict) else {}
+
     def update_interaction_embedding(self, interaction_id: int, embedding: bytes) -> None:
         """Attach an embedding to an existing interaction without duplicating text."""
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
