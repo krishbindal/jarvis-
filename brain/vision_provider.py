@@ -2,31 +2,29 @@
 JARVIS-X Phase 16: Multimodal Vision Provider (The "Eyes")
 
 Background service that periodically captures the screen and uses
-Gemini 1.5 Flash (Free Tier) to summarize the user's current activity.
+the configured Gemini model to summarize the user's current activity.
 This context is injected into AI prompts for proactive intelligence.
 """
 
 from __future__ import annotations
 
-import base64
-import io
-import os
 import threading
 import time
-from typing import Optional, Dict, Any
+from typing import Optional
 
-from google import genai
+import config
 
 from PIL import Image
 
-from config import GEMINI_API_KEY, ALLOW_CLOUD_VISION
+from brain.screen_observation import ScreenUnavailable, analyze_image, observe_screen
+from core.command_control import ProviderStopped
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 # How often to scan (seconds)
 DEFAULT_SCAN_INTERVAL = 60
-from brain.provider_config import VISION_MODEL
+NO_VISUAL_CONTEXT = "No visual context yet."
 
 VISION_PROMPT = """You are observing a user's desktop screen. In 2-3 sentences, describe:
 1. What application is in the foreground (e.g., VS Code, Chrome, Slack, Terminal).
@@ -37,14 +35,14 @@ Be concise and factual. Do NOT invent information you can't see."""
 
 
 class VisionProvider:
-    """Background screen observer using Gemini Vision (Free Tier)."""
+    """Background screen observer using the configured vision model."""
 
     def __init__(self, interval: int = DEFAULT_SCAN_INTERVAL, event_bus=None) -> None:
         self._interval = interval
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
-        self._last_summary: str = "No visual context yet."
+        self._last_summary: str = NO_VISUAL_CONTEXT
         self._last_capture_time: float = 0.0
         self._consecutive_errors = 0
         self._events = event_bus
@@ -55,6 +53,8 @@ class VisionProvider:
     @property
     def last_summary(self) -> str:
         with self._lock:
+            if not config.ALLOW_CLOUD_VISION or time.monotonic() - self._last_capture_time >= self._interval:
+                return NO_VISUAL_CONTEXT
             return self._last_summary
 
     @property
@@ -63,10 +63,10 @@ class VisionProvider:
 
     def start(self) -> None:
         """Start the background vision loop."""
-        if not ALLOW_CLOUD_VISION:
+        if not config.ALLOW_CLOUD_VISION:
             logger.info("[VISION] Cloud screenshot upload disabled until JARVIS_ALLOW_CLOUD_VISION=1.")
             return
-        if not GEMINI_API_KEY:
+        if not config.GEMINI_API_KEY:
             logger.warning("[VISION] No GEMINI_API_KEY set — Vision provider disabled.")
             return
 
@@ -81,6 +81,9 @@ class VisionProvider:
     def stop(self) -> None:
         """Stop the background vision loop."""
         self._running = False
+        with self._lock:
+            self._last_summary = NO_VISUAL_CONTEXT
+            self._last_capture_time = 0.0
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
         logger.info("[VISION] Vision provider stopped.")
@@ -118,67 +121,26 @@ class VisionProvider:
 
     def _capture_and_analyze(self) -> str:
         """Take a screenshot and send it to Gemini Flash for analysis."""
-        if not ALLOW_CLOUD_VISION:
-            return "Cloud screen analysis disabled by privacy settings."
-
+        started = time.monotonic()
+        with self._lock:
+            self._last_capture_time = started
+            self._last_summary = NO_VISUAL_CONTEXT
         try:
-            import mss
-
-            with mss.mss() as sct:
-                # Phase 29: Multi-monitor — capture ALL monitors
-                if len(sct.monitors) > 2:
-                    # monitors[0] is the virtual screen (all combined)
-                    screenshot = sct.grab(sct.monitors[0])
-                    logger.debug("[VISION] Captured %d monitors (combined)", len(sct.monitors) - 1)
-                else:
-                    screenshot = sct.grab(sct.monitors[1])
-
-            # Convert to PIL Image and resize for efficiency
-            img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
-            # Downscale to ~720p to save bandwidth (free tier)
-            max_width = 1280
-            if img.width > max_width:
-                ratio = max_width / img.width
-                img = img.resize((max_width, int(img.height * ratio)), Image.LANCZOS)
-
-            # Save latest capture for reference
-            os.makedirs("assets/memory", exist_ok=True)
-            img.save("assets/memory/last_screen.png", "PNG")
-
-            # Encode to bytes for Gemini
-            buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=60)
-            buf.seek(0)
-
-            # Send to Gemini Vision
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            
-            response = client.models.generate_content(
-                model=VISION_MODEL,
-                contents=[
-                    VISION_PROMPT,
-                    img
-                ]
-            )
-
-            summary = response.text.strip()
-            with self._lock:
+            summary = observe_screen(VISION_PROMPT)
+        except ScreenUnavailable as exc:
+            logger.info("[VISION] %s", exc)
+            return str(exc)
+        with self._lock:
+            if self._last_capture_time == started:
                 self._last_summary = summary
-                self._last_capture_time = time.time()
-
-            logger.info("[VISION] Screen analyzed: %s", summary[:80])
-            return summary
-
-        except Exception as e:
-            logger.error("[VISION] Analysis failed: %s", e)
-            return self._last_summary
+        return summary
 
     def find_element(self, element_description: str) -> Optional[tuple[int, int]]:
         """
         Use Vision to find the (x, y) coordinates of a UI element.
         Returns scaled (x, y) for the current screen resolution.
         """
-        if not ALLOW_CLOUD_VISION:
+        if not config.ALLOW_CLOUD_VISION or not config.GEMINI_API_KEY:
             return None
 
         try:
@@ -192,47 +154,34 @@ class VisionProvider:
 
             img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
             
-            # Encode for Gemini
-            buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=70)
-            img_data = buf.getvalue()
-
             prompt = f"""Analyze this screenshot. Find the [x, y] center coordinates of: {element_description}.
             Return ONLY a JSON object: {{"x": 0-1000, "y": 0-1000}}. 
             Example: {{"x": 500, "y": 500}} for the exact center.
             If not visible, return {{"x": -1, "y": -1}}."""
 
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            
-            response = client.models.generate_content(
-                model=VISION_MODEL,
-                contents=[
-                    prompt,
-                    img
-                ]
-            )
-
-            text = response.text.strip()
+            text = analyze_image(img, prompt)
             # Extract JSON
             import re, json
             match = re.search(r'\{.*\}', text, re.DOTALL)
             if not match:
-                logger.warning(f"[VISION] No JSON found in response: {text}")
+                logger.warning("[VISION] Element lookup returned invalid JSON")
                 return None
 
             coords = json.loads(match.group())
-            if coords["x"] == -1:
+            if not all(type(coords.get(axis)) in (int, float) and 0 <= coords[axis] <= 1000 for axis in ("x", "y")):
                 return None
 
             # Scale to real resolution
-            final_x = int((coords["x"] / 1000.0) * real_width) + monitor["left"]
-            final_y = int((coords["y"] / 1000.0) * real_height) + monitor["top"]
+            final_x = min(real_width - 1, int((coords["x"] / 1000.0) * real_width)) + monitor["left"]
+            final_y = min(real_height - 1, int((coords["y"] / 1000.0) * real_height)) + monitor["top"]
 
-            logger.info(f"[VISION] Found '{element_description}' at ({final_x}, {final_y})")
+            logger.debug("[VISION] Element location returned")
             return (final_x, final_y)
 
+        except ProviderStopped:
+            raise
         except Exception as e:
-            logger.error(f"[VISION] find_element failed: {e}")
+            logger.error("[VISION] Element lookup failed (%s)", type(e).__name__)
             return None
 
 

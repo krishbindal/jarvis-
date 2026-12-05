@@ -1,0 +1,75 @@
+"""Capture current pixels in memory and describe only the supplied image."""
+import config
+from PIL import Image
+
+from brain.provider_config import VISION_MODEL
+from brain.providers.gemini import generate_content
+from core.command_control import ProviderStopped, call_provider
+
+
+class ScreenUnavailable(Exception):
+    """A current screen observation could not be obtained."""
+
+
+def _require_cloud_vision():
+    if not config.ALLOW_CLOUD_VISION:
+        raise ScreenUnavailable("Cloud screen analysis is disabled by privacy settings.")
+    if not config.GEMINI_API_KEY:
+        raise ScreenUnavailable("A Gemini API key is required for screen analysis.")
+
+
+def capture_desktop(max_width=1280):
+    import mss
+
+    with mss.mss() as screen:
+        monitor = screen.monitors[0] if len(screen.monitors) > 2 else screen.monitors[1]
+        shot = screen.grab(monitor)
+    image = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
+    if image.width > max_width:
+        size = (max_width, max(1, image.height * max_width // image.width))
+        image = image.resize(size, Image.LANCZOS)
+    return image
+
+
+def analyze_image(image, prompt: str) -> str:
+    def request():
+        # Consent may have changed while this request waited for capacity.
+        _require_cloud_vision()
+        return generate_content(config.GEMINI_API_KEY, model=VISION_MODEL, contents=[prompt, image])
+
+    try:
+        response = call_provider(request)
+        text = response.text
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    except (ScreenUnavailable, ProviderStopped):
+        raise
+    except Exception as exc:
+        raise ScreenUnavailable("The vision provider could not describe the screen.") from exc
+    raise ScreenUnavailable("The vision provider returned no screen description.")
+
+
+def observe_screen(prompt: str) -> str:
+    _require_cloud_vision()
+    try:
+        image = capture_desktop()
+    except Exception as exc:
+        raise ScreenUnavailable("Current screen capture failed.") from exc
+    return analyze_image(image, prompt)
+
+
+def describe_current_screen(prompt: str = "") -> dict:
+    """Answer an on-demand request after capture and cloud-sharing checks."""
+    from core.action_policy import check_action
+    from core.command_control import cancelled_result
+    try:
+        _require_cloud_vision()
+        denied = check_action("capture_screen", "Send the current screen to Gemini for description")
+        if denied is not None:
+            return denied
+        text = observe_screen(prompt or "Describe what is visible on this screen. State any uncertainty.")
+    except ScreenUnavailable as exc:
+        return {"success": False, "status": "unavailable", "message": str(exc)}
+    except ProviderStopped:
+        return cancelled_result()
+    return {"success": True, "status": "description_returned", "message": "Gemini screen description: " + text}

@@ -1,11 +1,13 @@
 import os
 import sys
 import logging
+from pathlib import Path
+import unittest
 
 # Add project root to path
 sys.path.append(os.getcwd())
 
-from brain.ai_engine import interpret_command, describe_screen
+from brain.ai_engine import interpret_command
 from config import MODEL_NAME, GROQ_API_KEY, GEMINI_API_KEY
 
 logging.basicConfig(level=logging.INFO)
@@ -30,21 +32,17 @@ def test_ai_fallback():
             print("Steps:")
             for s in result['steps']:
                 print(f"  - {s}")
-        return True
+        return bool(result.get("steps"))
     except Exception as e:
         print(f"AI Interpretation failed: {e}")
         return False
 
 def test_vision_logic():
-    print("\n--- [VISION LOGIC TEST] ---")
-    # We won't actually call Gemini unless an image exists, but we can check the function logic
-    if not os.path.exists("assets/memory/last_screen.png"):
-        print("Note: last_screen.png not found, skipping real vision call.")
-    
-    # Test the describe_screen function (it should check for Gemini key first)
-    res = describe_screen("What is this?")
-    print(f"Vision response: {res}")
-    return "Gemini" in res or "I need a Gemini API key" in res or "I can't see the screen" in res
+    tests_dir = Path(__file__).resolve().parents[1] / "tests"
+    suite = unittest.defaultTestLoader.discover(str(tests_dir), pattern="test_screen_observations.py")
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    return result.testsRun > 0 and result.wasSuccessful()
+
 
 if __name__ == "__main__":
     ai_ok = test_ai_fallback()
@@ -52,6 +50,7 @@ if __name__ == "__main__":
     
     print("\n--- [FINAL VERDICT] ---")
     if ai_ok and vis_ok:
-        print("PASS: System logic is stable and fallback tiers are correctly ordered.")
+        print("Interpreter smoke check and synthetic screen tests passed.")
     else:
-        print("FAIL: Verification encountered issues.")
+        print("Verification encountered issues.")
+        sys.exit(1)

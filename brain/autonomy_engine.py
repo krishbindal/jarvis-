@@ -342,44 +342,24 @@ class AutonomyEngine:
         if not ALLOW_LOCAL_SCREEN_SNAPSHOTS:
             return
 
+        from brain.screen_observation import ScreenUnavailable, analyze_image, capture_desktop
         img_path = "assets/memory/photo_memory.png"
         try:
-            import mss
-            from PIL import Image
-
+            img = capture_desktop(max_width=800)
             os.makedirs(os.path.dirname(img_path), exist_ok=True)
-            with mss.mss() as sct:
-                monitor = sct.monitors[0] if len(sct.monitors) > 2 else sct.monitors[1]
-                screenshot = sct.grab(monitor)
-                img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
-                # Compress heavily — we only need a summary, not pixel-perfect
-                max_w = 800
-                if img.width > max_w:
-                    ratio = max_w / img.width
-                    img = img.resize((max_w, int(img.height * ratio)), Image.LANCZOS)
-                img.save(img_path, "PNG", optimize=True)
-
-            # Summarize with vision provider (Gemini Flash — fast + free)
-            try:
-                from brain.ai_engine import describe_screen
-                summary = describe_screen(
-                    "Describe what the user is currently doing on their computer in 2-3 sentences. "
-                    "Focus on the main application, any visible content, and the overall task."
-                )
-                if summary and "error" not in summary.lower():
-                    app = get_active_process_name()
-                    title = get_active_window_title()
-                    log_observation("visual_memory", summary[:500], {
-                        "app": app,
-                        "window": title,
-                        "img_path": img_path,
-                    })
-                    logger.info("[AUTONOMY] 📸 Photographic memory stored: %s", summary[:80])
-            except Exception as vis_exc:
-                logger.debug("[AUTONOMY] Vision summary failed: %s", vis_exc)
-
+            img.save(img_path, "PNG", optimize=True)
+            app = get_active_process_name()
+            title = get_active_window_title()
+            summary = analyze_image(img, "Describe the application and task visible in this snapshot in 2-3 sentences.")
+            log_observation("visual_memory", summary[:500], {
+                "app": app, "window": title, "img_path": img_path,
+            })
+            logger.info("[AUTONOMY] Photographic memory stored.")
+        except ScreenUnavailable as exc:
+            logger.debug("[AUTONOMY] %s", exc)
         except Exception as exc:
-            logger.debug("[AUTONOMY] Photographic snapshot failed: %s", exc)
+            logger.debug("[AUTONOMY] Photographic snapshot failed (%s)", type(exc).__name__)
+
 
 
 _autonomy_engine: Optional[AutonomyEngine] = None

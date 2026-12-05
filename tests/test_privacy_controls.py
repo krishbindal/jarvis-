@@ -33,17 +33,17 @@ class PrivacyDefaultsTests(unittest.TestCase):
     def test_screen_description_does_not_capture_when_off(self):
         import brain.ai_engine as engine
         with (
-            patch.object(engine, "ALLOW_CLOUD_VISION", False),
-            patch.object(engine.os.path, "exists") as exists,
+            patch("config.ALLOW_CLOUD_VISION", False),
+            patch("brain.screen_observation.capture_desktop") as capture,
         ):
             result = engine.describe_screen()
         self.assertIn("disabled", result.lower())
-        exists.assert_not_called()
+        capture.assert_not_called()
 
     def test_vision_provider_does_not_capture_when_off(self):
         import brain.vision_provider as vision
         provider = vision.VisionProvider()
-        with patch.object(vision, "ALLOW_CLOUD_VISION", False):
+        with patch("config.ALLOW_CLOUD_VISION", False):
             self.assertIn("disabled", provider._capture_and_analyze().lower())
             self.assertIsNone(provider.find_element("submit button"))
             provider.start()
