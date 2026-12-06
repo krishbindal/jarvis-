@@ -266,3 +266,9 @@ Run `python -m scripts.evaluate_local_speech PATH_TO_VOSK_MODEL` to generate thr
 At `1905412`, a recording provider returned a synthetic action after the proactive service's stop method had returned. The event bus received the command. A default application shutdown also attempted to stop a proactive engine that had never started.
 
 Run `python -m unittest discover -s tests -p test_proactive_lifecycle.py -v` to check session ownership, restart during a delayed response, cancellation during a notification, and suggestion-only mode. The test bus records proposed commands without executing them. A provider already handling a request can finish after Stop. The stopped session discards its result.
+
+### Missing action targets across planning paths
+
+At `85bbad4`, the foreground command worker offered its recording executor an app literally named “the one i meant. ask me which one if the context is empty.” The standalone agent planner proposed Google Chrome for the same prompt. The router and both planners now share the target check. The foreground regression receives the clarification, supplies a mixed-case URL, and records the executor's denial.
+
+Run `python -m unittest discover -s tests -p test_target_reference.py -v` for the offline cases. The six-case planner benchmark ran once before and once after the change on the same Linux host with Qwen 2.5 1.5B, Groq disabled, and a 20-second local planner timeout. It passed five cases before and six after. The revised planner asked for the target without calling the model. These are development prompts and measure first-step selection. [Per-case results and model digest](evaluations/grounded-targets-2026-12-06.json)

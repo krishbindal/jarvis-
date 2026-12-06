@@ -17,6 +17,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Dict, List, Optional
 
 from utils.logger import get_logger
+from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC
 from core.network_spec import NETWORK_SPEC
 from core.command_parser import normalize, split_multi_step, session
@@ -213,27 +214,6 @@ def _match_network_command(normalized: str) -> Dict | None:
 # SINGLE-STEP ROUTER (internal)
 # -------------------------------------------------
 
-_TARGET_REFERENCE = re.compile(
-    r"(?P<verb>open|launch|start|bring up|close|terminate|kill|exit|stop)\s+"
-    r"(?P<reference>it|this|that|(?:the|my|our|this|that|a|an)\s+"
-    r"(?:(?:other|previous|different|usual)\s+)?"
-    r"(?:one|app|application|program|utility|process|browser|editor|page|website|document|file)"
-    r"(?: (?:i|we) (?:meant|mentioned|used|selected|discussed)\b[^.!?]*)?)"
-    r"[.!?]?"
-)
-
-
-_MISSING_TEXT = re.compile(
-    r"(?:type|enter|paste|insert|write) (?:the|that|this|my|our) "
-    r"(?:text|label|value|sentence|word|phrase|message|code)"
-    r"(?: here| there| (?:in|into) (?:the |this |that )?(?:focused |active )?(?:field|box|window))?[.!?]?"
-)
-_UNNAMED_SITE = re.compile(
-    r"(?:navigate to|go to|take me to|visit|open) (?:the|our|my|that|this) "
-    r"(?:[\w-]+ ){0,3}(?:homepage|home page|website|site|portal)[.!?]?"
-)
-
-
 def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> dict | None:
     """Bind a concrete answer without reinterpreting the answer as command syntax."""
     value = reply.strip()
@@ -274,12 +254,7 @@ def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> di
 
 
 def _clarify_target(operation: str) -> dict:
-    question = {
-        "close": "Which application should I close?",
-        "open": "Which application, file or URL should I open?",
-        "type": "What exact text should I type (in quotes to preserve punctuation)?",
-    }[operation]
-    return _build("clarify", "", question, {"operation": operation})
+    return _build("clarify", "", TARGET_QUESTIONS[operation], {"operation": operation})
 
 
 def route_step(normalized: str, current_app: str | None = None) -> Dict:
@@ -310,16 +285,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     ):
         return _build("describe_screen", "", "Describing the current screen")
 
-    if _MISSING_TEXT.fullmatch(normalized):
-        return _clarify_target("type")
-    if _UNNAMED_SITE.fullmatch(normalized):
-        return _clarify_target("open")
-    reference = _TARGET_REFERENCE.fullmatch(normalized)
+    reference = resolve_target_reference(normalized, current_app)
     if reference:
-        closing = reference["verb"] in {"close", "terminate", "kill", "exit", "stop"}
-        if closing and current_app and reference["reference"] in {"it", "this", "that", "this app", "that app"}:
-            return _build("kill_process", current_app, f"Closing {current_app}")
-        return _clarify_target("close" if closing else "open")
+        operation, target = reference
+        if target:
+            return _build("kill_process", target, f"Closing {target}")
+        return _clarify_target(operation)
 
     # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
     skill_match = match_skill(normalized)
