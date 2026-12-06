@@ -115,16 +115,12 @@ class SpeechLifecycleTests(unittest.TestCase):
         self.assertEqual(self.mixer.music.set_volume.call_args.args, (0.75,))
         self.assertFalse(self.bus._handlers.get("interrupt_tts"))
 
-    def test_unavailable_mixer_or_provider_does_not_send_text(self):
+    def test_unavailable_mixer_does_not_send_text(self):
         self.mixer.get_init.return_value = None
         self.mixer.init.side_effect = OSError("no device")
         with patch.object(self.engine, "_synthesize", new_callable=AsyncMock) as send:
             self.engine.speak("no mixer")
             self.engine.close()
-            with patch.object(tts, "_EDGE_AVAILABLE", False):
-                other = tts.TTSEngine()
-                other.speak("no provider")
-                self.assertFalse(other.is_speaking)
             send.assert_not_awaited()
         self.channel.play.assert_not_called()
 

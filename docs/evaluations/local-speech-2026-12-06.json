@@ -1,0 +1,32 @@
+{
+  "platform": "linux",
+  "model": "vosk-model-small-en-us-0.15",
+  "passed": 3,
+  "total": 3,
+  "trials": [
+    {
+      "phrase": "open the calculator",
+      "transcript": "open the calculator",
+      "passed": true,
+      "frames": 27040,
+      "rate_hz": 16000,
+      "synthesis_ms": 127.95
+    },
+    {
+      "phrase": "what was your last reply",
+      "transcript": "what was your last reply",
+      "passed": true,
+      "frames": 32720,
+      "rate_hz": 16000,
+      "synthesis_ms": 110.6
+    },
+    {
+      "phrase": "what happened to my last command",
+      "transcript": "what happened to my last command",
+      "passed": true,
+      "frames": 36320,
+      "rate_hz": 16000,
+      "synthesis_ms": 103.21
+    }
+  ]
+}

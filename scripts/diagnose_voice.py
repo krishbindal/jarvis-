@@ -1,46 +1,39 @@
-import asyncio
-import edge_tts
-import pygame
-import tempfile
-import os
+"""Play a fixed test sentence through the configured JARVIS speech path."""
+from pathlib import Path
 import sys
+import time
+from threading import Event
 
-VOICE = "en-GB-RyanNeural"
 
-async def test_tts():
-    print("--- JARVIS-X Voice Diagnostic ---")
-    text = "System check complete. Sir, can you hear my voice clearly?"
-    
+def main():
+    # Support both python -m scripts.diagnose_voice and running the file directly.
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from utils.events import EventBus
+    from voice.tts_engine import TTSEngine
+
+    bus = EventBus()
+    played = Event()
+    def observe(payload):
+        if payload.get("state") == "speaking":
+            played.set()
+
+    bus.subscribe("overlay_state", observe)
+    engine = TTSEngine(bus)
     try:
-        print(f"1. Initializing Pygame Mixer...")
-        pygame.mixer.pre_init(44100, -16, 2, 2048)
-        pygame.mixer.init()
-        print(f"   Status: {pygame.mixer.get_init()}")
-        
-        print(f"2. Synthesizing test audio with edge-tts...")
-        communicate = edge_tts.Communicate(text, VOICE)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
-            tmp_path = tmp.name
-        await communicate.save(tmp_path)
-        print(f"   Audio saved to: {tmp_path}")
-        
-        print(f"3. Playing audio...")
-        pygame.mixer.music.load(tmp_path)
-        pygame.mixer.music.play()
-        
-        while pygame.mixer.music.get_busy():
-            pygame.time.Clock().tick(10)
-            
-        print(f"4. Cleaning up...")
-        pygame.mixer.music.unload()
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-        print("\nDIAGNOSTIC COMPLETE.")
-        print("If you heard the voice, the issue is likely with the main app loop or permissions.")
-        print("If you did NOT hear anything, check your default Windows playback device.")
-        
-    except Exception as e:
-        print(f"\n[ERROR] Diagnostic failed: {e}")
+        engine.speak("Jarvis speech output test.")
+        deadline = time.monotonic() + 45
+        while engine.is_speaking and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not engine.is_speaking and played.is_set():
+            print("The mixer played the test sentence. Listen on the selected output device to verify audibility.")
+            return 0
+        print("Speech playback did not complete. Check the output device and configured speech provider.")
+        return 1
+    finally:
+        engine.close()
+
 
 if __name__ == "__main__":
-    asyncio.run(test_tts())
+    raise SystemExit(main())

@@ -70,6 +70,7 @@ def run_diagnostics() -> bool:
 
     for label, enabled in (
         ("Cloud STT audio upload", config.ALLOW_CLOUD_STT),
+        ("Cloud TTS reply text", config.ALLOW_CLOUD_TTS),
         ("Cloud screen upload", config.ALLOW_CLOUD_VISION),
         ("Cloud clipboard analysis", config.ALLOW_CLOUD_CLIPBOARD),
         ("Clipboard persistence", config.REMEMBER_CLIPBOARD),

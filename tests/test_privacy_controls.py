@@ -17,6 +17,7 @@ class PrivacyDefaultsTests(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         keys = {
             "JARVIS_ALLOW_CLOUD_STT": "",
+            "JARVIS_ALLOW_CLOUD_TTS": "",
             "JARVIS_ALLOW_CLOUD_VISION": "",
             "JARVIS_ALLOW_CLOUD_CLIPBOARD": "",
             "JARVIS_REMEMBER_CLIPBOARD": "",
@@ -25,6 +26,7 @@ class PrivacyDefaultsTests(unittest.TestCase):
         with patch.dict(os.environ, keys):
             spec.loader.exec_module(mod)
         self.assertFalse(mod.ALLOW_CLOUD_STT)
+        self.assertFalse(mod.ALLOW_CLOUD_TTS)
         self.assertFalse(mod.ALLOW_CLOUD_VISION)
         self.assertFalse(mod.ALLOW_CLOUD_CLIPBOARD)
         self.assertFalse(mod.REMEMBER_CLIPBOARD)

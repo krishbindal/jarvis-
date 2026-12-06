@@ -198,7 +198,8 @@ class JarvisWindow(QMainWindow):
         privacy_header.setObjectName("InfoHeading")
         insights_layout.addWidget(privacy_header)
         privacy_items = (
-            ("Cloud voice", config.ALLOW_CLOUD_STT),
+            ("Cloud speech recognition", config.ALLOW_CLOUD_STT),
+            ("Cloud speech output", config.ALLOW_CLOUD_TTS),
             ("Cloud screen", config.ALLOW_CLOUD_VISION),
             ("Cloud clipboard", config.ALLOW_CLOUD_CLIPBOARD),
         )

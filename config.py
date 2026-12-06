@@ -80,6 +80,7 @@ ENABLE_CLIPBOARD_MONITOR = _env_flag("JARVIS_ENABLE_CLIPBOARD_MONITOR", False)
 # When False, auto pip-install of missing modules is disabled.
 ALLOW_AUTO_PIP = _env_flag("JARVIS_ALLOW_AUTO_PIP", False)
 # Separate, explicit data-sharing permissions; API credentials alone never grant consent.
+ALLOW_CLOUD_TTS = _env_flag("JARVIS_ALLOW_CLOUD_TTS", False)
 ALLOW_CLOUD_STT = _env_flag("JARVIS_ALLOW_CLOUD_STT", False)
 ALLOW_CLOUD_VISION = _env_flag("JARVIS_ALLOW_CLOUD_VISION", False)
 ALLOW_CLOUD_CLIPBOARD = _env_flag("JARVIS_ALLOW_CLOUD_CLIPBOARD", False)
