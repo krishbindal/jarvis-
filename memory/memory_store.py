@@ -67,7 +67,7 @@ def save_interaction(
     user_text = str(user_input or "").strip()
     result = result if isinstance(result, dict) else {}
     assistant_text = str(result.get("output") or result.get("message") or "").strip()
-    user_context = {"source": source, "steps": steps, "status": result.get("status")}
+    user_context = {"source": source, "steps": steps, "status": result.get("status"), "action": result.get("action")}
     reply_context = {}
     if result.get("message") != assistant_text:
         reply_context["message"] = result.get("message")

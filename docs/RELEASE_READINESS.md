@@ -272,3 +272,11 @@ Run `python -m unittest discover -s tests -p test_proactive_lifecycle.py -v` to 
 At `85bbad4`, the foreground command worker offered its recording executor an app literally named “the one i meant. ask me which one if the context is empty.” The standalone agent planner proposed Google Chrome for the same prompt. The router and both planners now share the target check. The foreground regression receives the clarification, supplies a mixed-case URL, and records the executor's denial.
 
 Run `python -m unittest discover -s tests -p test_target_reference.py -v` for the offline cases. The six-case planner benchmark ran once before and once after the change on the same Linux host with Qwen 2.5 1.5B, Groq disabled, and a 20-second local planner timeout. It passed five cases before and six after. The revised planner asked for the target without calling the model. These are development prompts and measure first-step selection. [Per-case results and model digest](evaluations/grounded-targets-2026-12-06.json)
+
+### Explanatory follow-ups
+
+At `6815a42`, “What did you mean by that?” reached the desktop agent loop and “Give me an example” reached both automation and the agent loop. A recorded explanation now supplies one bounded question/answer pair to the conversational model when the user explicitly asks for a follow-up. The immediately preceding human turn must be a linked AI explanation on the same input channel. Tool output, unattributed history and indexed documents are excluded. With no eligible answer, JARVIS asks for the topic. A short voice reply can answer that question.
+
+Run `python -m unittest discover -s tests -p test_explanation_followups.py -v` for checks of routing, SQLite continuity, prompt contents, private data exclusion and missing history. Answer text keeps its unverified status.
+
+In a Linux Qwen 2.5 1.5B trial, a new command worker reopened SQLite and answered “Give me an example” after a fictional glossary explanation. Its answer retained both “Luma-47” and “blue notebook”. It largely repeated the definition. The recording desktop, automation and tool entry points received zero calls.

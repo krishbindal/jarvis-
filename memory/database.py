@@ -197,6 +197,7 @@ class MemoryDB:
             ).fetchone()
             status = metadata.get("status")
             turn = {"request": user["content"], "reply": None,
+                    "source": metadata.get("source"), "action": metadata.get("action"),
                     "status": status if isinstance(status, str) and status else None}
             if reply is None or reply["role"] != "assistant":
                 return turn

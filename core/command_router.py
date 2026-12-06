@@ -217,6 +217,17 @@ def _match_network_command(normalized: str) -> Dict | None:
 def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> dict | None:
     """Bind a concrete answer without reinterpreting the answer as command syntax."""
     value = reply.strip()
+    if operation == "explain":
+        # An answer to "which topic?" is data, including short app names.
+        # Explicit commands at normal input length can start a new interaction.
+        words = value.casefold().strip().rstrip(".!?")
+        command = re.fullmatch(r"(?:open|launch|close) (.+)", words)
+        if not answer_only and (
+            words in {"stop", "cancel", "abort"}
+            or (command and is_known_app(command[1]))
+        ):
+            return None
+        return _build("explain_topic", value, "Explaining the supplied topic")
     if operation == "type":
         # Quoting distinguishes literal data (including commands and punctuation)
         # from cancellation or a new instruction. A declarative reply is also explicit.
