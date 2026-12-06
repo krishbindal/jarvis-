@@ -47,7 +47,7 @@ from utils import EventBus
 from brain.ai_engine import interpret_command
 from brain.vision_provider import get_vision_provider
 from brain.researcher import DeepResearchAgent
-from brain.proactive_engine import get_proactive_engine
+from brain.proactive_engine import ProactiveEngine
 from voice.tts_engine import speak, init_tts
 from memory.database import MemoryDB
 from core.interaction_loop import InteractionLoop, QUICK_ACTIONS
@@ -98,8 +98,7 @@ class JarvisApp:
         self._tts = init_tts(event_bus=self._events)
 
         # Phase 19: Proactivity control
-        self._proactive_thread: Optional[threading.Thread] = None
-        self._proactive_running = False
+        self._proactive: Optional[ProactiveEngine] = None
 
         # Phase 20: Wake Word Detection is now handled in VoiceListener
         self._wake_word = None
@@ -1038,7 +1037,9 @@ class JarvisApp:
 
     def _start_proactive_loop(self) -> None:
         """Start the background proactivity loop using ProactiveEngine."""
-        get_proactive_engine(self._events, context_state=self._context).start()
+        if self._proactive is None:
+            self._proactive = ProactiveEngine(self._events, context_state=self._context)
+        self._proactive.start()
 
     def _start_autonomy_loop(self) -> None:
         """Launch the habit observer & scheduler."""
@@ -1093,7 +1094,8 @@ class JarvisApp:
 
         # Stop proactive loop
         try:
-            get_proactive_engine().stop()
+            if self._proactive is not None:
+                self._proactive.stop()
         except Exception as exc:
             logger.error("Error stopping proactive engine: %s", exc)
         try:
