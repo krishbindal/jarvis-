@@ -25,6 +25,8 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 
 Ask “What did I just ask?”, “What was your last reply?” or “What happened to my last command?” by text or voice. JARVIS reads the last saved request from local SQLite, including after a restart. The outcome comes from the stored status. Older entries may have only transcript text. A recall question leaves the original turn available for the next question. The interface displays the transcript and the speech engine receives a short acknowledgment.
 
+After an AI explanation, ask “Give me an example” or “What did you mean by that?” on the same text or voice channel. This sends the previous question and answer to the configured conversational provider. If the last human turn was a tool action or the relevant history is missing, JARVIS asks which topic to explain.
+
 ## Folder Structure
 - `core/` – application orchestration and startup sequence
 - `triggers/` – activation inputs (double-clap detector)
