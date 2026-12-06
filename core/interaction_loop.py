@@ -55,6 +55,7 @@ class InteractionLoop:
     def __init__(self, event_bus) -> None:
         self._events = event_bus
         self._stop_stream = threading.Event()
+        self._ack_cancel = threading.Event()
         self._stream_thread: Optional[threading.Thread] = None
         self._finished = False  # Guard against double-finish
         self._quick = False     # Whether this is a fast/deterministic command
@@ -62,6 +63,8 @@ class InteractionLoop:
         self._ack_time: float = 0.0
 
     def reset(self) -> None:
+        self._ack_cancel.set()
+        self._ack_cancel = threading.Event()
         self._stop_stream.clear()
         self._finished = False
         self._quick = False
@@ -73,6 +76,7 @@ class InteractionLoop:
         self._quick = quick
 
     def stop(self) -> None:
+        self._ack_cancel.set()
         self._stop_stream.set()
 
     def immediate_ack(self, command: str) -> None:
@@ -89,9 +93,10 @@ class InteractionLoop:
         self._ack_spoken = True
         self._ack_time = time.monotonic()
         
+        cancelled = self._ack_cancel
+
         def _delayed_ack():
-            time.sleep(0.4)
-            if not self._finished:
+            if not cancelled.wait(0.4):
                 speak(ack)
                 
         threading.Thread(target=_delayed_ack, daemon=True).start()

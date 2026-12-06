@@ -6,12 +6,10 @@ Integrates with the EventBus to signal overlay state changes (speaking/idle).
 """
 
 import asyncio
+from collections import deque
 import tempfile
 import os
 import threading
-import sys
-import types
-import time
 from utils.logger import get_logger
 
 try:
@@ -23,28 +21,8 @@ except Exception:  # noqa: BLE001
 
 try:
     import pygame  # type: ignore
-    _PYGAME_AVAILABLE = True
-except Exception:  # noqa: BLE001
-    pygame = types.SimpleNamespace()
-    pygame.mixer = types.SimpleNamespace(
-        get_init=lambda: True,
-        pre_init=lambda *_, **__: None,
-        init=lambda *_, **__: None,
-        music=types.SimpleNamespace(
-            get_busy=lambda: False,
-            get_volume=lambda: 1.0,
-            set_volume=lambda *_, **__: None,
-        ),
-        Sound=lambda *_, **__: types.SimpleNamespace(),
-        Channel=lambda *_, **__: types.SimpleNamespace(
-            play=lambda *_, **__: None,
-            get_busy=lambda: False,
-            stop=lambda *_, **__: None,
-        ),
-    )
-    pygame.time = types.SimpleNamespace(Clock=lambda: types.SimpleNamespace(tick=lambda *_, **__: None))
-    sys.modules["pygame"] = pygame
-    _PYGAME_AVAILABLE = False
+except (ImportError, OSError):
+    pygame = None
 
 logger = get_logger(__name__)
 
@@ -72,180 +50,153 @@ EMOTION_PRESETS = {
 class TTSEngine:
     """Asynchronous TTS engine using Edge-TTS and Pygame with overlay integration."""
 
+    MAX_PENDING = 8
+    SYNTHESIS_TIMEOUT = 30
+
     def __init__(self, event_bus=None) -> None:
-        try:
-            if not pygame.mixer.get_init():
-                # Standard audio parameters for maximum compatibility:
-                # frequency=44100 (CD quality), size=-16 (16-bit signed), channels=2 (stereo), buffer=2048
-                pygame.mixer.pre_init(44100, -16, 2, 2048)
-                pygame.mixer.init()
-                logger.info("[TTS] Audio mixer initialized successfully (44.1kHz, 16-bit, stereo).")
-        except Exception as e:
-            logger.error(f"[TTS] Initial audio mixer init failed: {e}. Attempting fallback.")
-            try:
-                pygame.mixer.init()
-            except Exception as e2:
-                logger.critical(f"[TTS] All audio mixer init attempts failed: {e2}")
-
-        self._lock = threading.Lock()
-        self._is_speaking = False
-        self._interrupted = False
         self._events = event_bus
-        self._mixer_available = pygame.mixer.get_init() is not None
-        
-        if not self._mixer_available:
-            logger.warning("[TTS] TTS Engine started in SILENT mode (no audio mixer).")
-
-        if self._events:
-            self._events.subscribe("interrupt_tts", self.stop)
+        self._lock = threading.RLock()
+        self._pending = deque(maxlen=self.MAX_PENDING)
+        self._worker = None
+        self._cancel = None
+        self._synthesis = None
+        self._channel = None
+        self._closed = False
+        if event_bus:
+            event_bus.subscribe("interrupt_tts", self.stop)
 
     @property
     def is_speaking(self) -> bool:
-        return self._is_speaking
+        with self._lock:
+            return self._cancel is not None or bool(self._pending)
 
     async def _synthesize(self, text: str, output_file: str, emotion: str = "normal") -> None:
-        """Generate speech audio file using Edge TTS with emotion modulation."""
-        if not _EDGE_AVAILABLE:
-            logger.warning("[TTS] Edge TTS unavailable; skipping synthesis.")
-            return
         preset = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["normal"])
-        rate = preset["rate"]
-        pitch = preset["pitch"]
-        communicate = edge_tts.Communicate(text, VOICE, rate=rate, pitch=pitch)
+        communicate = edge_tts.Communicate(text, VOICE, rate=preset["rate"], pitch=preset["pitch"])
         await communicate.save(output_file)
 
     def speak(self, text: str, emotion: str = "normal") -> None:
-        """Thread-safe call to speak text with overlay state signaling and audio ducking."""
-        if not text:
+        """Queue speech in order. Under load, keep the newest pending messages."""
+        if not text or not text.strip() or not _EDGE_AVAILABLE or pygame is None:
             return
-        if not _EDGE_AVAILABLE:
-            logger.warning("[TTS] Edge TTS not installed; skipping synthesis.")
-            self._simulate_ducking(text)
-
-        self._is_speaking = True
-        # Signal overlay: speaking IMMEDIATELY (to help VoiceListener with echo cancellation)
-        if self._events:
-            self._events.emit("overlay_state", {
-                "state": "speaking",
-                "text": text[:40]
-            })
-
-        def _speak_thread():
-            with self._lock:
-                if not text.strip():
-                    return
-
-                tmp_path = None
-                ducking_applied = False
-                old_music_vol = 1.0
-
+        with self._lock:
+            if self._closed:
+                return
+            self._pending.append((text, emotion))
+            if self._worker is None:
+                self._worker = threading.Thread(target=self._drain, name="tts-playback", daemon=True)
                 try:
-                    # Defensive: Ensure mixer is still alive
-                    if not pygame.mixer.get_init():
-                        pygame.mixer.init()
+                    self._worker.start()
+                except RuntimeError:
+                    self._worker = None
+                    self._pending.clear()
+                    logger.warning("[TTS] Could not start playback worker.")
 
-                    # 1. Generate Audio
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
-                        tmp_path = tmp.name
+    def _drain(self) -> None:
+        while True:
+            with self._lock:
+                if not self._pending:
+                    self._worker = None
+                    return
+                text, emotion = self._pending.popleft()
+                self._cancel = cancelled = threading.Event()
+            try:
+                if not pygame.mixer.get_init():
+                    pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=2048)
+                with tempfile.TemporaryDirectory(prefix="jarvis-tts-") as folder:
+                    path = os.path.join(folder, "speech.mp3")
+                    asyncio.run(self._render(text, path, emotion, cancelled))
+                    if not cancelled.is_set():
+                        self._play(path, text, cancelled)
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                logger.warning("[TTS] Speech unavailable (%s)", type(exc).__name__)
+            finally:
+                with self._lock:
+                    self._cancel = None
 
-                    asyncio.run(self._synthesize(text, tmp_path, emotion=emotion))
-
-                    # 2. Audio Ducking — Lower music volume if active
-                    if pygame.mixer.music.get_busy():
-                        old_music_vol = pygame.mixer.music.get_volume()
-                        pygame.mixer.music.set_volume(old_music_vol * 0.2) # Drop to 20%
-                        ducking_applied = True
-
-                    # 3. Play as Sound on a dedicated channel
-                    if self._mixer_available:
-                        try:
-                            sound = pygame.mixer.Sound(tmp_path)
-                            channel = pygame.mixer.Channel(0)
-                            channel.play(sound)
-                            
-                            self._interrupted = False
-                            # Wait for sound to finish
-                            while channel.get_busy():
-                                if self._interrupted:
-                                    channel.stop()
-                                    break
-                                pygame.time.Clock().tick(10)
-                        except Exception as play_err:
-                            logger.error(f"[TTS] Playback failed: {play_err}")
-                    else:
-                        # Log but don't fail — we already signaled overlay state
-                        logger.debug("[TTS] Silent play (mixer unavailable).")
-                        time.sleep(len(text) * 0.05) # Brief pause to simulate speech time
-
-                except Exception as e:
-                    logger.error(f"TTS Synthesis failed: {e}")
-                finally:
-                    # 4. Restore Music Volume if we ducked it
-                    if ducking_applied:
-                        try:
-                            pygame.mixer.music.set_volume(old_music_vol)
-                        except Exception:
-                            pass
-                            
-                    self._is_speaking = False
-                    if self._events:
-                        self._events.emit("overlay_state", {"state": "idle"})
-                    # 5. Cleanup temp file
-                    if tmp_path and os.path.exists(tmp_path):
-                        try:
-                            os.remove(tmp_path)
-                        except Exception:
-                            pass
-
-                    # Signal overlay: back to idle
-                    if self._events:
-                        self._events.emit("overlay_state", {"state": "idle"})
-
-        threading.Thread(target=_speak_thread, daemon=True).start()
-
-    def _simulate_ducking(self, text: str) -> None:
-        """If TTS backend is missing, still practice ducking to keep UX consistent."""
+    async def _render(self, text, path, emotion, cancelled):
+        with self._lock:
+            if cancelled.is_set():
+                return
+            self._synthesis = asyncio.current_task()
         try:
-            ducking_applied = False
-            old_music_vol = 1.0
-            if hasattr(pygame, "mixer") and pygame.mixer.music.get_busy():
-                old_music_vol = pygame.mixer.music.get_volume()
-                pygame.mixer.music.set_volume(old_music_vol * 0.2)
-                ducking_applied = True
+            await asyncio.wait_for(self._synthesize(text, path, emotion), timeout=self.SYNTHESIS_TIMEOUT)
+        finally:
+            with self._lock:
+                self._synthesis = None
 
-            if ducking_applied:
-                pygame.mixer.music.set_volume(old_music_vol)
-            logger.debug("[TTS] Simulated ducking (no backend available).")
-        except Exception:
-            logger.debug("[TTS] Ducking simulation skipped.")
-
-    def stop(self) -> None:
-        """Stop any active playback immediately."""
-        self._interrupted = True
+    def _play(self, path, text, cancelled):
+        sound = pygame.mixer.Sound(path)
+        old_volume = None
+        started = False
         try:
-            if hasattr(pygame, 'mixer') and pygame.mixer.get_init():
+            with self._lock:
+                if cancelled.is_set():
+                    return
                 channel = pygame.mixer.Channel(0)
-                if channel.get_busy():
-                    channel.stop()
-        except Exception as e:
-            logger.debug(f"[TTS] Error stopping channel: {e}")
+                if pygame.mixer.music.get_busy():
+                    old_volume = pygame.mixer.music.get_volume()
+                    pygame.mixer.music.set_volume(old_volume * 0.2)
+                channel.play(sound)
+                self._channel = channel
+                started = True
+            if self._events:
+                self._events.emit("overlay_state", {"state": "speaking", "text": text[:40]})
+            while channel.get_busy() and not cancelled.wait(0.05):
+                pass
+        finally:
+            with self._lock:
+                self._channel = None
+                if old_volume is not None:
+                    pygame.mixer.music.set_volume(old_volume)
+            if started and self._events:
+                self._events.emit("overlay_state", {"state": "idle"})
+
+    def stop(self, *_args) -> None:
+        """Invalidate active and queued utterances while allowing new speech."""
+        with self._lock:
+            self._pending.clear()
+            if self._cancel is not None:
+                self._cancel.set()
+            if self._synthesis is not None:
+                self._synthesis.get_loop().call_soon_threadsafe(self._synthesis.cancel)
+            if self._channel is not None:
+                try:
+                    self._channel.stop()
+                except Exception as exc:
+                    logger.warning("[TTS] Audio stop failed (%s)", type(exc).__name__)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            self.stop()
+            worker = self._worker
+        if self._events:
+            self._events.unsubscribe("interrupt_tts", self.stop)
+        if worker and worker is not threading.current_thread():
+            worker.join(timeout=1)
 
 
-# Global instance
 _engine = None
-_event_bus_ref = None
+_engine_lock = threading.Lock()
 
 
-def init_tts(event_bus=None) -> None:
-    """Initialize the TTS engine with an optional event bus for overlay integration."""
-    global _engine, _event_bus_ref
-    _event_bus_ref = event_bus
-    _engine = TTSEngine(event_bus=event_bus)
+def init_tts(event_bus=None) -> TTSEngine:
+    """Bind the active speech engine to this application session."""
+    global _engine
+    with _engine_lock:
+        if _engine is not None:
+            _engine.close()
+        _engine = TTSEngine(event_bus)
+        return _engine
 
 
 def speak(text: str, emotion: str = "normal") -> None:
-    """Speak text using the global TTS engine with optional emotion."""
     global _engine
-    if _engine is None:
-        _engine = TTSEngine(event_bus=_event_bus_ref)
-    _engine.speak(text, emotion=emotion)
+    with _engine_lock:
+        if _engine is None:
+            _engine = TTSEngine()
+        engine = _engine
+    engine.speak(text, emotion=emotion)

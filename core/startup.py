@@ -7,12 +7,17 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-import pygame
+try:
+    import pygame
+except (ImportError, OSError):
+    pygame = None
 
 STARTUP_SOUND = Path(__file__).resolve().parent.parent / "assets" / "sounds" / "startup.mp3"
 
 
 def _init_mixer() -> bool:
+    if pygame is None:
+        return False
     try:
         if not pygame.mixer.get_init():
             pygame.mixer.init()
