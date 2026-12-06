@@ -103,6 +103,10 @@ Use `python main.py --doctor` for a dependency and AI setup overview. Logs are i
 
 The microphone callback now queues frames to a bounded worker; wake-word inference, Vosk and notifications run outside the real-time audio callback. TALK or an accepted wake word starts a seven-second command window. When JARVIS asks which application you meant, activate TALK again and say its name. A short reply such as “calculator” can answer the pending voice question for up to two minutes. A second wake during capture leaves the current utterance intact.
 
+Spoken replies use an installed Windows system voice by default. On other platforms, install an FFmpeg build with the Flite filter (`ffmpeg -filters` lists available filters). Run `python -m scripts.diagnose_voice` to play a sample through the configured output device. The dashboard keeps the text reply visible if speech is unavailable.
+
+Set `JARVIS_ALLOW_CLOUD_TTS=1` in `.env` and restart JARVIS to use Microsoft Edge TTS. This sends the text to be spoken to Microsoft. A failed or timed-out cloud synthesis request falls back to the local voice. The dashboard displays speech recognition and speech output permissions separately.
+
 The dashboard Stop button interrupts active speech and clears waiting utterances. One worker handles playback. If more than eight messages are waiting, the oldest pending message is dropped. A new request can speak after Stop.
 
 

@@ -1,16 +1,14 @@
-"""
-JARVIS-X Phase 18: Premium TTS Engine (The "Voice")
-
-Uses Microsoft Edge TTS (free, no API key) with high-quality neural voices.
-Integrates with the EventBus to signal overlay state changes (speaking/idle).
-"""
+"""Interruptible speech playback with offline synthesis and optional Edge TTS."""
 
 import asyncio
 from collections import deque
+from pathlib import Path
 import tempfile
 import os
 import threading
+import config
 from utils.logger import get_logger
+from voice.local_speech import synthesize_local
 
 try:
     import edge_tts  # type: ignore
@@ -48,7 +46,7 @@ EMOTION_PRESETS = {
 
 
 class TTSEngine:
-    """Asynchronous TTS engine using Edge-TTS and Pygame with overlay integration."""
+    """Queue local or opted-in cloud synthesis and play it through the mixer."""
 
     MAX_PENDING = 8
     SYNTHESIS_TIMEOUT = 30
@@ -70,14 +68,21 @@ class TTSEngine:
         with self._lock:
             return self._cancel is not None or bool(self._pending)
 
-    async def _synthesize(self, text: str, output_file: str, emotion: str = "normal") -> None:
-        preset = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["normal"])
-        communicate = edge_tts.Communicate(text, VOICE, rate=preset["rate"], pitch=preset["pitch"])
-        await communicate.save(output_file)
+    async def _synthesize(self, text: str, output_file: str, emotion: str = "normal") -> str:
+        if config.ALLOW_CLOUD_TTS and _EDGE_AVAILABLE:
+            try:
+                preset = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["normal"])
+                client = edge_tts.Communicate(text, VOICE, rate=preset["rate"], pitch=preset["pitch"])
+                await asyncio.wait_for(client.save(output_file), timeout=10)
+                if os.path.getsize(output_file) > 0:
+                    return output_file
+            except Exception as exc:
+                logger.warning("[TTS] Switching to local speech (%s)", type(exc).__name__)
+        return await synthesize_local(text, Path(output_file).parent)
 
     def speak(self, text: str, emotion: str = "normal") -> None:
         """Queue speech in order. Under load, keep the newest pending messages."""
-        if not text or not text.strip() or not _EDGE_AVAILABLE or pygame is None:
+        if not text or not text.strip() or pygame is None:
             return
         with self._lock:
             if self._closed:
@@ -105,9 +110,9 @@ class TTSEngine:
                     pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=2048)
                 with tempfile.TemporaryDirectory(prefix="jarvis-tts-") as folder:
                     path = os.path.join(folder, "speech.mp3")
-                    asyncio.run(self._render(text, path, emotion, cancelled))
+                    rendered = asyncio.run(self._render(text, path, emotion, cancelled))
                     if not cancelled.is_set():
-                        self._play(path, text, cancelled)
+                        self._play(rendered or path, text, cancelled)
             except asyncio.CancelledError:
                 pass
             except Exception as exc:
@@ -122,7 +127,7 @@ class TTSEngine:
                 return
             self._synthesis = asyncio.current_task()
         try:
-            await asyncio.wait_for(self._synthesize(text, path, emotion), timeout=self.SYNTHESIS_TIMEOUT)
+            return await asyncio.wait_for(self._synthesize(text, path, emotion), timeout=self.SYNTHESIS_TIMEOUT)
         finally:
             with self._lock:
                 self._synthesis = None
@@ -158,8 +163,9 @@ class TTSEngine:
         """Invalidate active and queued utterances while allowing new speech."""
         with self._lock:
             self._pending.clear()
-            if self._cancel is not None:
-                self._cancel.set()
+            if self._cancel is None or self._cancel.is_set():
+                return
+            self._cancel.set()
             if self._synthesis is not None:
                 self._synthesis.get_loop().call_soon_threadsafe(self._synthesis.cancel)
             if self._channel is not None:
