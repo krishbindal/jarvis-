@@ -95,7 +95,7 @@ class JarvisApp:
         self._vision = get_vision_provider(event_bus=self._events)
 
         # Phase 18: Initialize TTS with event bus for overlay integration
-        init_tts(event_bus=self._events)
+        self._tts = init_tts(event_bus=self._events)
 
         # Phase 19: Proactivity control
         self._proactive_thread: Optional[threading.Thread] = None
@@ -1070,6 +1070,8 @@ class JarvisApp:
     def _shutdown(self) -> None:
         from core.action_policy import get_action_approvals
         self._command_gate.close()
+        self._interactions.stop()
+        self._tts.close()
         get_action_approvals().set_ui_ready(False)
         self._running = False
         try:

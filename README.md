@@ -103,6 +103,9 @@ Use `python main.py --doctor` for a dependency and AI setup overview. Logs are i
 
 The microphone callback now queues frames to a bounded worker; wake-word inference, Vosk and notifications run outside the real-time audio callback. TALK or an accepted wake word starts a seven-second command window. When JARVIS asks which application you meant, activate TALK again and say its name. A short reply such as “calculator” can answer the pending voice question for up to two minutes. A second wake during capture leaves the current utterance intact.
 
+The dashboard Stop button interrupts active speech and clears waiting utterances. One worker handles playback. If more than eight messages are waiting, the oldest pending message is dropped. A new request can speak after Stop.
+
+
 The conversational `WAKE_WORD` and the separately configured OpenWakeWord `WAKE_MODEL_NAME` (default `hey jarvis`) are different settings. Jarvis **does not download wake models on startup**. Provision them once, after installing requirements:
 
 ```powershell
