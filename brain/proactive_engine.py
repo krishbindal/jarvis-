@@ -8,61 +8,76 @@ notify the user (e.g., "High CPU usage", or "Can I help with that code?").
 
 import hashlib
 import threading
-import time
 from typing import Optional
 
+import config
 from utils.logger import get_logger
 from utils.system_context import get_system_stats
 from brain.vision_provider import get_visual_context
 from brain.ai_engine import query_ai
 
 logger = get_logger("jarvis.proactive")
-
-
-def _user_address() -> str:
-    """Get the user's name for personalised messages."""
-    try:
-        from memory.personality import get_user_name
-        name = get_user_name()
-        return name if name else ""
-    except Exception:
-        return ""
+_STARTUP_DELAY = 15
 
 
 class ProactiveEngine:
     def __init__(self, event_bus, interval_seconds: int = 60, context_state=None):
         self._interval = interval_seconds
-        self._running = False
+        self._lock = threading.RLock()
+        self._session = None
         self._thread: Optional[threading.Thread] = None
         self._bus = event_bus
         self._last_context_hash = None
         self._context_state = context_state
 
     def start(self):
-        if self._running:
-            return
-        self._running = True
-        self._thread = threading.Thread(target=self._loop, daemon=True, name="proactive-engine")
-        self._thread.start()
-        logger.info("[PROACTIVE] Engine started.")
+        with self._lock:
+            if self._session is not None:
+                return
+            self._session = threading.Event()
+            self._last_context_hash = None
+            self._bus.subscribe("interrupt_autonomy", self._interrupt)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._loop, daemon=True, name="proactive-engine")
+                try:
+                    self._thread.start()
+                except RuntimeError:
+                    self._thread = None
+                    self.stop()
+                    raise
+
+    def _interrupt(self, *_):
+        # Invalidate pending work. Future observation resumes with a fresh delay.
+        with self._lock:
+            if self._session is not None:
+                self._session.set()
+                self._session = threading.Event()
 
     def stop(self):
-        self._running = False
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=2)
-        logger.info("[PROACTIVE] Engine stopped.")
+        with self._lock:
+            if self._session is not None:
+                self._session.set()
+                self._session = None
+                self._bus.unsubscribe("interrupt_autonomy", self._interrupt)
 
     def _loop(self):
-        time.sleep(15)  # Initial delay
-        while self._running:
-            try:
-                self._analyze_context()
-            except Exception as e:
-                logger.error(f"[PROACTIVE] Analysis error: {e}")
-            
-            time.sleep(self._interval)
+        while True:
+            with self._lock:
+                session = self._session
+                if session is None:
+                    self._thread = None
+                    return
+            if session.wait(_STARTUP_DELAY):
+                continue
+            while not session.is_set():
+                try:
+                    self._analyze_context(session)
+                except Exception as exc:
+                    logger.warning("[PROACTIVE] Analysis failed (%s)", type(exc).__name__)
+                if session.wait(self._interval):
+                    break
 
-    def _analyze_context(self):
+    def _analyze_context(self, session):
         # Suppress while user is actively interacting
         if self._context_state and self._context_state.task_in_progress:
             logger.debug("[PROACTIVE] Suppressed: user task in progress.")
@@ -77,10 +92,10 @@ class ProactiveEngine:
             context += f"\nScreen Context: {vision_ctx}"
 
         ctx_hash = hashlib.sha256(context.encode('utf-8')).hexdigest()
-        if self._last_context_hash == ctx_hash:
-            return
-            
-        self._last_context_hash = ctx_hash
+        with self._lock:
+            if session.is_set() or self._last_context_hash == ctx_hash:
+                return
+            self._last_context_hash = ctx_hash
 
         prompt = f"""
         You are Jarvis's proactive subsystem — sophisticated, concise, and Iron Man-calibre.
@@ -98,32 +113,34 @@ class ProactiveEngine:
         """
         
         # We use a fast, low-temp query
-        response = query_ai(
-            prompt,
-            system_msg="You are Jarvis — a sophisticated, capable AI companion. Determine if proactive help is needed. Be concise."
-        ).strip()
-        
-        if response and response.upper() != "NONE" and "NONE" not in response.upper():
-            # Final guard: don't interrupt if a task started while we were thinking
-            if self._context_state and self._context_state.task_in_progress:
-                logger.debug("[PROACTIVE] Suppressed after analysis: user task now in progress.")
+        try:
+            response = query_ai(
+                prompt,
+                system_msg="You are Jarvis — a sophisticated, capable AI companion. Determine if proactive help is needed. Be concise."
+            ).strip()
+        except Exception:
+            with self._lock:
+                if not session.is_set():
+                    self._last_context_hash = None
+            raise
+
+        with self._lock:
+            if session.is_set() or (self._context_state and self._context_state.task_in_progress):
                 return
-
-            name = _user_address()
-            address = f"{name}, " if name else ""
-
-            if "AUTONOMOUS_ACTION:" in response.upper():
-                try:
-                    action_text = response[response.upper().index("AUTONOMOUS_ACTION:") + len("AUTONOMOUS_ACTION:"):].strip()
-                    if action_text:
-                        logger.info(f"[PROACTIVE] Autonomous action triggered: {action_text}")
-                        self._bus.emit("proactive_notification", {"message": f"{address}I'm automatically running: {action_text}"})
-                        self._bus.emit("command_received", {"text": action_text, "source": "autonomous"})
-                except Exception as e:
-                    logger.error(f"[PROACTIVE] Failed to parse action from: {response} - {e}")
-            else:
-                logger.info(f"[PROACTIVE] Emitting notification: {response}")
+            if not response or response.upper() == "NONE":
+                return
+            prefix = "AUTONOMOUS_ACTION:"
+            if not response.upper().startswith(prefix):
                 self._bus.emit("proactive_notification", {"message": response})
+                return
+            command = response[len(prefix):].strip()
+            if not command:
+                return
+            self._bus.emit("proactive_notification", {"message": f"Suggested action: {command}"})
+            # A notification subscriber can interrupt this very session.
+            if config.ENABLE_AUTONOMY and not session.is_set():
+                self._bus.emit("command_received", {"text": command, "source": "autonomous"})
+
 
 _engine: Optional[ProactiveEngine] = None
 

@@ -260,3 +260,9 @@ Run `python -m scripts.evaluate_speech_stop` in a separate process to test the o
 At `999db8c`, disabling cloud speech recognition still allowed the speech output client to receive a synthetic private reply. The regression replaces the Edge client with a recorder and checks that local synthesis failure and permission to upload microphone audio both leave that client untouched when cloud speech output is off. Other cases exercise explicit opt-in, an empty cloud response, failure, cancellation and termination of a local child process.
 
 Run `python -m scripts.evaluate_local_speech PATH_TO_VOSK_MODEL` to generate three English utterances with the host's offline synthesizer and transcribe the resulting WAV files with Vosk. On Linux with FFmpeg/Flite and `vosk-model-small-en-us-0.15`, the transcripts matched all three expected phrases. Synthesis took 103–128 ms per utterance. The playback diagnostic also completed through the SDL dummy device. This measures generated audio and virtual mixer state. The native Windows voice and physical output still require a device trial. [Recorded phrases, audio frames and timings](evaluations/local-speech-2026-12-06.json)
+
+### Proactive session shutdown
+
+At `1905412`, a recording provider returned a synthetic action after the proactive service's stop method had returned. The event bus received the command. A default application shutdown also attempted to stop a proactive engine that had never started.
+
+Run `python -m unittest discover -s tests -p test_proactive_lifecycle.py -v` to check session ownership, restart during a delayed response, cancellation during a notification, and suggestion-only mode. The test bus records proposed commands without executing them. A provider already handling a request can finish after Stop. The stopped session discards its result.

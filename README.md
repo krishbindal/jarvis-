@@ -12,6 +12,9 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 - Step-level feedback logs every action and stops on failures with a concise status message.
 
 ## Autonomous Intelligence
+
+`JARVIS_ENABLE_PROACTIVE=1` enables suggestions. Dispatch of a proposed command also requires `JARVIS_ENABLE_AUTONOMY=1` and uses the normal command and approval path. Stop discards an outstanding observation. Closing JARVIS ends the session.
+
 - Background Autonomy Engine observes active apps/time with low-CPU sampling to learn habits without spamming the user.
 - Pattern detection persists common routines (e.g., Chrome → YouTube → Spotify) to SQLite with embeddings, then suggests them in a confident/minimal Jarvis tone.
 - Context-aware suggestions avoid reopening active apps and pause while a task is running; user can interrupt via the event bus (`interrupt_autonomy`).
