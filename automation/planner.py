@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 
 from brain.structured_output import parse_json_block
 from core.command_parser import split_multi_step, normalize
+from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 
@@ -141,6 +142,12 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
     """
     if not command:
         return AutomationPlan(goal="", steps=[], source="empty")
+
+    reference = resolve_target_reference(command, (context or {}).get("current_app"))
+    if reference:
+        # Known close targets belong to the command router and its approval path.
+        message = "" if reference[1] else TARGET_QUESTIONS[reference[0]]
+        return AutomationPlan(goal=command, steps=[], source="target_reference", message=message)
 
     # Conversational bypass — let the AI engine handle these with full personality
     if _is_conversational(command):

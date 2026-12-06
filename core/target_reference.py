@@ -1,0 +1,63 @@
+"""Shared handling for desktop instructions that omit a concrete target."""
+import re
+
+from core.command_parser import normalize
+
+
+TARGET_QUESTIONS = {
+    "close": "Which application should I close?",
+    "open": "Which application, file or URL should I open?",
+    "type": "What exact text should I type (in quotes to preserve punctuation)?",
+}
+
+_TARGET_REFERENCE = re.compile(
+    r"(?P<verb>open|launch|start|bring up|close|terminate|kill|exit|stop)\s+"
+    r"(?P<reference>it|this|that|(?:the|my|our|this|that|a|an)\s+"
+    r"(?:(?:other|previous|different|usual)\s+)?"
+    r"(?:one|app|application|program|utility|process|browser|editor|page|website|document|file)"
+    r"(?: (?:i|we) (?:meant|mentioned|used|selected|discussed)\b[^.!?]*)?)"
+    r"[.!?]?"
+)
+
+
+_MISSING_TEXT = re.compile(
+    r"(?:type|enter|paste|insert|write) (?:the|that|this|my|our) "
+    r"(?:text|label|value|sentence|word|phrase|message|code)"
+    r"(?: here| there| (?:in|into) (?:the |this |that )?(?:focused |active )?(?:field|box|window))?[.!?]?"
+)
+_UNNAMED_SITE = re.compile(
+    r"(?:navigate to|go to|take me to|visit|open) (?:the|our|my|that|this) "
+    r"(?:[\w-]+ ){0,3}(?:homepage|home page|website|site|portal)[.!?]?"
+)
+
+
+# Strip a trailing request for clarification only for reference recognition.
+# A concrete filename or quoted typing instruction continues through the router.
+_ASK_SUFFIX = re.compile(
+    r"[.!?;,]\s*(?:(?:if (?:unclear|unsure|needed),? |please )?ask (?:me|us)\b[^.!?]*[.!?]?)$"
+)
+_BARE_OPERATIONS = {
+    "open": "open", "launch": "open", "bring up": "open", "start": "open",
+    "close": "close", "terminate": "close", "kill": "close",
+    "type": "type", "paste": "type", "insert": "type",
+}
+
+
+def resolve_target_reference(command: str, current_app: str | None = None) -> tuple[str, str] | None:
+    """Return the operation and grounded target, or an empty target to ask for one."""
+    text = _ASK_SUFFIX.sub("", normalize(command)).strip()
+    operation = _BARE_OPERATIONS.get(text.rstrip(".!?"))
+    if operation:
+        return operation, ""
+    if _MISSING_TEXT.fullmatch(text):
+        return "type", ""
+    if _UNNAMED_SITE.fullmatch(text):
+        return "open", ""
+    reference = _TARGET_REFERENCE.fullmatch(text)
+    if not reference:
+        return None
+    if reference["verb"] in {"close", "terminate", "kill", "exit", "stop"}:
+        if current_app and reference["reference"] in {"it", "this", "that", "this app", "that app"}:
+            return "close", current_app
+        return "close", ""
+    return "open", ""

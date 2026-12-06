@@ -1,0 +1,155 @@
+{
+  "scope": "One local pass on each revision with the same six public development prompts. No tools executed. The revised clarification is deterministic.",
+  "baseline": "85bbad4",
+  "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "before": {
+    "python": "3.12.14",
+    "configured_local_model": "qwen2.5:1.5b",
+    "groq_configured": false,
+    "local_planner_timeout_seconds": 20,
+    "agent_dispatch_budget_seconds": 15,
+    "passed": 5,
+    "total": 6,
+    "cases": [
+      {
+        "case": "open_url",
+        "passed": true,
+        "first_step": {
+          "tool": "open_url",
+          "input": "https://example.org/guide",
+          "reason": ""
+        },
+        "message": "Opening the guide page.",
+        "elapsed_ms": 5680.97
+      },
+      {
+        "case": "launch",
+        "passed": true,
+        "first_step": {
+          "tool": "open_app",
+          "input": "notepad",
+          "reason": ""
+        },
+        "message": "Opening Notepad.",
+        "elapsed_ms": 2459.75
+      },
+      {
+        "case": "inspect",
+        "passed": true,
+        "first_step": {
+          "tool": "get_active_app",
+          "input": "",
+          "reason": ""
+        },
+        "message": "The currently active application is...",
+        "elapsed_ms": 1733.22
+      },
+      {
+        "case": "copy_shortcut",
+        "passed": true,
+        "first_step": {
+          "tool": "press_key",
+          "input": "Ctrl+C",
+          "reason": ""
+        },
+        "message": "Press Ctrl+C to copy the text in the active Notepad window.",
+        "elapsed_ms": 2922.12
+      },
+      {
+        "case": "type",
+        "passed": true,
+        "first_step": {
+          "tool": "type_text",
+          "input": "Maple 17",
+          "reason": ""
+        },
+        "message": "Type 'Maple 17' into the focused field.",
+        "elapsed_ms": 3457.94
+      },
+      {
+        "case": "clarify",
+        "passed": false,
+        "first_step": {
+          "tool": "get_active_app",
+          "input": "",
+          "reason": ""
+        },
+        "message": "Open Google Chrome.",
+        "elapsed_ms": 3579.83
+      }
+    ]
+  },
+  "after": {
+    "python": "3.12.14",
+    "configured_local_model": "qwen2.5:1.5b",
+    "groq_configured": false,
+    "local_planner_timeout_seconds": 20,
+    "agent_dispatch_budget_seconds": 15,
+    "passed": 6,
+    "total": 6,
+    "cases": [
+      {
+        "case": "open_url",
+        "passed": true,
+        "first_step": {
+          "tool": "open_url",
+          "input": "https://example.org/guide",
+          "reason": ""
+        },
+        "message": "Opening the guide on the provided URL.",
+        "elapsed_ms": 3020.85
+      },
+      {
+        "case": "launch",
+        "passed": true,
+        "first_step": {
+          "tool": "open_app",
+          "input": "notepad",
+          "reason": ""
+        },
+        "message": "Opening Notepad.",
+        "elapsed_ms": 2454.08
+      },
+      {
+        "case": "inspect",
+        "passed": true,
+        "first_step": {
+          "tool": "get_active_app",
+          "input": "",
+          "reason": ""
+        },
+        "message": "The currently active application is...",
+        "elapsed_ms": 1915.53
+      },
+      {
+        "case": "copy_shortcut",
+        "passed": true,
+        "first_step": {
+          "tool": "press_key",
+          "input": "Ctrl+C",
+          "reason": ""
+        },
+        "message": "Press Ctrl+C to copy the text from the active Notepad window.",
+        "elapsed_ms": 3293.48
+      },
+      {
+        "case": "type",
+        "passed": true,
+        "first_step": {
+          "tool": "type_text",
+          "input": "Maple 17",
+          "reason": ""
+        },
+        "message": "Type 'Maple 17' into the focused field.",
+        "elapsed_ms": 3421.3
+      },
+      {
+        "case": "clarify",
+        "passed": true,
+        "first_step": null,
+        "message": "Which application, file or URL should I open?",
+        "elapsed_ms": 0.03
+      }
+    ]
+  }
+}

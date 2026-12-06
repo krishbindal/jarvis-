@@ -15,6 +15,7 @@ from brain.structured_output import (
     clean_message,
     normalize_tool_steps,
 )
+from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider, check_provider_stop
 from utils.logger import get_logger
 
@@ -133,6 +134,10 @@ def _parse_plan(raw: str) -> Tuple[List[Dict[str, Any]], str]:
 def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", feedback: str = "") -> Tuple[List[Dict[str, Any]], str]:
     if not command:
         return [], "No command provided."
+
+    reference = resolve_target_reference(command, context.get("current_app"))
+    if reference and not reference[1]:
+        return [], TARGET_QUESTIONS[reference[0]]
 
     prompt = json.dumps({
         "user_command": command,

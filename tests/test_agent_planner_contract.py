@@ -44,10 +44,11 @@ class PlannerContractTests(unittest.TestCase):
 
     def test_valid_abstention_does_not_trigger_another_provider(self):
         with (
-            patch.object(agent_planner, "_call_groq", return_value='{"steps":[],"say":"Which file?"}'),
+            patch.object(agent_planner, "_call_groq", return_value='{"steps":[],"say":"Which file?"}') as primary,
             patch.object(agent_planner, "_call_ollama") as local,
         ):
-            self.assertEqual(agent_planner.plan_steps("open it", {}), ([], "Which file?"))
+            self.assertEqual(agent_planner.plan_steps("locate my annual report", {}), ([], "Which file?"))
+            primary.assert_called_once()
             local.assert_not_called()
 
     def test_both_invalid_returns_no_steps(self):
