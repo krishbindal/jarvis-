@@ -14,6 +14,7 @@ from collections import deque
 from typing import Dict, List, NamedTuple, Optional
 
 from core.app_names import resolve_app
+from core.conversation import is_information_request
 
 
 # --------------------------------------------------------─
@@ -88,6 +89,8 @@ def literal_operand(command: str) -> LiteralOperand | None:
 
 def split_multi_step(text: str) -> List[str]:
     """Split connectors outside quoted spans, leaving explicit operands intact."""
+    if is_information_request(text):
+        return [text.strip()]
     parts = []
     start = 0
     quote = None
@@ -109,6 +112,8 @@ def split_multi_step(text: str) -> List[str]:
             elif quote is None:
                 quote = value
         elif quote is None:
+            if is_information_request(text[start:token.start()]):
+                break  # The rest belongs to the question, including mentioned actions.
             if value.strip().lower() == "and" and text[start:token.start()].lower().endswith("go ahead"):
                 continue
             parts.append(text[start:token.start()])
@@ -117,7 +122,7 @@ def split_multi_step(text: str) -> List[str]:
     result = []
     for part in parts:
         part = part.strip()
-        cleaned = part if literal_operand(part) else normalize(part)
+        cleaned = part if literal_operand(part) or is_information_request(part) else normalize(part)
         if cleaned:
             result.append(cleaned)
     return result

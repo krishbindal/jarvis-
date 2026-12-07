@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 
 from brain.structured_output import parse_json_block
 from core.command_parser import literal_operand, split_multi_step, normalize
+from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
@@ -62,7 +63,7 @@ _ACTION_PREFIXES = {
 def _is_conversational(command: str) -> bool:
     """Check if a command is conversational and should bypass automation."""
     lower = command.lower().strip()
-    if lower.startswith(_CONVERSATIONAL_PREFIXES):
+    if lower.startswith(_CONVERSATIONAL_PREFIXES) or is_information_request(command):
         return True
     # Single-word or very short inputs are usually conversational
     if len(lower.split()) <= 2 and not lower.startswith(("open ", "launch ", "start ", "search ")):

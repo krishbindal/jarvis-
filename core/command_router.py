@@ -24,6 +24,7 @@ from core.command_parser import literal_operand, normalize, split_multi_step, se
 from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
+from core.conversation import is_information_request, question_body, question_words
 from skills import match_skill
 
 logger = get_logger(__name__)
@@ -288,6 +289,31 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     if not normalized:
         return _build("noop", "", "Empty command.")
 
+    words = question_words(normalized)
+    if re.fullmatch(
+        r"(?:(?:describe|read|analy[sz]e) (?:my|the|this) screen|what(?: is|'s) on (?:my|the) screen|what do you see)[?.!]?",
+        words,
+    ):
+        return _build("describe_screen", "", "Describing the current screen")
+
+    if is_information_request(normalized):
+        # Only explicit observation requests select a screen/page skill here.
+        # A skill phrase inside a quoted example or question is ordinary text.
+        from skills.code_buddy import SKILL_PATTERNS as code_patterns
+        if any(re.fullmatch(pattern, words) for pattern in code_patterns):
+            return _build("skill:code_buddy", normalized, "Inspecting the supplied code request")
+        page_request = question_body(normalized)
+        if re.fullmatch(r"summarize\s+(?:(?:(?:this|the)\s+)?(?:page|website|article)"
+                        r"(?:\s+https?://\S+)?|https?://\S+)", page_request, re.I):
+            return _build("skill:browser", page_request, "Reading the requested page")
+        if words.startswith(("what is ", "who is ")):
+            lookup = re.search(r"\b(?:what|who)\s+is\s+(.+)", normalized, re.I | re.S)
+            if lookup:
+                return _build("quick_search", lookup[1].strip().removesuffix("?"), "Searching for the requested topic")
+        if words in _GREETINGS:
+            return _build("chat", normalized, "Greeting")
+        return _build("ai_chat", normalized, "Answering the question")
+
     from config import LOG_COMMAND_TEXT
     if LOG_COMMAND_TEXT:
         logger.parsed(normalized)
@@ -301,12 +327,6 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     # -- 1.2. Stop / Cancel (High Priority Reset) --------------
     if normalized in ("stop", "kill task", "shut up", "abort", "cancel", "stop everything", "reset"):
         return _build("stop", "", "Sir, I am stopping all current tasks.")
-
-    if re.fullmatch(
-        r"(?:(?:describe|read|analy[sz]e) (?:my|the|this) screen|what(?: is|'s) on (?:my|the) screen|what do you see)[?.!]?",
-        normalized,
-    ):
-        return _build("describe_screen", "", "Describing the current screen")
 
     reference = resolve_target_reference(normalized, current_app)
     if reference:
