@@ -8,7 +8,7 @@ import textwrap
 from typing import Any, Dict, List
 
 from brain.structured_output import parse_json_block
-from core.command_parser import split_multi_step, normalize
+from core.command_parser import literal_operand, split_multi_step, normalize
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
@@ -104,6 +104,13 @@ def _fallback_from_text(command: str) -> AutomationPlan:
     for part in parts:
         if not part:
             continue
+        operand = literal_operand(part)
+        if operand:
+            if not operand.target:
+                return AutomationPlan(goal=command, steps=[], source="target_reference", message=TARGET_QUESTIONS["type"])
+            steps.append(AutomationStep(action=operand.action, target=operand.target,
+                                        app=operand.app or last_app, tool=operand.action))
+            continue
         lower = part.lower().strip()
 
         matched = False
@@ -132,6 +139,11 @@ def _fallback_from_text(command: str) -> AutomationPlan:
             query = lower.replace("download", "", 1).strip() or part.strip()
             steps.append(AutomationStep(action="download", target=query, tool="download"))
 
+    if steps and len(steps) != len(parts):
+        # Let the command worker route all clauses. A prefix-only match cannot
+        # establish that the complete request has an automation plan.
+        return AutomationPlan(goal=command, steps=[], source="partial_match")
+
     return AutomationPlan(goal=normalized or command, steps=steps, source="fallback")
 
 
@@ -150,12 +162,14 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
         return AutomationPlan(goal=command, steps=[], source="target_reference", message=message)
 
     # Conversational bypass — let the AI engine handle these with full personality
-    if _is_conversational(command):
+    if _is_conversational(command) and not literal_operand(command):
         logger.debug("[PLANNER] Conversational bypass: '%s'", command[:60])
         return AutomationPlan(goal=command, steps=[], source="conversational_bypass")
 
     # Try deterministic matching first (instant, no LLM latency)
     deterministic = _fallback_from_text(command)
+    if deterministic.source in {"partial_match", "target_reference"}:
+        return deterministic
     if deterministic.steps:
         logger.debug("[PLANNER] Deterministic match: %s", deterministic.summary())
         return deterministic

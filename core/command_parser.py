@@ -11,7 +11,9 @@ from __future__ import annotations
 import re
 import threading
 from collections import deque
-from typing import Dict, List, Optional
+from typing import Dict, List, NamedTuple, Optional
+
+from core.app_names import resolve_app
 
 
 # --------------------------------------------------------─
@@ -27,18 +29,6 @@ _FILLER_PHRASES = (
     "for me ", "kindly ", "try to ", "i want to ",
     "let's ", "let me ", "help me ",
 )
-
-# Conjunctions that split multi-step commands
-_STEP_SPLITTERS = (
-    " and then ",
-    " then ",
-    " and also ",
-    " also ",
-    " and ",
-    " after that ",
-    " next ",
-)
-
 
 def normalize(text: str) -> str:
     """Normalize a raw command string: lowercase, strip fillers, collapse whitespace."""
@@ -63,27 +53,74 @@ def normalize(text: str) -> str:
     return cleaned
 
 
+_COMMAND_TOKEN = re.compile(r"""["']|\s+(?:and then|and also|after that|then|also|and|next)\s+""", re.I)
+_LEADING_FILLERS = "|".join(re.escape(phrase.strip()) for phrase in _FILLER_PHRASES)
+_OPERAND_PREFIX = re.compile(
+    rf"^(?:(?:(?:hey |ok |okay )?jarvis[,!]?|{_LEADING_FILLERS})\s+)*"
+    r"(?P<verb>type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
+)
+
+
+class LiteralOperand(NamedTuple):
+    action: str
+    target: str
+    app: str = ""
+
+
+def literal_operand(command: str) -> LiteralOperand | None:
+    """Identify a quoted keyboard operand or an explicit web address before normalization."""
+    match = _OPERAND_PREFIX.fullmatch(command.strip())
+    if not match:
+        return None
+    value = match["value"]
+    if match["verb"].lower() in {"type", "paste", "enter", "insert"}:
+        value = re.sub(r"^(?:the (?:exact )?text|exactly)\s+(?=[\"'])", "", value, flags=re.I)
+        if value[0] in {'"', "'"}:
+            if len(value) >= 2 and value[-1] == value[0]:
+                return LiteralOperand("type", value[1:-1])
+            return LiteralOperand("type", "")  # Wait for a complete literal.
+    else:
+        url = re.fullmatch(r"(https?://\S+)(?:\s+(?:in|on|with|using)\s+([\w .-]+))?", value, re.I)
+        if url:
+            return LiteralOperand("open_url", url[1], resolve_app(url[2]) if url[2] else "")
+    return None
+
+
 def split_multi_step(text: str) -> List[str]:
-    """
-    Phase 5: Split compound commands on natural language conjunctions.
-
-    "open chrome and search youtube" => ["open chrome", "search youtube"]
-    "open youtube then play music"   => ["open youtube", "play music"]
-
-    Single commands pass through unchanged as a list of one.
-    """
-    normalized = normalize(text)
-
-    # Try each splitter (longest first for greedy match)
-    for splitter in _STEP_SPLITTERS:
-        if splitter in normalized:
-            parts = normalized.split(splitter)
-            # Each part gets re-normalized to strip any stray fillers
-            steps = [normalize(p) for p in parts if normalize(p)]
-            if len(steps) >= 2:
-                return steps
-
-    return [normalized] if normalized else []
+    """Split connectors outside quoted spans, leaving explicit operands intact."""
+    parts = []
+    start = 0
+    quote = None
+    for token in _COMMAND_TOKEN.finditer(text):
+        value = token.group()
+        if value in {'"', "'"}:
+            pos = token.start()
+            if value == "'" and pos and text[pos - 1].isalnum() and (
+                quote is None or text[pos + 1:pos + 2].isalnum()
+            ):
+                continue  # Apostrophe inside a word.
+            slash = pos
+            while slash and text[slash - 1] == "\\":
+                slash -= 1
+            if (pos - slash) % 2:
+                continue
+            if quote == value:
+                quote = None
+            elif quote is None:
+                quote = value
+        elif quote is None:
+            if value.strip().lower() == "and" and text[start:token.start()].lower().endswith("go ahead"):
+                continue
+            parts.append(text[start:token.start()])
+            start = token.end()
+    parts.append(text[start:])
+    result = []
+    for part in parts:
+        part = part.strip()
+        cleaned = part if literal_operand(part) else normalize(part)
+        if cleaned:
+            result.append(cleaned)
+    return result
 
 
 # --------------------------------------------------------─
