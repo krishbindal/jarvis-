@@ -1,0 +1,135 @@
+"""Literal text and web addresses must survive splitting, routing and approval."""
+import unittest
+from unittest.mock import Mock, patch
+
+from automation.planner import build_automation_plan
+from core.app import JarvisApp
+from core.command_parser import split_multi_step
+from core.command_router import route_command
+from core.context_state import ContextState
+from utils.events import EventBus
+
+
+class LiteralOperandsTests(unittest.TestCase):
+    def setUp(self):
+        self.app = JarvisApp.__new__(JarvisApp)
+        self.app._context = ContextState()
+        self.app._interactions = Mock()
+        self.app._events = EventBus()
+        self.app._db = Mock()
+        self.results = []
+        self.app._events.subscribe("command_result", self.results.append)
+        self.enterContext(patch("core.app.save_interaction"))
+        self.enterContext(patch("core.app.learn_from_interaction"))
+
+    def test_quoted_instruction_is_one_approved_keyboard_action(self):
+        value = "Maple  17 and then open Notepad; Please keep Jarvis!"
+        command = f'Please type "{value}"'
+        with (
+            patch("core.action_policy.check_action", return_value=None) as approval,
+            patch("core.app.agent_tools.type_text", return_value={"success": True, "status": "success",
+                                                                  "message": "fixture"}) as keyboard,
+            patch("core.app.execute_action") as other,
+            patch.object(self.app, "_run_automation_flow") as automation,
+        ):
+            self.app._process_command_threaded({"text": command})
+            approval.assert_called_once_with("automation:type", value)
+            keyboard.assert_called_once_with(value)
+            other.assert_not_called()
+            automation.assert_not_called()
+        self.assertEqual(self.results[-1]["status"], "success")
+
+    def test_denied_literal_in_compound_stops_before_the_following_action(self):
+        command = "type 'Please wait and then close Chrome' and then open Notepad"
+        denial = {"status": "denied", "success": False, "message": "Denied in test."}
+        with (
+            patch("core.action_policy.check_action", return_value=denial) as approval,
+            patch("core.app.agent_tools.type_text") as keyboard,
+            patch("core.app.execute_action") as other,
+        ):
+            self.app._process_command_threaded({"text": command})
+        approval.assert_called_once_with("automation:type", "Please wait and then close Chrome")
+        keyboard.assert_not_called()
+        other.assert_not_called()
+        self.assertFalse(self.results[-1]["success"])
+
+    def test_explicit_urls_keep_case_parameters_and_browser(self):
+        url = "https://example.org/Case/Please?Key=Jarvis%2FA#Top"
+        for prefix in ("open", "navigate to", "visit"):
+            cmd = f"{prefix} {url} in Firefox"
+            with self.subTest(command=cmd):
+                route = route_command(cmd)
+                self.assertEqual((route["target"], route["extra"]["app"]), (url, "firefox"))
+                step, = build_automation_plan(cmd).steps
+                self.assertEqual((step.action, step.target, step.app), ("open_url", url, "firefox"))
+
+    def test_mixed_connectors_and_apostrophes_preserve_outer_steps(self):
+        cmd = 'open Chrome then type "Don\'t change  A and B" and also open Notepad'
+        actions = route_command(cmd)
+        self.assertEqual([step["action"] for step in actions], ["open_app", "type_text", "open_app"])
+        self.assertEqual(actions[1]["target"], "Don't change  A and B")
+        self.assertEqual(split_multi_step("open Chris' notes and then close it"), ["open chris' notes", "close it"])
+
+    def test_unclosed_quote_cannot_emit_an_embedded_command(self):
+        cmd = 'paste "abc and then open Notepad'
+        self.assertEqual(route_command(cmd)["action"], "clarify")
+        with patch("automation.planner._call_provider") as provider:
+            self.assertFalse(build_automation_plan(cmd).steps)
+            provider.assert_not_called()
+
+    def test_partial_automation_match_hands_the_whole_request_back_to_router(self):
+        with patch("automation.planner._call_provider") as provider:
+            plan = build_automation_plan("open Notepad and then explain recursion")
+        self.assertEqual(plan.steps, [])
+        self.assertEqual(plan.source, "partial_match")
+        provider.assert_not_called()
+
+    def test_literal_url_reaches_requested_browser_intact(self):
+        url = "https://example.org/Please/MapLe?Key=Jarvis%2FA#Top"
+        with patch("core.action_registry.webbrowser.get") as browser:
+            browser.return_value.open.return_value = True
+            self.app._process_command_threaded({"text": f"Open {url} in Edge"})
+        browser.assert_called_once_with("msedge")
+        browser.return_value.open.assert_called_once_with(url)
+        self.assertTrue(self.results[-1]["success"])
+
+    def test_mixed_request_reports_both_clauses_and_limits_explanation_to_chat(self):
+        with (
+            patch("core.app.execute_action", return_value={"success": True, "status": "success"}) as launch,
+            patch.object(self.app, "_answer_conversation", return_value={
+                "success": False, "status": "ai_answer_unverified", "message": "Recursion fixture."
+            }) as chat,
+            patch.object(self.app, "_handle_unknown") as unknown,
+        ):
+            self.app._process_command_threaded({"text": "open Notepad and then explain recursion"})
+        launch.assert_called_once()
+        chat.assert_called_once_with("explain recursion")
+        unknown.assert_not_called()
+        result = self.results[-1]
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual([s["action"] for s in result["steps"]], ["open_app", "ai_chat"])
+
+    def test_polite_quoted_operands_preserve_spaces_and_case(self):
+        for prefix in ("Can you please", "I want you to", "Go ahead and"):
+            with self.subTest(prefix=prefix):
+                command = f'{prefix} type the exact text "  Jarvis and Please  "'
+                step, = build_automation_plan(command).steps
+                self.assertEqual(step.target, "  Jarvis and Please  ")
+                self.assertEqual(route_command(command)["target"], step.target)
+
+    def test_keyboard_feedback_omits_text_and_rejects_unsupported_characters_up_front(self):
+        from core.interaction_loop import InteractionLoop
+        from executor.agent_tools import type_text
+
+        value = "Private SAMPLE"
+        with patch("executor.agent_tools.get_desktop_input") as keyboard:
+            self.assertEqual(type_text(value + "é")["status"], "unsupported_text")
+            keyboard.assert_not_called()
+            sent = type_text(value)
+            self.assertTrue(sent["success"])
+            keyboard.return_value.typewrite.assert_called_once_with(value, interval=0.02)
+            self.assertNotIn(value, sent["message"])
+        with patch("core.interaction_loop.speak") as speak:
+            for action in ("type", "type_text"):
+                InteractionLoop(self.app._events).narrate_action(action, value)
+                speak.assert_called_with("Typing")

@@ -20,7 +20,7 @@ from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC
 from core.network_spec import NETWORK_SPEC
-from core.command_parser import normalize, split_multi_step, session
+from core.command_parser import literal_operand, normalize, split_multi_step, session
 from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
@@ -273,6 +273,18 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
 
     if current_app:
         current_app = resolve_app(current_app)
+    operand = literal_operand(normalized)
+    if operand:
+        if operand.action == "type":
+            if not operand.target:
+                return _clarify_target("type")
+            return _build("type_text", operand.target, "Typing the supplied text")
+        extra = {"resolved_type": "url"}
+        app = operand.app or (current_app if current_app in {"chrome", "msedge", "firefox", "brave", "opera"} else None)
+        if app:
+            extra["app"] = app
+        return _build("open_dynamic", operand.target, "Opening the supplied URL", extra)
+
     if not normalized:
         return _build("noop", "", "Empty command.")
 

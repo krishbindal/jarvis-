@@ -35,6 +35,7 @@ ACTION_VERBS = {
     "convert_to_pdf": "Converting",
     "kill_process": "Stopping",
     "type_text": "Typing",
+    "type": "Typing",
     "press_key": "Pressing",
     "click": "Clicking",
     "read_screen": "Scanning",
@@ -104,7 +105,7 @@ class InteractionLoop:
     def narrate_action(self, action: str, target: str) -> None:
         """Provide a short in-flight narration (skipped for quick commands)."""
         verb = ACTION_VERBS.get(action, "Working on")
-        snippet = target[:60] if target else ""
+        snippet = target[:60] if target and action not in {"type_text", "type"} else ""
         line = f"{verb} {snippet}".strip()
 
         if self._events:

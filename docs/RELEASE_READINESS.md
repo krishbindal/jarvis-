@@ -280,3 +280,10 @@ At `6815a42`, “What did you mean by that?” reached the desktop agent loop an
 Run `python -m unittest discover -s tests -p test_explanation_followups.py -v` for checks of routing, SQLite continuity, prompt contents, private data exclusion and missing history. Answer text keeps its unverified status.
 
 In a Linux Qwen 2.5 1.5B trial, a new command worker reopened SQLite and answered “Give me an example” after a fictional glossary explanation. Its answer retained both “Luma-47” and “blue notebook”. It largely repeated the definition. The recording desktop, automation and tool entry points received zero calls.
+
+
+### Quoted keyboard commands and case-sensitive links
+
+At `2c255cb`, the automation fallback planned a Notepad launch for `Type "Maple  17 and then open Notepad"`. A URL containing the words “Jarvis” and “Please” also lost characters during normalization. The command worker now keeps quoted text together, checks typing approval, and preserves explicit HTTP and HTTPS URLs. Regression tests record which actions reach the keyboard and browser boundaries. They also check that denying the first action stops the sequence.
+
+Run `python -m unittest discover -s tests -p test_literal_operands.py -v` for routing and approval checks. On Linux with Tk, Xvfb, xauth and PyAutoGUI installed, run `python -m scripts.evaluate_keyboard_input` to send keystrokes to a private X11 text widget and compare its contents. Before the X11 change, the widget received `>` for `<`. After the change all five cases passed, including all 95 printable ASCII characters on the default Xvfb keyboard map. The Unicode case left the widget empty and returned an unsupported-text status. Physical Windows keyboard layouts and focus changes during typing still need acceptance testing. [Recorded widget contents](evaluations/x11-keyboard-2026-12-07.json)

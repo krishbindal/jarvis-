@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Dict, Any
 
-from executor.desktop_input import get_desktop_input
+from executor.desktop_input import get_desktop_input, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
 from utils.system_context import get_active_process_name, get_active_window_title
@@ -16,10 +16,15 @@ def open_app(name: str) -> Dict[str, Any]:
 
 
 def type_text(text: str) -> Dict[str, Any]:
+    # PyAutoGUI silently drops unmapped characters on some backends. Validate
+    # the complete operand before issuing even the first keyboard event.
+    if not text or any(not (" " <= char <= "~" or char in "\n\t") for char in text):
+        return {"success": False, "status": "unsupported_text",
+                "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
     try:
         pyautogui = get_desktop_input()
-        pyautogui.typewrite(text, interval=0.02)
-        return {"success": True, "status": "success", "message": f"Typed '{text}'"}
+        write_desktop_text(pyautogui, text)
+        return {"success": True, "status": "success", "message": f"Sent {len(text)} characters to the keyboard input handler."}
     except Exception as exc:  # noqa: BLE001
         return {"success": False, "status": "error", "message": str(exc)}
 

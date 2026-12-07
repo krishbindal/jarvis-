@@ -11,6 +11,10 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 - Continuous context tracking keeps follow-up commands in the same surface (e.g., “open chrome” → “search python tutorial” stays in Chrome).
 - Step-level feedback logs every action and stops on failures with a concise status message.
 
+For exact keyboard input, use straight quotes, for example `Type "Maple  17 and then open Notepad"`. JARVIS asks for typing approval and sends the quoted words to the focused field. A connector after the closing quote starts the next command. The keyboard backend accepts printable ASCII, tabs and newlines. It rejects unsupported characters before sending input.
+
+To open a case-sensitive link, give the full address, for example `Open https://example.org/ProjectA?Key=Maple in Firefox`. The path and query reach the browser with their original spelling.
+
 ## Autonomous Intelligence
 
 `JARVIS_ENABLE_PROACTIVE=1` enables suggestions. Dispatch of a proposed command also requires `JARVIS_ENABLE_AUTONOMY=1` and uses the normal command and approval path. Stop discards an outstanding observation. Closing JARVIS ends the session.

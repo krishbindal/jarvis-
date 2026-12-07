@@ -382,9 +382,9 @@ class JarvisApp:
             answer = None
             if pending_operation:
                 answer = target_reply(pending_operation, raw_text, answer_only=bool(payload.get("voice_reply_only")))
-            route_result = answer or route_command(text, context=self._context)
+            route_result = answer or route_command(raw_text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
-            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop", "describe_screen"} for step in routed)
+            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text"} for step in routed)
             is_quick = not is_conversational_cmd and (
                 any(text.startswith(prefix) for prefixes in _ACTION_PREFIXES for prefix in prefixes)
                 or text.startswith("download ")
@@ -458,7 +458,7 @@ class JarvisApp:
             # Multi-step: route_command may return a list
             if isinstance(route_result, list):
                 # Phase 5: execute each step sequentially
-                result, interaction_steps = self._execute_multi_step(route_result, text, payload)
+                result, interaction_steps = self._execute_multi_step(route_result, raw_text, payload)
                 final_result = result
                 self._interactions.finish(result.get("message", "Sequence completed."), emotion=result.get("emotion", "normal"))
                 interaction_done = True
@@ -524,7 +524,7 @@ class JarvisApp:
                 logger.info("[ACTION] Executing: %s target_chars=%d", action, len(str(target)))
                 if command_cancelled():
                     outcome = cancelled_result()
-                elif answer is not None and action == "type_text":
+                elif action == "type_text":
                     outcome = self._execute_tool_step(action, target)
                 else:
                     outcome = execute_action(action, target, extra)
@@ -719,11 +719,18 @@ class JarvisApp:
             if command_cancelled():
                 break
             if action == "unknown":
-                outcome, ai_steps = self._handle_unknown(parts[index] if len(parts) == len(steps) else text, planned)
-                interaction_steps.extend(ai_steps)
+                clause = parts[index] if len(parts) == len(steps) else text
+                if self._looks_like_information_request(clause):
+                    action = "ai_chat"
+                    outcome = self._answer_conversation(clause)
+                else:
+                    outcome, ai_steps = self._handle_unknown(clause, planned)
+                    interaction_steps.extend(ai_steps)
             elif action == "clarify":
                 self._context.ask_for_target(extra.get("operation"), payload.get("source", "text"))
                 outcome = {"success": False, "status": "clarification_required", "message": planned["message"]}
+            elif action == "type_text":
+                outcome = self._execute_tool_step(action, target)
             elif action == "noop":
                 outcome = {"success": False, "status": "not_executed", "message": "No action to execute."}
             else:
