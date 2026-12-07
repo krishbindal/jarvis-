@@ -3,7 +3,10 @@ from typing import Dict, Any
 from google import genai
 from utils.logger import get_logger
 from config import GEMINI_API_KEY
-from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
+from brain.providers.base import (
+    AIProvider, ProviderWithheldAnswer, check_text_completion,
+    _safe_json_extract, _validate_steps, _valid_command_response,
+)
 from brain.provider_config import GEMINI_MODEL, COMMAND_TEMP, NORMAL_TIMEOUT
 
 logger = get_logger(__name__)
@@ -53,4 +56,9 @@ class GeminiProvider(AIProvider):
             model=GEMINI_MODEL,
             contents=full_prompt,
         )
-        return response.text.strip()
+        feedback = response.prompt_feedback
+        if feedback and feedback.block_reason and feedback.block_reason != "BLOCKED_REASON_UNSPECIFIED":
+            raise ProviderWithheldAnswer()
+        if response.candidates:
+            check_text_completion(response.candidates[0].finish_reason)
+        return (response.text or "").strip()

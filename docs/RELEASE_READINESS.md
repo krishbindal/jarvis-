@@ -292,3 +292,9 @@ Run `python -m unittest discover -s tests -p test_literal_operands.py -v` for ro
 ### Questions that mention desktop actions
 
 At `07f6210`, the worker sent only “compare http” to chat for “Compare HTTP and HTTPS”. A recording executor also received a media-stop request for “Why do people say 'stop and open Notepad'?” The worker regression now checks the complete provider prompt and verifies zero desktop, automation and agent calls for explanatory topics. Additional tests cover explicit screen and source requests and preservation of a complete search topic in an active browser context. Run `python -m unittest discover -s tests -p test_explanation_followups.py -v` and `python -m unittest discover -s tests -p test_unknown_command_safety.py -v` to reproduce the checks.
+
+### Conversational provider recovery
+
+At `11d4de8`, a blank reply from the first provider ended the request even when the next provider had a usable answer. A valid explanation quoting “AI is currently unavailable” also appeared as an outage. The text-query path now checks the reply and available completion metadata. Empty or truncated replies advance through the configured providers. Explicit withholding metadata ends the request. A model can quote a status message without changing the application status.
+
+Run `python -m unittest discover -s tests -p test_chat_provider_responses.py -v` for the provider and UI status cases. Cloud responses in these tests are fixtures. On 7 December 2026, local Qwen 2.5 1.5B served a conversational test request and passed all six first-step development prompts at a 20-second timeout. The evaluation did not execute the proposed actions. [Recorded model proposals and timings](evaluations/qwen-first-step-2026-12-07.json)

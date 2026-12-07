@@ -4,7 +4,10 @@ import requests
 from utils.logger import get_logger
 from core.command_control import check_provider_stop
 from config import MODEL_NAME
-from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
+from brain.providers.base import (
+    AIProvider, check_text_completion,
+    _safe_json_extract, _validate_steps, _valid_command_response,
+)
 from brain.provider_config import NORMAL_TIMEOUT
 
 OLLAMA_BASE = "http://localhost:11434"
@@ -79,5 +82,9 @@ class OllamaProvider(AIProvider):
         }
         resp = requests.post(OLLAMA_URL, json=payload, timeout=NORMAL_TIMEOUT + 2)
         if resp.status_code == 200:
-            return resp.json().get("message", {}).get("content", "").strip()
+            data = resp.json()
+            check_text_completion(data.get("done_reason"))
+            if data.get("done") is False:
+                raise ValueError("Ollama returned an incomplete response.")
+            return data.get("message", {}).get("content", "").strip()
         raise ValueError(f"{self.name} local request failed.")

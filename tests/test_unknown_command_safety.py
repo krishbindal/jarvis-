@@ -71,7 +71,8 @@ class RouterSafetyTests(unittest.TestCase):
         self.assertIn("not independently verified", result["message"])
 
     def test_unavailable_ai_is_not_called_a_success(self):
-        with patch("brain.ai_engine.query_ai", return_value="Jarvis AI is currently unavailable (No API keys or local model reachable)."):
+        from brain.ai_engine import QueryStatus
+        with patch("brain.ai_engine.query_ai", return_value=QueryStatus.UNAVAILABLE):
             result = JarvisApp._answer_conversation("explain caching")
         self.assertFalse(result["success"])
         self.assertEqual(result["status"], "unavailable")
