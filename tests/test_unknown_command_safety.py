@@ -21,6 +21,48 @@ class RouterSafetyTests(unittest.TestCase):
         self.assertTrue(JarvisApp._looks_like_information_request("explain neural networks"))
         self.assertFalse(JarvisApp._looks_like_information_request("open notepad"))
 
+    def test_questions_keep_explicit_observation_routes(self):
+        for command, action in [
+            ("Could you describe my screen?", "describe_screen"),
+            ("How are you?", "chat"),
+            ("Explain this code", "skill:code_buddy"),
+            ("What does this function do?", "skill:code_buddy"),
+            ("Summarize this page https://example.org/Case", "skill:browser"),
+            ("Explain why people say 'explain this code'", "ai_chat"),
+            ("Describe a screenshot and then restart", "ai_chat"),
+        ]:
+            with self.subTest(command=command):
+                self.assertEqual(command_router.route_command(command)["action"], action)
+
+    def test_explicit_source_summary_preserves_address_and_removes_polite_prefix(self):
+        from skills import browser_agent
+        url = "https://example.org/Case?ID=Jarvis"
+        for statement in (f"Summarize {url}", f"Summarize the page {url}"):
+            route = command_router.route_command(f"Could you please {statement}")
+            self.assertEqual(route["action"], "skill:browser")
+            with patch.object(browser_agent, "_run_browser_task") as reader:
+                browser_agent.execute(route["target"])
+            reader.assert_called_once_with("read", url)
+
+    def test_question_lookup_keeps_the_complete_topic_in_an_active_context(self):
+        from core.context_state import ContextState
+        app = JarvisApp.__new__(JarvisApp)
+        app._context = ContextState()
+        app._context.update_after_action("open_app", "firefox", {}, {"success": True})
+        lookup = command_router.route_command("What is Rock and Roll?", context=app._context)
+        self.assertEqual((lookup["action"], lookup["target"]), ("quick_search", "Rock and Roll"))
+        self.assertFalse(app._should_use_agent_loop(lookup))
+
+    def test_direct_planners_cannot_dispatch_explanatory_topics(self):
+        from automation.planner import build_automation_plan
+        from brain.agent_planner import plan_steps
+        with patch("automation.planner._call_provider") as automation, patch("brain.agent_planner.call_provider") as agent:
+            question = "Compare sleep and shutdown"
+            self.assertEqual(build_automation_plan(question).steps, [])
+            self.assertEqual(plan_steps(question, {})[0], [])
+            automation.assert_not_called()
+            agent.assert_not_called()
+
     def test_ai_answer_is_not_marked_as_verified_action(self):
         with patch("brain.ai_engine.query_ai", return_value="A possible explanation."):
             result = JarvisApp._answer_conversation("explain caching")

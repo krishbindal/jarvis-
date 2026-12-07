@@ -25,7 +25,7 @@ import config
 from typing import Optional, List
 
 from core.command_control import CommandGate, ProviderStopped, cancelled_result, command_cancelled, command_scope
-from core.conversation import is_explanation_followup, question_words
+from core.conversation import is_explanation_followup, is_information_request
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
 from core.command_router import route_command, route_step, target_reply
@@ -419,7 +419,8 @@ class JarvisApp:
                 return
             followup = answer is None and is_explanation_followup(raw_text)
             topic_reply = answer is not None and answer.get("action") == "explain_topic"
-            if topic_reply or followup or (
+            question_action = route_result.get("action") if isinstance(route_result, dict) else None
+            if topic_reply or followup or question_action == "ai_chat" or (
                 isinstance(route_result, dict) and route_result.get("action") == "unknown"
                 and self._looks_like_information_request(raw_text)
             ):
@@ -602,14 +603,7 @@ class JarvisApp:
             except Exception:
                 pass
 
-    @staticmethod
-    def _looks_like_information_request(text: str) -> bool:
-        """Distinguish ordinary questions from ambiguous requests to act."""
-        return question_words(text or "").startswith((
-            "explain ", "tell me about ", "why ", "how ", "what are ",
-            "what does ", "describe ", "define ", "summarize ",
-            "compare ", "help me understand ", "give me an example of ", "show me an example of ",
-        ))
+    _looks_like_information_request = staticmethod(is_information_request)
 
     def _answer_followup(self, question: str, source: str) -> dict:
         # Include one attributable AI exchange. Tool results, legacy rows and
@@ -718,7 +712,9 @@ class JarvisApp:
             })
             if command_cancelled():
                 break
-            if action == "unknown":
+            if action == "ai_chat":
+                outcome = self._answer_conversation(target)
+            elif action == "unknown":
                 clause = parts[index] if len(parts) == len(steps) else text
                 if self._looks_like_information_request(clause):
                     action = "ai_chat"
@@ -891,7 +887,7 @@ class JarvisApp:
         if action == "unknown":
             return True
         # Only use agent loop when there's an active context AND the action needs it
-        if self._context.has_active_context() and action in ("media_control", "noop", "quick_search"):
+        if self._context.has_active_context() and action in ("media_control", "noop"):
             return True
         return False
 

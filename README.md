@@ -29,6 +29,8 @@ To open a case-sensitive link, give the full address, for example `Open https://
 
 Ask “What did I just ask?”, “What was your last reply?” or “What happened to my last command?” by text or voice. JARVIS reads the last saved request from local SQLite, including after a restart. The outcome comes from the stored status. Older entries may have only transcript text. A recall question leaves the original turn available for the next question. The interface displays the transcript and the speech engine receives a short acknowledgment.
 
+Questions such as “Compare HTTP and HTTPS” and “Explain how to stop playback” keep the whole topic together. Asking about a desktop command sends an explanation request to the conversational model. Explicit requests such as “Describe my screen” and “Summarize this page https://example.org/Guide” use their observation handlers.
+
 After an AI explanation, ask “Give me an example” or “What did you mean by that?” on the same text or voice channel. This sends the previous question and answer to the configured conversational provider. If the last human turn was a tool action or the relevant history is missing, JARVIS asks which topic to explain.
 
 ## Folder Structure

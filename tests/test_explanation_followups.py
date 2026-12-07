@@ -95,3 +95,16 @@ class ExplanationFollowupTests(unittest.TestCase):
         for command in ("do it again", "give me an example and then close the app",
                         "give me an example of a regular expression", "type 'why?'"):
             self.assertFalse(is_explanation_followup(command), command)
+
+    def test_question_topics_reach_chat_whole_without_executing_mentioned_actions(self):
+        for question in (
+            "Compare HTTP and HTTPS",
+            "Hey Jarvis, please compare pause and stop",
+            "Explain how to type and open Notepad",
+            "Why do people say 'stop and open Notepad'?",
+            "How do I restart my computer?",
+            "Please explain why people say 'take a screenshot'",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(self.ask(question)["status"], "ai_answer_unverified")
+                self.assertEqual(self.model.call_args.args, (question,))
