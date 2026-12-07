@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """AI engine using Ollama as a fallback command interpreter."""
 
+from enum import StrEnum
 from typing import Any, Dict, Iterable
 
 
@@ -11,6 +12,7 @@ from config import GEMINI_API_KEY, GROQ_API_KEY
 from utils.system_context import get_system_stats
 from core.mcp_hub import get_mcp_hub
 from brain.providers import registry
+from brain.providers.base import ProviderWithheldAnswer
 from brain.screen_observation import describe_current_screen
 
 logger = get_logger(__name__)
@@ -201,17 +203,22 @@ def interpret_command(
     return {"steps": [], "type": "ai", "message": fail_msg}
 
 
-def query_ai(prompt: str, system_msg: str = "You are Jarvis, a professional copilot.") -> str:
-    """General text-in, text-out AI query for non-command tasks."""
-    full_prompt = f"{system_msg}\n\nTask: {prompt}\n\nResponse:"
+class QueryStatus(StrEnum):
+    UNAVAILABLE = "No configured AI provider returned a usable text response."
+    WITHHELD = "The provider did not release a complete answer to this request."
 
+
+def query_ai(prompt: str, system_msg: str = "You are Jarvis, a professional copilot.") -> str:
+    """Return a usable text reply from the configured provider chain."""
     for provider in registry.get_providers():
         try:
-            return call_provider(provider.query, system_msg, prompt)
+            answer = call_provider(provider.query, system_msg, prompt)
+            if isinstance(answer, str) and answer.strip():
+                return answer.strip()
         except ProviderStopped:
             raise
-        except Exception as e:
-            logger.debug(f"Provider {provider.name} query failed: {e}")
-            continue
-
-    return "Jarvis AI is currently unavailable (No API keys or local model reachable)."
+        except ProviderWithheldAnswer:
+            return QueryStatus.WITHHELD
+        except Exception as exc:
+            logger.debug("Provider %s query failed (%s)", provider.name, type(exc).__name__)
+    return QueryStatus.UNAVAILABLE

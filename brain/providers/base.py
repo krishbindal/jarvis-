@@ -3,6 +3,22 @@ from typing import Dict, Any, List
 
 from brain.structured_output import MAX_STEPS, clean_message, normalize_action_steps, parse_json_block
 
+class ProviderWithheldAnswer(Exception):
+    """The provider withheld an answer. Stop the text-query fallback chain."""
+
+
+def check_text_completion(reason: str | None) -> None:
+    """Honor provider completion metadata before treating text as a full reply."""
+    if reason is None or reason.lower() == "stop":
+        return
+    if reason.lower() in {"length", "max_tokens", "tool_calls", "function_call",
+                          "malformed_function_call", "unexpected_tool_call", "malformed_response"}:
+        raise ValueError("The provider did not complete a text response.")
+    # A filter or an unfamiliar explicit terminal condition must not cause
+    # the same prompt to be submitted to another provider automatically.
+    raise ProviderWithheldAnswer()
+
+
 class AIProvider(ABC):
     """Abstract Base Class for AI Engine Providers."""
     

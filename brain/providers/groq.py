@@ -4,7 +4,10 @@ from groq import Groq
 from utils.logger import get_logger
 from core.command_control import check_provider_stop
 from config import GROQ_API_KEY
-from brain.providers.base import AIProvider, _safe_json_extract, _validate_steps, _valid_command_response
+from brain.providers.base import (
+    AIProvider, ProviderWithheldAnswer, check_text_completion,
+    _safe_json_extract, _validate_steps, _valid_command_response,
+)
 from brain.provider_config import PRIMARY_MODEL, FALLBACK_MODEL, FAST_MODEL, COMMAND_TEMP, QUERY_TEMP, NORMAL_TIMEOUT
 
 logger = get_logger(__name__)
@@ -68,4 +71,8 @@ class GroqProvider(AIProvider):
                 ],
                 temperature=QUERY_TEMP,
             )
-        return completion.choices[0].message.content.strip()
+        choice = completion.choices[0]
+        if getattr(choice.message, "refusal", None):
+            raise ProviderWithheldAnswer()
+        check_text_completion(choice.finish_reason)
+        return (choice.message.content or "").strip()
