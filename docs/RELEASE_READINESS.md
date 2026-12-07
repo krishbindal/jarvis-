@@ -298,3 +298,9 @@ At `07f6210`, the worker sent only “compare http” to chat for “Compare HTT
 At `11d4de8`, a blank reply from the first provider ended the request even when the next provider had a usable answer. A valid explanation quoting “AI is currently unavailable” also appeared as an outage. The text-query path now checks the reply and available completion metadata. Empty or truncated replies advance through the configured providers. Explicit withholding metadata ends the request. A model can quote a status message without changing the application status.
 
 Run `python -m unittest discover -s tests -p test_chat_provider_responses.py -v` for the provider and UI status cases. Cloud responses in these tests are fixtures. On 7 December 2026, local Qwen 2.5 1.5B served a conversational test request and passed all six first-step development prompts at a 20-second timeout. The evaluation did not execute the proposed actions. [Recorded model proposals and timings](evaluations/qwen-first-step-2026-12-07.json)
+
+### Advice and foreground process questions
+
+At `d9c2242`, “What happens if I restart?” selected the power handler and “When should I mute the speakers?” selected media control. Worker regressions now distinguish questions about an action from requests to perform it. An explicit foreground application question reads the current process and title from one Win32 window handle. Missing observations produce an unavailable status. The answer names the observed process when available. Window titles are excluded from the spoken status message.
+
+The six development prompts passed again with Qwen 2.5 1.5B configured. The foreground inspection and missing-target prompts used deterministic routing. A Win32 fixture checks handle consistency. Identifying the foreground process on a physical Windows desktop remains an acceptance check. [First-step proposals and timings](evaluations/foreground-planner-2026-12-07.json)

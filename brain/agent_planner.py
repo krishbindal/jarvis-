@@ -15,7 +15,7 @@ from brain.structured_output import (
     clean_message,
     normalize_tool_steps,
 )
-from core.conversation import is_information_request
+from core.conversation import is_foreground_app_question, is_information_request
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider, check_provider_stop
 from utils.logger import get_logger
@@ -136,6 +136,10 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
     if not command:
         return [], "No command provided."
 
+    if is_foreground_app_question(command):
+        if feedback:
+            return [], "See the foreground application observation."
+        return [{"tool": "get_active_app", "input": "", "reason": "Read the current foreground application."}], ""
     if is_information_request(command):
         return [], "Use the question handler for this request."
 

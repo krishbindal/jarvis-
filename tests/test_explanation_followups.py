@@ -96,6 +96,35 @@ class ExplanationFollowupTests(unittest.TestCase):
                         "give me an example of a regular expression", "type 'why?'"):
             self.assertFalse(is_explanation_followup(command), command)
 
+    def test_hypothetical_and_advice_questions_never_dispatch_mentioned_actions(self):
+        for question in (
+            "What happens if I restart?", "When should I mute the speakers?",
+            "Is it safe to lock the screen?", "Where can I learn how to shut down my PC?",
+            "Do you know how to set a reminder?", "Should I stop the process?",
+            "Which apps can open and edit PDFs?", "Could you tell me whether I should restart?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(self.ask(question)["status"], "ai_answer_unverified")
+                self.assertEqual(self.model.call_args.args, (question,))
+
+    def test_explicit_foreground_question_uses_observed_status(self):
+        with patch("core.app.agent_tools.get_active_app", return_value={
+            "success": False, "status": "unavailable", "message": "No foreground window."
+        }) as observe:
+            answer = self.ask("Which application is currently active?")
+        observe.assert_called_once_with()
+        self.model.assert_not_called()
+        self.assertEqual(answer["status"], "unavailable")
+
+    def test_direct_foreground_planner_observes_once(self):
+        from brain.agent_planner import plan_steps
+        with patch("brain.agent_planner.call_provider") as provider:
+            command = "Tell me which application is currently active."
+            steps, _ = plan_steps(command, {})
+            self.assertEqual([step["tool"] for step in steps], ["get_active_app"])
+            self.assertEqual(plan_steps(command, {}, feedback="observation received")[0], [])
+            provider.assert_not_called()
+
     def test_question_topics_reach_chat_whole_without_executing_mentioned_actions(self):
         for question in (
             "Compare HTTP and HTTPS",
