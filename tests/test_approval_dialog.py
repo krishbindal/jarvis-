@@ -1,5 +1,6 @@
 """Exercise worker-to-Qt confirmation and dismissal with real offscreen widgets."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 from queue import Queue
@@ -72,13 +73,78 @@ class ApprovalDialogTests(unittest.TestCase):
                 (QMessageBox.StandardButton.No, False), (QMessageBox.StandardButton.Yes, True),
             ], start=1):
                 box = self.request(delete_fixture)
-                self.assertIn(str(fixture), box.text())
+                self.assertTrue(str(fixture) in box.text() or json.dumps(str(fixture)) in box.detailedText())
                 self.assertEqual(box.defaultButton(), box.button(QMessageBox.StandardButton.No))
                 self.assertTrue(fixture.is_file())
                 box.button(button).click()
                 self.wait_for(lambda: len(self.decisions) == number)
                 self.assertIs(self.decisions[-1]["success"], expected)
                 self.assertIs(fixture.exists(), not expected)
+
+    def test_copy_dialog_binds_both_full_paths_to_the_decision(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+
+        with tempfile.TemporaryDirectory() as folder, patch("executor.system_executor.SAFE_DIRECTORIES", [folder]):
+            root = Path(folder)
+            first = root / ("source-" + "a" * 86 + ".txt")
+            second = root / "different-source.txt"
+            destination = root / "copy.txt"
+            first.write_text("approved", encoding="utf-8")
+            second.write_text("different", encoding="utf-8")
+            for button in (QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes):
+                args = {"source": first}
+                box = self.request(lambda: execute_action("copy_file", destination, args))
+                self.assertIn("Source:", box.text())
+                self.assertIn("Destination:", box.text())
+                self.assertIn(first.name, box.detailedText())
+                self.assertIn(destination.name, box.detailedText())
+                args["source"] = second
+                box.button(button).click()
+                expected = button == QMessageBox.StandardButton.Yes
+                self.wait_for(lambda: len(self.decisions) == (2 if expected else 1))
+                self.assertEqual(self.decisions[-1]["success"], expected)
+                self.assertEqual(destination.exists(), expected)
+            self.assertEqual(destination.read_text(encoding="utf-8"), "approved")
+
+    def test_create_and_move_dialogs_identify_the_requested_directory(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+
+        with tempfile.TemporaryDirectory() as folder, patch("executor.system_executor.SAFE_DIRECTORIES", [folder]):
+            root = Path(folder)
+            source = root / "source.txt"
+            source.write_text("move fixture", encoding="utf-8")
+            box = self.request(lambda: execute_action("create_folder", "archive"))
+            self.assertIn('Folder name: "archive"', box.text())
+            self.assertTrue(folder in box.text() or json.dumps(folder) in box.detailedText())
+            box.button(QMessageBox.StandardButton.Yes).click()
+            self.wait_for(lambda: len(self.decisions) == 1)
+            destination = root / "archive"
+            self.assertTrue(destination.is_dir())
+            box = self.request(lambda: execute_action("move_file", destination, {"source": source}))
+            self.assertIn("source.txt", box.text())
+            self.assertIn("archive", box.text())
+            box.button(QMessageBox.StandardButton.Yes).click()
+            self.wait_for(lambda: len(self.decisions) == 2)
+            self.assertFalse(source.exists())
+            self.assertEqual((destination / source.name).read_text(encoding="utf-8"), "move fixture")
+
+    def test_rename_dialog_shows_old_and_new_names_before_action(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+
+        with tempfile.TemporaryDirectory() as folder, patch("executor.system_executor.SAFE_DIRECTORIES", [folder]):
+            source = Path(folder, "draft.txt")
+            source.write_text("local fixture", encoding="utf-8")
+            box = self.request(lambda: execute_action("rename_file", source, {"new_name": "final.txt"}))
+            self.assertIn("draft.txt", box.text())
+            self.assertIn('New name: "final.txt"', box.text())
+            box.button(QMessageBox.StandardButton.Yes).click()
+            self.wait_for(lambda: len(self.decisions) == 1)
+            self.assertTrue(self.decisions[0]["success"])
+            self.assertFalse(source.exists())
+            self.assertEqual(Path(folder, "final.txt").read_text(encoding="utf-8"), "local fixture")
 
     @unittest.skipUnless(os.getenv("JARVIS_VOICE_FIXTURE_DIR"), "requires two speech WAV fixtures and Vosk model")
     def test_offline_spoken_close_reply_reaches_denied_confirmation(self):

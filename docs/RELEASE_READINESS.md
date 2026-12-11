@@ -308,3 +308,9 @@ The six development prompts passed again with Qwen 2.5 1.5B configured. The fore
 ### Stop during keyboard input
 
 On Linux at `e34366b`, stopping a 108-character request after the first character appeared in a private X11 widget still delivered all 108 characters and reported success. After the keyboard loop began checking the command token between characters, the same experiment delivered one character and returned `cancelled`. The dispatch count reports completed keyboard calls. A key or chord already in progress can still finish. Run `python -m scripts.evaluate_keyboard_input` to repeat this experiment and the five input checks. [Recorded widget results](evaluations/x11-keyboard-2026-12-11.json)
+
+### File-operation approval details
+
+The local confirmation now shows source and destination for copy and move, the existing file and proposed name for rename, and the parent directory and folder name for creation. Long paths have an abbreviated preview and an expandable, quoted representation of the complete arguments. The executor retains the arguments shown when it starts waiting for a decision.
+
+Run `python -m unittest discover -s tests -p test_approval_dialog.py -v` with `QT_QPA_PLATFORM=offscreen` for the Qt tests. They use temporary files and real Yes/No buttons to check denial, approval, a changed input dictionary while a dialog is open, and the resulting filesystem contents. The tests do not exercise native Windows focus or screen readers.

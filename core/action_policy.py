@@ -8,6 +8,7 @@ operating-system sandbox against arbitrary Python execution.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import secrets
 import threading
 import time
@@ -83,13 +84,29 @@ class ActionApprovalManager:
             bus = self._bus
 
         # Do not expose generated scripts or email/clipboard bodies in logs.
-        if action == "execute_python" or action.startswith("skill:system_agent"):
+        details = ""
+        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file"}
+                and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
+            previews = []
+            full_paths = []
+            for label, path in target.items():
+                # Keep ordinary Windows paths readable in the prompt. Escape
+                # control characters so a filename cannot add a second label.
+                readable = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in path)
+                preview = readable if len(readable) <= 68 else readable[:30] + "…" + readable[-36:]
+                previews.append(f'{label}: "{preview}"')
+                full_paths.append(f"{label}: {json.dumps(path, ensure_ascii=True)}")
+            summary = "\n".join(previews)
+            full = "\n".join(full_paths)
+            if full != summary:
+                details = full
+        elif action == "execute_python" or action.startswith("skill:system_agent"):
             summary = f"<{len(str(target))} characters of source/instructions>"
         else:
             summary = str(target).replace("\r", " ").replace("\n", " ")[:180]
         try:
             bus.emit("action_approval_requested", {
-                "request_id": ticket, "action": action, "summary": summary,
+                "request_id": ticket, "action": action, "summary": summary, "details": details,
             })
         except Exception:
             logger.error("[APPROVAL] Unable to request confirmation", exc_info=True)

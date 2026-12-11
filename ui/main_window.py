@@ -373,6 +373,8 @@ class JarvisWindow(QMainWindow):
             "Only approve if you intentionally asked for this specific action. "
             "If uncertain, choose No."
         )
+        if payload.get("details"):
+            box.setDetailedText(payload["details"])
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
         self._approval_boxes[request_id] = box
