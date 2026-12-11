@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Dict, Any
 
+from core.command_control import command_cancelled
 from executor.desktop_input import get_desktop_input, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
@@ -22,9 +23,12 @@ def type_text(text: str) -> Dict[str, Any]:
         return {"success": False, "status": "unsupported_text",
                 "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
     try:
-        pyautogui = get_desktop_input()
-        write_desktop_text(pyautogui, text)
-        return {"success": True, "status": "success", "message": f"Sent {len(text)} characters to the keyboard input handler."}
+        sent = 0 if command_cancelled() else write_desktop_text(get_desktop_input(), text)
+        if command_cancelled() or sent < len(text):
+            return {"success": False, "status": "cancelled", "characters_sent": sent,
+                    "message": f"Typing stopped. Sent {sent} of {len(text)} characters to the keyboard input handler."}
+        return {"success": True, "status": "success", "characters_sent": sent,
+                "message": f"Sent {sent} characters to the keyboard input handler."}
     except Exception as exc:  # noqa: BLE001
         return {"success": False, "status": "error", "message": str(exc)}
 
