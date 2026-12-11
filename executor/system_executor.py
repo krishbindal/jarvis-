@@ -65,7 +65,7 @@ def _safe_path(raw: str) -> Path:
     return resolved
 
 
-def _default_dir() -> Path:
+def default_directory() -> Path:
     roots = _allowed_roots()
     if roots:
         return roots[0]
@@ -88,7 +88,7 @@ def _native_open(target: str) -> None:
 
 def list_files(path: str) -> Dict:
     try:
-        target_path = path or str(_default_dir())
+        target_path = path or str(default_directory())
         target = _safe_path(target_path)
         if not target.exists() or not target.is_dir():
             return {"success": False, "status": "error", "message": f"Not a directory: {target}"}
@@ -109,7 +109,7 @@ def list_files(path: str) -> Dict:
 
 def create_folder(name: str, path: str | None = None) -> Dict:
     try:
-        base = _safe_path(path or str(_default_dir()))
+        base = _safe_path(path or str(default_directory()))
         target = (base / name).resolve()
         if not _is_safe(target):
             raise ValueError(f"Path not allowed: {target}")

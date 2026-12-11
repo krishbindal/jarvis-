@@ -10,6 +10,7 @@ Phase 14: Clean architecture — separate executor from parser
 """
 
 import sys
+import os
 import subprocess
 import logging
 import traceback
@@ -33,6 +34,7 @@ from executor.system_executor import (
     copy_file,
     create_folder,
     delete_file,
+    default_directory,
     file_info,
     list_files,
     move_file,
@@ -255,6 +257,18 @@ ACTION_REGISTRY = {
 # Executor (Phase 4 + Phase 7 + Phase 10)
 # ----------------------------------------------------------─
 
+def _approved_file_action(action: str, paths: dict) -> Dict[str, Any]:
+    """Dispatch the same ordered path arguments the confirmation describes."""
+    paths = {label: os.fspath(path) if isinstance(path, os.PathLike) else path for label, path in paths.items()}
+    args = tuple(paths.values())
+    if not all(isinstance(path, str) and path.strip() for path in args):
+        return {"success": False, "status": "invalid_request", "message": "A file path or name is missing."}
+    denied = check_action(action, paths)
+    if denied is not None:
+        return denied
+    return _safe_exec(ACTION_REGISTRY[action], *args)
+
+
 def execute_action(
     action: str,
     target: str = "",
@@ -280,6 +294,15 @@ def execute_action(
     else:
         display_target = str(target)[:160]
     logger.info("[EXEC] action=%s target=%r", action, display_target)
+
+    if action in ("move_file", "copy_file"):
+        return _approved_file_action(action, {"Source": extra.get("source"), "Destination": target})
+    if action == "rename_file":
+        return _approved_file_action(action, {"File": target, "New name": extra.get("new_name")})
+    if action == "create_folder":
+        return _approved_file_action(action, {"Folder name": target, "Parent": extra.get("path") or str(default_directory())})
+    if action == "delete_file":
+        return _approved_file_action(action, {"File": target})
 
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
     # Skill dispatch asks for approval inside execute_skill to avoid double prompts.
@@ -309,12 +332,6 @@ def execute_action(
         return {"success": False, "status": "error", "message": f"Unsupported action: {action}"}
 
     # -- Route with proper argument shapes --------------------─
-    if action == "create_folder":
-        return _safe_exec(func, target, extra.get("path"))
-    if action in ("move_file", "copy_file"):
-        return _safe_exec(func, extra.get("source", ""), target)
-    if action == "rename_file":
-        return _safe_exec(func, target, extra.get("new_name", ""))
     if action == "search_file":
         return _safe_exec(func, target, extra.get("root_path", ""))
     if action == "trigger_n8n":
