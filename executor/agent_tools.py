@@ -8,7 +8,7 @@ from typing import Dict, Any
 from executor.desktop_input import get_desktop_input, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
-from utils.system_context import get_active_process_name, get_active_window_title
+from utils.system_context import get_active_process_name, get_active_window_title, get_foreground_observation
 
 
 def open_app(name: str) -> Dict[str, Any]:
@@ -61,15 +61,16 @@ def read_screen() -> Dict[str, Any]:
 
 
 def get_active_app() -> Dict[str, Any]:
-    window = get_active_window_title()
-    process = get_active_process_name()
-    if window == "Unknown" and process == "Unknown":
+    window, process = get_foreground_observation()
+    known_process = bool(process and process != "Unknown")
+    if not known_process and (not window or window == "Unknown"):
         return {"success": False, "status": "unavailable",
                 "message": "The foreground window and process could not be identified."}
     return {
         "success": True,
         "status": "success",
-        "message": "Active app captured.",
+        "message": (f"The foreground process is {process}." if known_process
+                    else "A foreground window was found. Its process name is unavailable."),
         "output": {
             "window": window,
             "process": process,

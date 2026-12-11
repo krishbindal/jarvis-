@@ -24,7 +24,7 @@ from core.command_parser import literal_operand, normalize, split_multi_step, se
 from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
-from core.conversation import is_information_request, question_body, question_words
+from core.conversation import is_foreground_app_question, is_information_request, question_body, question_words
 from skills import match_skill
 
 logger = get_logger(__name__)
@@ -295,6 +295,9 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         words,
     ):
         return _build("describe_screen", "", "Describing the current screen")
+
+    if is_foreground_app_question(normalized):
+        return _build("get_active_app", "", "Checking the foreground application")
 
     if is_information_request(normalized):
         # Only explicit observation requests select a screen/page skill here.
