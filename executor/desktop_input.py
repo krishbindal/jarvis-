@@ -1,6 +1,9 @@
 """Load the optional keyboard and mouse backend when an action needs it."""
 import os
 import sys
+import time
+
+from core.command_control import command_cancelled
 
 
 def get_desktop_input():
@@ -13,29 +16,37 @@ def get_desktop_input():
     return pyautogui
 
 
-def write_desktop_text(keyboard, text: str) -> None:
-    """Dispatch text with PyAutoGUI using the supported keyboard layout."""
+def _use_shift_comma(text: str) -> bool:
     if not sys.platform.startswith("linux") or "<" not in text:
-        keyboard.typewrite(text, interval=0.02)
-        return
-
-    # On a US X11 map PyAutoGUI requests the less-than keycode with Shift,
-    # producing greater-than. Verify the alternate chord before typing any part.
+        return False
+    # Verify the X11 chord before sending any part of the operand.
     from Xlib.display import Display
     display = Display()
     try:
         less = display.keysym_to_keycode(ord("<"))
         if less and display.keycode_to_keysym(less, 1) == ord("<"):
-            keyboard.typewrite(text, interval=0.02)
-            return
+            return False
         comma = display.keysym_to_keycode(ord(","))
         if not comma or display.keycode_to_keysym(comma, 1) != ord("<"):
             raise ValueError("Cannot type less-than reliably on this keyboard layout.")
+        return True
     finally:
         display.close()
 
-    for index, segment in enumerate(text.split("<")):
-        if index:
-            keyboard.hotkey("shift", ",")
-        if segment:
-            keyboard.typewrite(segment, interval=0.02)
+
+def write_desktop_text(keyboard, text: str) -> int:
+    """Return the number of character dispatches completed before Stop."""
+    use_chord = _use_shift_comma(text)
+    sent = 0
+    for char in text:
+        if command_cancelled():
+            break
+        # Finish a key/chord, including modifier release, before checking Stop.
+        # Keep the typing interval without adding PyAutoGUI's per-call pause.
+        if char == "<" and use_chord:
+            keyboard.hotkey("shift", ",", _pause=False)
+        else:
+            keyboard.press(char, _pause=False)
+        sent += 1
+        time.sleep(0.02)
+    return sent

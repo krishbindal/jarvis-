@@ -1,0 +1,49 @@
+{
+  "passed": 6,
+  "total": 6,
+  "cases": [
+    {
+      "case": "embedded_command",
+      "expected": "Maple  17 and then open Notepad",
+      "received": "Maple  17 and then open Notepad",
+      "status": "success",
+      "passed": true
+    },
+    {
+      "case": "ascii",
+      "expected": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+      "received": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+      "status": "success",
+      "passed": true
+    },
+    {
+      "case": "adjacent_less_than",
+      "expected": "<<A<<",
+      "received": "<<A<<",
+      "status": "success",
+      "passed": true
+    },
+    {
+      "case": "whitespace",
+      "expected": "A\tB\nC  ",
+      "received": "A\tB\nC  ",
+      "status": "success",
+      "passed": true
+    },
+    {
+      "case": "unsupported_character",
+      "expected": "",
+      "received": "",
+      "status": "unsupported_text",
+      "passed": true
+    },
+    {
+      "case": "stop_during_typing",
+      "requested": 108,
+      "observed_at_stop": 1,
+      "observed_final": 1,
+      "status": "cancelled",
+      "passed": true
+    }
+  ]
+}

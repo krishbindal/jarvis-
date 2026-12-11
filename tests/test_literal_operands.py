@@ -1,6 +1,6 @@
 """Literal text and web addresses must survive splitting, routing and approval."""
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from automation.planner import build_automation_plan
 from core.app import JarvisApp
@@ -52,6 +52,34 @@ class LiteralOperandsTests(unittest.TestCase):
         keyboard.assert_not_called()
         other.assert_not_called()
         self.assertFalse(self.results[-1]["success"])
+
+    def test_stop_during_approved_typing_prevents_remaining_keys_and_next_action(self):
+        from core.command_control import CommandGate, command_scope
+        gate = CommandGate()
+        with (
+            command_scope(gate.begin()),
+            patch("core.action_policy.check_action", return_value=None) as approval,
+            patch("executor.agent_tools.get_desktop_input") as keyboard,
+            patch("core.app.execute_action") as other,
+        ):
+            keyboard.return_value.press.side_effect = lambda *args, **kwargs: gate.interrupt()
+            self.app._process_command_threaded({"text": 'Type "ABC" and then open Notepad'})
+        approval.assert_called_once_with("automation:type", "ABC")
+        keyboard.return_value.press.assert_called_once_with("A", _pause=False)
+        other.assert_not_called()
+        result = self.results[-1]
+        self.assertEqual(result["status"], "cancelled")
+        self.assertIn("1 of 3", result["steps"][0]["message"])
+
+    def test_closed_gate_prevents_keyboard_backend_initialization(self):
+        from core.command_control import CommandGate, command_scope
+        from executor.agent_tools import type_text
+        gate = CommandGate()
+        with command_scope(gate.begin()), patch("executor.agent_tools.get_desktop_input") as keyboard:
+            gate.close()
+            result = type_text("ABC")
+        keyboard.assert_not_called()
+        self.assertEqual((result["status"], result["characters_sent"]), ("cancelled", 0))
 
     def test_explicit_urls_keep_case_parameters_and_browser(self):
         url = "https://example.org/Case/Please?Key=Jarvis%2FA#Top"
@@ -127,7 +155,7 @@ class LiteralOperandsTests(unittest.TestCase):
             keyboard.assert_not_called()
             sent = type_text(value)
             self.assertTrue(sent["success"])
-            keyboard.return_value.typewrite.assert_called_once_with(value, interval=0.02)
+            self.assertEqual(keyboard.return_value.press.call_args_list, [call(c, _pause=False) for c in value])
             self.assertNotIn(value, sent["message"])
         with patch("core.interaction_loop.speak") as speak:
             for action in ("type", "type_text"):
