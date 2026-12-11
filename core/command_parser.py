@@ -58,7 +58,7 @@ _COMMAND_TOKEN = re.compile(r"""["']|\s+(?:and then|and also|after that|then|als
 _LEADING_FILLERS = "|".join(re.escape(phrase.strip()) for phrase in _FILLER_PHRASES)
 _OPERAND_PREFIX = re.compile(
     rf"^(?:(?:(?:hey |ok |okay )?jarvis[,!]?|{_LEADING_FILLERS})\s+)*"
-    r"(?P<verb>type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
+    r"(?P<verb>press|type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
 )
 
 
@@ -68,12 +68,40 @@ class LiteralOperand(NamedTuple):
     app: str = ""
 
 
+_NAMED_KEYS = frozenset("""
+    alt backspace capslock command control ctrl delete del down end enter esc escape
+    home insert left option pagedown pageup pause pgdn pgup return right shift space
+    tab up win winleft winright
+""".split())
+
+
+def _explicit_key(value: str) -> str | None:
+    # Only an explicit operand belongs here. Keep button descriptions and
+    # application-specific instructions available to the other command routes.
+    value = re.sub(r"\s+in the (?:active|focused) (?:window|field)[.!?]?$", "", value, flags=re.I)
+    named = re.fullmatch(r"(?:the\s+)?(.+?)\s+key[.!?]?", value, re.I)
+    if named:
+        value = named[1]
+    value = re.sub(r"\s*\+\s*", "+", value)
+    if len(value) > 1 and value[-2].isalnum() and value[-1] in ".!?":
+        value = value[:-1]
+    if not value or any(char.isspace() for char in value):
+        return None
+    if (named or "+" in value or len(value) == 1 or value.lower() in _NAMED_KEYS
+            or re.fullmatch(r"f[0-9]{1,2}", value, re.I)):
+        return value
+    return None
+
+
 def literal_operand(command: str) -> LiteralOperand | None:
-    """Identify a quoted keyboard operand or an explicit web address before normalization."""
+    """Preserve explicit keyboard operands and web addresses before normalization."""
     match = _OPERAND_PREFIX.fullmatch(command.strip())
     if not match:
         return None
     value = match["value"]
+    if match["verb"].lower() == "press":
+        key = _explicit_key(value)
+        return LiteralOperand("press_key", key) if key is not None else None
     if match["verb"].lower() in {"type", "paste", "enter", "insert"}:
         value = re.sub(r"^(?:the (?:exact )?text|exactly)\s+(?=[\"'])", "", value, flags=re.I)
         if value[0] in {'"', "'"}:

@@ -326,3 +326,9 @@ Run `python -m scripts.evaluate_keyboard_input` for the seven X11 widget cases (
 On Linux at `d85a9b9`, both `not-a-key` and `x++not-a-key` reported success. The second request inserted a stray `x` in the test field. The shortcut tool now validates each name, checks focus before each key-down and attempts key releases in reverse order. A release failure produces `release_unverified`. In a private X11 widget, the malformed chords inserted zero characters, End moved the caret and Shift+Home selected the expected text. The real Qt dialog also confined an approved Backspace to the selected window.
 
 Run `python -m scripts.evaluate_keyboard_input` and `python -m scripts.evaluate_keyboard_confirmation` with Xvfb, xauth, Tk and Qt's XCB support installed. Twelve widget cases and six confirmation cases passed, including rejection of a named F24 key with no X11 keycode on this layout. Windows keyboard layouts, elevated windows and physical focus transitions remain hardware checks. [Observed results](evaluations/keyboard-shortcuts-2026-12-11.json)
+
+### Explicit shortcut routing
+
+At `8078a27`, “Press Ctrl+A” and “Press End” entered the unknown-command route. These forms now reach the keyboard tool through the command worker with no model call. The direct planners also recognize a supplied chord. Worker regressions verify one approval, preservation of key case and termination of a compound request on denial.
+
+The six development prompts passed with Qwen 2.5 1.5B configured. Foreground inspection, the explicit shortcut and missing-target clarification used deterministic rules. The shortcut proposal took 0.37 ms in this run. This measures first-step selection. The separate widget and approval evaluations cover execution. [Recorded planner results](evaluations/explicit-shortcuts-2026-12-11.json)

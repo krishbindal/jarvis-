@@ -84,6 +84,56 @@ class LiteralOperandsTests(unittest.TestCase):
         keyboard.assert_not_called()
         self.assertEqual((result["status"], result["characters_sent"]), ("cancelled", 0))
 
+    def test_shortcut_worker_preserves_operand_and_asks_once_without_a_provider(self):
+        keyboard_path = "executor.agent_tools.get_desktop_input"
+        with (
+            stable_keyboard_focus(), patch(keyboard_path) as backend,
+            patch("core.action_policy.check_action", return_value=None) as approval,
+            patch.object(self.app, "_run_agent_loop") as agent,
+            patch.object(self.app, "_run_automation_flow") as automation,
+            patch("core.app.execute_action") as other,
+        ):
+            backend.return_value.platformModule.keyboardMapping = {"ctrl": 37, "a": 38}
+            self.app._process_command_threaded({"text": "Please press Ctrl + A in the active window."})
+        self.assertTrue(self.results[-1]["success"])
+        self.assertEqual(self.results[-1]["action"], "press_key")
+        approval.assert_called_once_with("automation:press_key", {"Window": "Fixture (0x17)", "Shortcut": "ctrl+a"})
+        self.assertEqual([c.args for c in backend.return_value.keyDown.call_args_list], [("ctrl",), ("a",)])
+        agent.assert_not_called()
+        automation.assert_not_called()
+        other.assert_not_called()
+
+    def test_shortcut_denial_stops_a_compound_keyboard_request(self):
+        denial = {"success": False, "status": "approval_required", "message": "Denied by fixture"}
+        with (
+            stable_keyboard_focus(), patch("core.action_policy.check_action", return_value=denial) as approval,
+            patch("executor.agent_tools.get_desktop_input") as keyboard,
+            patch.object(self.app, "_run_agent_loop") as agent,
+        ):
+            self.app._process_command_threaded({"text": "Press Ctrl+S and then press Escape"})
+        self.assertFalse(self.results[-1]["success"])
+        self.assertEqual(len(self.results[-1]["steps"]), 1)
+        approval.assert_called_once()
+        keyboard.assert_not_called()
+        agent.assert_not_called()
+
+    def test_shortcut_planning_preserves_case_and_does_not_repeat_with_feedback(self):
+        from brain.agent_planner import plan_steps
+        with patch("brain.agent_planner.call_provider") as model, patch("automation.planner._call_provider") as automation:
+            for cmd, value in (("Press A", "A"), ("Press the End key.", "End"),
+                               ("Press Ctrl++", "Ctrl++"), ("Press Ctrl+,", "Ctrl+,")):
+                with self.subTest(command=cmd):
+                    step, = build_automation_plan(cmd).steps
+                    self.assertEqual((step.action, step.target), ("press_key", value))
+                    planned, _ = plan_steps(cmd, {})
+                    self.assertEqual((planned[0]["tool"], planned[0]["input"]), ("press_key", value))
+                    self.assertEqual(plan_steps(cmd, {}, feedback="prior result")[0], [])
+            automation.assert_not_called()
+            model.assert_not_called()
+        self.assertEqual(route_command("How do I press Ctrl+S?")["action"], "ai_chat")
+        self.assertNotEqual(route_command("press the blue button")["action"], "press_key")
+        self.assertNotEqual(route_command("press Ctrl+S in another application")["action"], "press_key")
+
     def test_explicit_urls_keep_case_parameters_and_browser(self):
         url = "https://example.org/Case/Please?Key=Jarvis%2FA#Top"
         for prefix in ("open", "navigate to", "visit"):

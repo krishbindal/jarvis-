@@ -276,6 +276,8 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         current_app = resolve_app(current_app)
     operand = literal_operand(normalized)
     if operand:
+        if operand.action == "press_key":
+            return _build("press_key", operand.target, "Requesting keyboard shortcut approval")
         if operand.action == "type":
             if not operand.target:
                 return _clarify_target("type")
