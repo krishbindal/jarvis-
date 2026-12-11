@@ -53,6 +53,37 @@ def measure_interrupt(root, field, other=None):
             "observed_final": len(actual), "status": result.get("status"), "passed": passed}
 
 
+def measure_shortcuts(root, field):
+    from executor.agent_tools import press_key
+
+    field.delete("1.0", "end")
+    results = []
+    invalid = [("not-a-key", "unsupported_key"), ("x++not-a-key", "invalid_shortcut")]
+    import pyautogui
+    if pyautogui.platformModule.keyboardMapping.get("f24") == 0:
+        invalid.append(("x+f24", "unsupported_key"))
+    for key, expected in invalid:
+        result = press_key(key)
+        root.update()
+        actual = field.get("1.0", "end-1c")
+        results.append({"case": key, "status": result["status"], "received": actual,
+                        "passed": result["status"] == expected and actual == ""})
+    field.insert("1.0", "Maple")
+    field.mark_set("insert", "1.2")
+    result = press_key("End")
+    root.update()
+    cursor = field.index("insert")
+    results.append({"case": "end_key", "status": result["status"], "cursor": cursor,
+                    "passed": result["success"] and cursor == "1.5"})
+    # Verify a chord from the widget's observable selection.
+    result = press_key("Shift+Home")
+    root.update()
+    selection = tuple(str(index) for index in field.tag_ranges("sel"))
+    results.append({"case": "select_to_start", "status": result["status"], "selection": selection,
+                    "passed": result["success"] and selection == ("1.0", "1.5")})
+    return results
+
+
 @patch("core.action_policy.check_action", return_value=None)
 def evaluate(_simulated_consent):
     import tkinter as tk
@@ -86,6 +117,7 @@ def evaluate(_simulated_consent):
             passed = result["success"] is supported and received == expected
             results.append({"case": name, "expected": expected, "received": received,
                             "status": result["status"], "passed": passed})
+        results.extend(measure_shortcuts(root, field))
         results.append(measure_interrupt(root, field))
         second_window = tk.Toplevel(root)
         second = tk.Text(second_window)

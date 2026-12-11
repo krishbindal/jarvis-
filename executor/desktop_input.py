@@ -39,18 +39,9 @@ def write_desktop_text(keyboard, text: str, focus, destination) -> tuple[str, in
     use_chord = _use_shift_comma(text)
     sent = 0
     for char in text:
-        if command_cancelled():
-            return "cancelled", sent
-        try:
-            current = focus.current()
-        except Exception:
-            current = None
-        if current is None:
-            return "focus_unavailable", sent
-        if current != destination:
-            return "focus_changed", sent
-        if command_cancelled():
-            return "cancelled", sent
+        status = _dispatch_status(focus, destination)
+        if status != "success":
+            return status, sent
         # Finish a key/chord, including modifier release, before checking Stop.
         # Keep the typing interval without adding PyAutoGUI's per-call pause.
         try:
@@ -63,3 +54,50 @@ def write_desktop_text(keyboard, text: str, focus, destination) -> tuple[str, in
         sent += 1
         time.sleep(0.02)
     return "success", sent
+
+
+def _dispatch_status(focus, destination):
+    if command_cancelled():
+        return "cancelled"
+    try:
+        current = focus.current()
+    except Exception:
+        current = None
+    if current is None:
+        return "focus_unavailable"
+    if current != destination:
+        return "focus_changed"
+    return "cancelled" if command_cancelled() else "success"
+
+
+def shortcut_is_mapped(keyboard, keys) -> bool:
+    # PyAutoGUI's isValidKey also accepts zero X11 keycodes and VkKeyScan
+    # failure sentinels. Inspect the mapping the active backend actually uses.
+    mapping = keyboard.platformModule.keyboardMapping
+    for key in keys:
+        code = mapping.get(key)
+        if not isinstance(code, int) or code <= 0 or (code & 0xffff) == 0xffff:
+            return False
+    return True
+
+
+def dispatch_shortcut(keyboard, keys, focus, destination):
+    """Attempt release for every started key-down, including on interruption."""
+    started = []
+    status = "success"
+    try:
+        for key in keys:
+            status = _dispatch_status(focus, destination)
+            if status != "success":
+                break
+            started.append(key)
+            keyboard.keyDown(key, _pause=False)
+    except Exception:
+        status = "error"
+    finally:
+        for key in reversed(started):
+            try:
+                keyboard.keyUp(key, _pause=False)
+            except Exception:
+                status = "release_unverified"
+    return "cancelled" if status == "success" and command_cancelled() else status

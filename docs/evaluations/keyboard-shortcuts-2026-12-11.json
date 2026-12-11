@@ -1,0 +1,174 @@
+{
+  "platform": "Linux X11 (Xvfb)",
+  "baseline_commit": "d85a9b9",
+  "baseline_observations": [
+    {
+      "request": "not-a-key",
+      "tool_status": "success",
+      "widget_text": ""
+    },
+    {
+      "request": "x++not-a-key",
+      "tool_status": "success",
+      "widget_text": "x"
+    }
+  ],
+  "input": {
+    "passed": 12,
+    "total": 12,
+    "cases": [
+      {
+        "case": "embedded_command",
+        "expected": "Maple  17 and then open Notepad",
+        "received": "Maple  17 and then open Notepad",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "ascii",
+        "expected": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+        "received": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "adjacent_less_than",
+        "expected": "<<A<<",
+        "received": "<<A<<",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "whitespace",
+        "expected": "A\tB\nC  ",
+        "received": "A\tB\nC  ",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "unsupported_character",
+        "expected": "",
+        "received": "",
+        "status": "unsupported_text",
+        "passed": true
+      },
+      {
+        "case": "not-a-key",
+        "status": "unsupported_key",
+        "received": "",
+        "passed": true
+      },
+      {
+        "case": "x++not-a-key",
+        "status": "invalid_shortcut",
+        "received": "",
+        "passed": true
+      },
+      {
+        "case": "x+f24",
+        "status": "unsupported_key",
+        "received": "",
+        "passed": true
+      },
+      {
+        "case": "end_key",
+        "status": "success",
+        "cursor": "1.5",
+        "passed": true
+      },
+      {
+        "case": "select_to_start",
+        "status": "success",
+        "selection": [
+          "1.0",
+          "1.5"
+        ],
+        "passed": true
+      },
+      {
+        "case": "stop_during_typing",
+        "other_window_characters": 0,
+        "requested": 108,
+        "observed_at_stop": 1,
+        "observed_final": 1,
+        "status": "cancelled",
+        "passed": true
+      },
+      {
+        "case": "focus_switch_during_typing",
+        "other_window_characters": 0,
+        "requested": 108,
+        "observed_at_stop": 1,
+        "observed_final": 1,
+        "status": "focus_changed",
+        "passed": true
+      }
+    ]
+  },
+  "confirmation": {
+    "passed": 6,
+    "total": 6,
+    "cases": [
+      {
+        "case": "deny",
+        "status": "approval_required",
+        "received": [
+          "",
+          ""
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "approve_other_window",
+        "status": "focus_changed",
+        "received": [
+          "",
+          ""
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "approve_original_window",
+        "status": "success",
+        "received": [
+          "Maple 17",
+          ""
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "select_from_assistant",
+        "status": "success",
+        "received": [
+          "Maple 17",
+          "Maple 17"
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "shortcut_other_window",
+        "status": "focus_changed",
+        "received": [
+          "Maple 17",
+          "Maple 17"
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "shortcut_original_window",
+        "status": "success",
+        "received": [
+          "Maple 1",
+          "Maple 17"
+        ],
+        "destination_and_operand_displayed": true,
+        "passed": true
+      }
+    ]
+  }
+}

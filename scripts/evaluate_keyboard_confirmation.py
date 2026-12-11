@@ -41,7 +41,7 @@ def text_windows(pipe):
 def evaluate():
     from PySide6.QtWidgets import QApplication, QMessageBox
     from core.action_policy import get_action_approvals
-    from executor.agent_tools import type_text
+    from executor.agent_tools import press_key, type_text
     from ui.main_window import JarvisWindow
     from utils.events import EventBus
 
@@ -85,6 +85,8 @@ def evaluate():
             ("approve_other_window", QMessageBox.StandardButton.Yes, 1, "focus_changed"),
             ("approve_original_window", QMessageBox.StandardButton.Yes, 0, "success"),
             ("select_from_assistant", QMessageBox.StandardButton.Yes, 1, "success"),
+            ("shortcut_other_window", QMessageBox.StandardButton.Yes, 1, "focus_changed"),
+            ("shortcut_original_window", QMessageBox.StandardButton.Yes, 0, "success"),
         ]:
             client.send("read")
             previous = receive()
@@ -103,15 +105,17 @@ def evaluate():
             else:
                 focus(0)
             result = {}
-            worker = Thread(target=lambda: result.update(type_text("Maple 17")), daemon=True)
+            shortcut = case.startswith("shortcut_")
+            action, operand = (press_key, "backspace") if shortcut else (type_text, "Maple 17")
+            worker = Thread(target=lambda: result.update(action(operand)), daemon=True)
             worker.start()
             if case == "select_from_assistant":
                 wait_until(lambda: any(event.get("stage") == "keyboard_target" for event in progress), 4)
                 focus(recipient)
             wait_until(lambda: bool(window._approval_boxes), 4)
             box, = window._approval_boxes.values()
-            shown = "Maple 17" in box.text() and "Window:" in box.text()
-            if case == "approve_other_window":
+            shown = operand in box.text() and "Window:" in box.text()
+            if case in {"approve_other_window", "shortcut_other_window"}:
                 focus(recipient)
             box.button(button).click()
             app.processEvents()
@@ -121,10 +125,13 @@ def evaluate():
             received = receive()
             expected_values = list(previous)
             if expected == "success":
-                expected_values[recipient] += "Maple 17"
+                if shortcut:
+                    expected_values[recipient] = expected_values[recipient][:-1]
+                else:
+                    expected_values[recipient] += "Maple 17"
             passed = shown and result.get("status") == expected and received == expected_values
             results.append({"case": case, "status": result.get("status"), "received": received,
-                            "destination_and_text_displayed": shown, "passed": passed})
+                            "destination_and_operand_displayed": shown, "passed": passed})
         print(json.dumps({"passed": sum(r["passed"] for r in results), "total": len(results),
                           "cases": results}, indent=2))
         return int(any(not r["passed"] for r in results))

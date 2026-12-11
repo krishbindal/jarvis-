@@ -87,7 +87,7 @@ def select_destination(focus):
     label, own = focus.describe(window)
     if not own:
         return window, label
-    if not get_action_approvals().prompt_for_typing_window():
+    if not get_action_approvals().prompt_for_keyboard_window():
         return None, ""
     deadline = time.monotonic() + SELECT_TIMEOUT
     while not command_cancelled() and time.monotonic() < deadline:

@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from executor import agent_tools, desktop_input
+from tests.keyboard_fixture import stable_keyboard_focus
 
 
 class DesktopInputTests(unittest.TestCase):
@@ -53,10 +54,13 @@ class DesktopInputTests(unittest.TestCase):
 
     def test_available_backend_receives_input(self):
         backend = Mock()
+        backend.platformModule.keyboardMapping = {"ctrl": 37, "s": 39}
         with (
+            stable_keyboard_focus(), patch("core.action_policy.check_action", return_value=None),
             patch.dict(sys.modules, {"pyautogui": backend}),
             patch.dict(desktop_input.os.environ, {"DISPLAY": ":1"}),
         ):
             response = agent_tools.press_key("ctrl+s")
         self.assertTrue(response["success"])
-        backend.hotkey.assert_called_once_with("ctrl", "s")
+        self.assertEqual([c.args for c in backend.keyDown.call_args_list], [("ctrl",), ("s",)])
+        self.assertEqual([c.args for c in backend.keyUp.call_args_list], [("s",), ("ctrl",)])

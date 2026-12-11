@@ -7,7 +7,7 @@ from typing import Dict, Any
 
 from core.command_control import command_cancelled
 from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
-from executor.desktop_input import get_desktop_input, write_desktop_text
+from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
 from utils.system_context import get_active_process_name, get_active_window_title, get_foreground_observation
@@ -17,61 +17,90 @@ def open_app(name: str) -> Dict[str, Any]:
     return system_open_app(name)
 
 
-def type_text(text: str) -> Dict[str, Any]:
-    # PyAutoGUI silently drops unmapped characters on some backends. Validate
-    # the complete operand before issuing even the first keyboard event.
-    if not text or any(not (" " <= char <= "~" or char in "\n\t") for char in text):
-        return {"success": False, "status": "unsupported_text",
-                "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
+def _keyboard_failure(status):
+    messages = {"cancelled": "Keyboard operation stopped.",
+                "focus_changed": "The selected window lost focus.",
+                "focus_unavailable": "Could not identify the destination window.",
+                "release_unverified": "Could not confirm release of all shortcut keys. Check the keyboard before retrying.",
+                "error": "Keyboard dispatch failed. Any in-flight key event is unverified."}
+    return {"success": False, "status": status, "message": messages[status]}
+
+
+def _approved_keyboard_action(action, field, operand, dispatch):
     from core.action_policy import check_action
 
-    sent = 0
     try:
         if command_cancelled():
-            return _typing_result("cancelled", sent, len(text))
+            return _keyboard_failure("cancelled")
         with keyboard_focus() as focus:
             destination, label = select_destination(focus)
             if command_cancelled():
-                return _typing_result("cancelled", sent, len(text))
+                return _keyboard_failure("cancelled")
             if destination is None:
-                return _typing_result("focus_unavailable", sent, len(text))
-            denied = check_action("automation:type", {"Window": f"{label} (0x{destination.handle:x})", "Text": text})
+                return _keyboard_failure("focus_unavailable")
+            denied = check_action(action, {"Window": f"{label} (0x{destination.handle:x})", field: operand})
             if denied is not None:
                 return denied
-            status = "focus_changed"
-            if wait_for_destination(focus, destination):
-                try:
-                    status, sent = write_desktop_text(get_desktop_input(), text, focus, destination)
-                except Exception:
-                    status = "error"
+            if not wait_for_destination(focus, destination):
+                return _keyboard_failure("cancelled" if command_cancelled() else "focus_changed")
+            try:
+                return dispatch(get_desktop_input(), focus, destination)
+            except Exception:
+                return _keyboard_failure("error")
     except Exception:
-        return _typing_result("focus_unavailable", sent, len(text))
-    return _typing_result("cancelled" if command_cancelled() else status, sent, len(text))
+        return _keyboard_failure("focus_unavailable")
 
 
-def _typing_result(status: str, sent: int, total: int) -> Dict[str, Any]:
-    messages = {"cancelled": "Typing stopped.", "focus_changed": "The destination window lost focus.",
-                "focus_unavailable": "Could not identify the destination window.",
-                "error": "Keyboard input or focus observation failed."}
-    message = f"Sent {sent} of {total} characters to the keyboard input handler."
-    if status == "error":
-        message = f"Completed {sent} of {total} character dispatches. Any in-flight key event is unverified."
-    if status != "success":
-        message = f"{messages[status]} {message}"
-    return {"success": status == "success", "status": status, "characters_sent": sent, "message": message}
+def type_text(text: str) -> Dict[str, Any]:
+    # Validate the complete operand before issuing even the first keyboard event.
+    if not text or any(not (" " <= char <= "~" or char in "\n\t") for char in text):
+        return {"success": False, "status": "unsupported_text",
+                "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
+
+    def send(keyboard, focus, destination):
+        status, sent = write_desktop_text(keyboard, text, focus, destination)
+        if command_cancelled():
+            status = "cancelled"
+        if status == "success":
+            return {"success": True, "status": status, "characters_sent": sent,
+                    "message": f"Sent {sent} of {len(text)} characters to the keyboard input handler."}
+        result = _keyboard_failure(status)
+        result["characters_sent"] = sent
+        result["message"] += f" Completed {sent} of {len(text)} character dispatches."
+        return result
+
+    result = _approved_keyboard_action("automation:type", "Text", text, send)
+    return {"characters_sent": 0, **result}
 
 
 def press_key(key: str) -> Dict[str, Any]:
-    try:
-        pyautogui = get_desktop_input()
-        if "+" in key:
-            parts = key.split("+")
-            pyautogui.hotkey(*[p.strip() for p in parts if p.strip()])
-        else:
-            pyautogui.press(key.strip())
-        return {"success": True, "status": "success", "message": f"Pressed {key}"}
-    except Exception as exc:  # noqa: BLE001
-        return {"success": False, "status": "error", "message": str(exc)}
+    value = key.strip() if isinstance(key, str) else ""
+    # '+' alone is a key. In a chord, 'ctrl++' means Ctrl plus the '+' key.
+    if value == "+":
+        keys = ["+"]
+    elif value.endswith("++"):
+        keys = value[:-2].split("+") + ["+"]
+    else:
+        keys = value.split("+")
+    keys = [k.strip() for k in keys]
+    if not all(keys):
+        return {"success": False, "status": "invalid_shortcut", "message": "The shortcut contains an empty key."}
+
+    # Uppercase letters in "Ctrl+A" name the key. On their own, keep their case.
+    if len(keys) > 1 or len(keys[0]) > 1:
+        keys = [k.lower() for k in keys]
+    keys = ["ctrl" if k == "control" else k for k in keys]
+
+    def send(keyboard, focus, destination):
+        if not shortcut_is_mapped(keyboard, keys):
+            return {"success": False, "status": "unsupported_key",
+                    "message": "The keyboard backend does not support every key in this shortcut."}
+        status = dispatch_shortcut(keyboard, keys, focus, destination)
+        if status != "success":
+            return _keyboard_failure(status)
+        return {"success": True, "status": "success", "message": "Sent the shortcut to the keyboard input handler."}
+
+    return _approved_keyboard_action("automation:press_key", "Shortcut", "+".join(keys), send)
 
 
 def click(description: str = "") -> Dict[str, Any]:
