@@ -1,7 +1,9 @@
 """Shared handling for desktop instructions that omit a concrete target."""
 import re
+from urllib.parse import urlsplit
 
 from core.command_parser import normalize
+from core.target_safety import inspect_open_target
 
 
 TARGET_QUESTIONS = {
@@ -61,3 +63,38 @@ def resolve_target_reference(command: str, current_app: str | None = None) -> tu
             return "close", current_app
         return "close", ""
     return "open", ""
+
+
+URL_QUESTION = "Which full HTTP or HTTPS address should I use?"
+_URL_TOKEN = re.compile(r"""(?<![\w:/])https?://[^\s<>"']+""", re.I)
+_CURRENT_PAGE = re.compile(r"\b(?:this|current) (?:page|url|site|website)\b", re.I)
+
+
+def _url_identity(value: str | None):
+    if not inspect_open_target(value, "url")[0]:
+        return None
+    url = urlsplit(value)
+    return url.scheme, url.netloc.lower(), url.path or "/", url.query, url.fragment
+
+
+def has_grounded_url(target: str, command: str, current_url: str | None = None) -> bool:
+    """Compare complete addresses, preserving path, query and fragment case."""
+    identity = _url_identity(target)
+    if identity is None:
+        return False
+    for match in _URL_TOKEN.finditer(command):
+        token = match.group()
+        if identity == _url_identity(token):
+            return True
+        # An unquoted URL at the end of a sentence may carry sentence punctuation.
+        if match.end() == len(command) and identity == _url_identity(token.rstrip(".!,")):
+            return True
+    return bool(_CURRENT_PAGE.search(command) and identity == _url_identity(current_url))
+
+
+def needs_url_clarification(action: str, target: str, command: str, current_url: str | None) -> bool:
+    # The native app launcher can also open HTTP(S) addresses.
+    opens_address = action in {"open_url", "download"} or (
+        action == "open_app" and target.lower().startswith(("https://", "http://"))
+    )
+    return opens_address and not has_grounded_url(target, command, current_url)

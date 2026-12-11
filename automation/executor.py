@@ -103,6 +103,13 @@ def execute_automation_plan(
     """
     Execute an automation plan step-by-step with feedback and context tracking.
     """
+    if plan.status:
+        message = plan.message
+        if plan.status == "clarification_required":
+            message = f"Planner question: {message[:240]} Please restate the full request with that detail."
+        return {"success": False, "status": plan.status, "message": message,
+                "reported_successes": 0, "attempted_steps": 0, "steps": []}
+
     step_results: List[Dict[str, Any]] = []
 
     _safe_emit(events, "command_progress", {"stage": "plan", "text": plan.goal or "automation"})

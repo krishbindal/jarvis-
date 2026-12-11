@@ -1,0 +1,260 @@
+{
+  "date_utc": "2026-12-11",
+  "environment": "Linux",
+  "scope": "Four fixed development prompts. Compares ordered proposals or a clarification. No desktop tools dispatched. Elapsed time includes inference.",
+  "stages": {
+    "validated_text_responses": {
+      "configured_model": "qwen2.5:1.5b",
+      "passed": 0,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 7180.26,
+          "passed": false
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [],
+          "status": "invalid_plan",
+          "source": "validation",
+          "message": "No provider returned a valid complete automation plan. No tool was dispatched.",
+          "elapsed_ms": 3648.54,
+          "passed": false
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [],
+          "status": "invalid_plan",
+          "source": "validation",
+          "message": "No provider returned a valid complete automation plan. No tool was dispatched.",
+          "elapsed_ms": 9091.26,
+          "passed": false
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "invalid_plan",
+          "source": "validation",
+          "message": "No provider returned a valid complete automation plan. No tool was dispatched.",
+          "elapsed_ms": 4334.87,
+          "passed": false
+        }
+      ]
+    },
+    "ollama_schema_and_prompt": {
+      "configured_model": "qwen2.5:1.5b",
+      "passed": 3,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 7402.03,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2467.58,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "Please wait while I locate the information for you.",
+          "elapsed_ms": 3923.34,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [
+            [
+              "open_url",
+              "https://www.example.com"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "The website has been opened.",
+          "elapsed_ms": 2696.02,
+          "passed": false
+        }
+      ]
+    },
+    "with_address_grounding": {
+      "configured_model": "qwen2.5:1.5b",
+      "passed": 4,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 8175.23,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2482.38,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 3856.28,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "clarification_required",
+          "source": "Ollama",
+          "message": "Which full HTTP or HTTPS address should I use?",
+          "elapsed_ms": 3241.05,
+          "passed": true
+        }
+      ]
+    }
+  }
+}

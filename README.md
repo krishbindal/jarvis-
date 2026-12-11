@@ -109,6 +109,11 @@ for starting tools (default 15 seconds). Restart JARVIS after changing them.
 The release checklist includes measured results for 45 and 60 seconds,
 respectively. [Local planner evaluation](docs/RELEASE_READINESS.md#agent-planning-evaluation)
 
+To evaluate complete automation plans locally, clear the Groq and Gemini keys,
+start Ollama with the configured model and run `python -m scripts.evaluate_automation_plans`.
+The benchmark checks each requested action and its position in the sequence.
+No desktop tools run during this evaluation. [Recorded results](docs/evaluations/automation-complete-plans-2026-12-11.json)
+
 Background vision, proactive/autonomous monitoring, file organization, knowledge indexing, the sentinel, system monitoring, and MCP subprocesses are **disabled by default**. Enable individual `JARVIS_ENABLE_*` flags in `.env` when you want the respective behavior. The file organizer automatically moves newly created files on Desktop/Downloads. Vision can send screenshots to cloud providers; use it only with explicit intent.
 
 Use `python main.py --doctor` for a dependency and AI setup overview. Logs are in `assets/logs/jarvis.log`. Full microphone, speaker, graphical automation, and Windows integrations must be verified on a Windows PC.

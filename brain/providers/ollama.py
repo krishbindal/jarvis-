@@ -8,7 +8,7 @@ from brain.providers.base import (
     AIProvider, check_text_completion,
     _safe_json_extract, _validate_steps, _valid_command_response,
 )
-from brain.provider_config import NORMAL_TIMEOUT
+from brain.provider_config import NORMAL_TIMEOUT, PLANNING_TEMP
 
 OLLAMA_BASE = "http://localhost:11434"
 OLLAMA_URL = f"{OLLAMA_BASE}/api/chat"
@@ -68,6 +68,12 @@ class OllamaProvider(AIProvider):
             raise
 
     def query(self, system_msg: str, prompt: str) -> str:
+        return self._query_chat(system_msg, prompt)
+
+    def query_json(self, system_msg: str, prompt: str, schema: dict) -> str:
+        return self._query_chat(system_msg, prompt, schema)
+
+    def _query_chat(self, system_msg: str, prompt: str, schema: dict | None = None) -> str:
         if not self.is_available():
             raise ValueError(f"Provider {self.name} is not reachable.")
 
@@ -80,7 +86,12 @@ class OllamaProvider(AIProvider):
             ],
             "stream": False,
         }
+        if schema is not None:
+            payload.update(format=schema, options={"temperature": PLANNING_TEMP, "num_predict": 384})
         resp = requests.post(OLLAMA_URL, json=payload, timeout=NORMAL_TIMEOUT + 2)
+        if schema is not None and resp.status_code == 400 and "format" in resp.text.lower():
+            check_provider_stop()
+            resp = requests.post(OLLAMA_URL, json={**payload, "format": "json"}, timeout=NORMAL_TIMEOUT + 2)
         if resp.status_code == 200:
             data = resp.json()
             check_text_completion(data.get("done_reason"))

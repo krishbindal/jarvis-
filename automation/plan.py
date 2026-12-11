@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
+from core.app_names import resolve_app
+from core.target_safety import inspect_open_target
+from executor.desktop_input import supports_keyboard_text
+
 ALLOWED_AUTOMATION_ACTIONS = {
     "open_app",
     "open_url",
@@ -13,6 +17,23 @@ ALLOWED_AUTOMATION_ACTIONS = {
     "type",
     "scroll",
     "download",
+}
+
+
+AUTOMATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "steps": {"type": "array", "maxItems": 6, "items": {
+            "type": "object", "properties": {
+                "action": {"enum": sorted(ALLOWED_AUTOMATION_ACTIONS)},
+                "target": {"type": "string"},
+                "app": {"type": "string"},
+            }, "required": ["action", "target"], "additionalProperties": False,
+        }},
+        "message": {"type": "string"},
+    },
+    "required": ["steps", "message"],
+    "additionalProperties": False,
 }
 
 
@@ -48,49 +69,71 @@ class AutomationPlan:
     source: str = "fallback"
     raw: str = ""
     message: str = ""
+    status: str = ""
 
     def is_actionable(self) -> bool:
-        return bool(self.steps)
+        return bool(self.steps) and not self.status
 
     def summary(self) -> str:
         return f"{len(self.steps)} step(s) from {self.source}"
 
 
-def _clean_str(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, str):
-        return value.strip()
-    return str(value).strip()
+def _text_field(data, *names, preserve=False, allow_integer=False):
+    values = [data[name] for name in names if name in data]
+    if allow_integer:
+        values = [str(value) if type(value) is int else value for value in values]
+    if any(not isinstance(value, str) for value in values):
+        raise ValueError("Expected text in automation plan")
+    values = [value if preserve else value.strip() for value in values if value != ""]
+    if len(set(values)) > 1:
+        raise ValueError("Conflicting field aliases in automation plan")
+    return values[0] if values else ""
 
 
 def normalize_plan(data: Dict[str, Any], source: str = "llm", raw: str = "") -> AutomationPlan:
-    """
-    Normalize arbitrary AI output into an AutomationPlan.
+    """Validate a complete provider proposal before admitting any step."""
+    if not isinstance(data, dict) or set(data) - {"goal", "intent", "task", "steps", "message", "say"}:
+        raise ValueError("Invalid automation plan fields")
+    proposed = data.get("steps")
+    if not isinstance(proposed, list) or len(proposed) > 6:
+        raise ValueError("Expected up to six automation steps")
+    plan = AutomationPlan(goal=_text_field(data, "goal", "intent", "task"), source=source, raw=raw,
+                          message=_text_field(data, "message", "say"))
+    if plan.message.endswith("?"):
+        # A proposal that still needs the user cannot authorize its own tools.
+        plan.status = "clarification_required"
+        return plan
 
-    Keeps only allowed actions, drops duplicates, and normalizes whitespace.
-    """
-    goal = _clean_str(data.get("goal") or data.get("intent") or data.get("task") or "")
-    message = _clean_str(data.get("message", ""))
+    plan.message = ""
     seen = set()
-    steps: List[AutomationStep] = []
-
-    for step in data.get("steps", []) or []:
-        if not isinstance(step, dict):
-            continue
-        action = _clean_str(step.get("action") or step.get("tool"))
-        if not action or action not in ALLOWED_AUTOMATION_ACTIONS:
-            continue
-        target = _clean_str(step.get("target") or step.get("input") or step.get("value"))
-        app = _clean_str(step.get("app"))
-        tool = _clean_str(step.get("tool")) or action
-        reason = _clean_str(step.get("reason") or step.get("why"))
-        meta = step.get("meta") or {}
-
-        key = (action, target, app, tool, reason)
+    for step in proposed:
+        if not isinstance(step, dict) or set(step) - {
+                "action", "tool", "app", "target", "input", "value", "reason", "why", "meta"}:
+            raise ValueError("Invalid automation step fields")
+        action = _text_field(step, "action", "tool")
+        if action not in ALLOWED_AUTOMATION_ACTIONS:
+            raise ValueError("Unsupported automation action")
+        app = _text_field(step, "app")
+        target = _text_field(step, "target", "input", "value", preserve=action == "type", allow_integer=action == "scroll")
+        reason = _text_field(step, "reason", "why")
+        meta = step.get("meta", {})
+        if not isinstance(meta, dict):
+            raise ValueError("Invalid automation metadata")
+        if action == "open_app" and not (app or target):
+            raise ValueError("An application name is required")
+        if action in {"search", "open_url", "download", "type"} and not target:
+            raise ValueError("Missing automation target")
+        if action == "open_app" and app and target and resolve_app(app) != resolve_app(target):
+            raise ValueError("Conflicting application targets")
+        if action in {"open_url", "download"} and not inspect_open_target(target, "url")[0]:
+            raise ValueError("Invalid web address")
+        if action == "type" and not supports_keyboard_text(target):
+            raise ValueError("Unsupported keyboard operand")
+        if action == "scroll" and target:
+            int(target)  # The executor accepts a signed integer or its default.
+        key = (action, target, app, reason)
         if key in seen:
-            continue
+            raise ValueError("Repeated automation step")
         seen.add(key)
-        steps.append(AutomationStep(action=action, target=target, app=app, tool=tool, reason=reason, meta=meta))
-
-    return AutomationPlan(goal=goal or "", steps=steps, source=source, raw=raw, message=message)
+        plan.steps.append(AutomationStep(action=action, target=target, app=app, tool=action, reason=reason, meta=meta))
+    return plan
