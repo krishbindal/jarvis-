@@ -7,7 +7,7 @@ from typing import Dict, Any
 
 from core.command_control import command_cancelled
 from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
-from executor.desktop_input import dispatch_shortcut, get_desktop_input, write_desktop_text
+from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
 from utils.system_context import get_active_process_name, get_active_window_title, get_foreground_observation
@@ -92,7 +92,7 @@ def press_key(key: str) -> Dict[str, Any]:
     keys = ["ctrl" if k == "control" else k for k in keys]
 
     def send(keyboard, focus, destination):
-        if not all(keyboard.isValidKey(k) for k in keys):
+        if not shortcut_is_mapped(keyboard, keys):
             return {"success": False, "status": "unsupported_key",
                     "message": "The keyboard backend does not support every key in this shortcut."}
         status = dispatch_shortcut(keyboard, keys, focus, destination)

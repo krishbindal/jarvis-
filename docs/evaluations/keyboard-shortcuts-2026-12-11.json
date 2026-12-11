@@ -14,8 +14,8 @@
     }
   ],
   "input": {
-    "passed": 11,
-    "total": 11,
+    "passed": 12,
+    "total": 12,
     "cases": [
       {
         "case": "embedded_command",
@@ -61,6 +61,12 @@
       {
         "case": "x++not-a-key",
         "status": "invalid_shortcut",
+        "received": "",
+        "passed": true
+      },
+      {
+        "case": "x+f24",
+        "status": "unsupported_key",
         "received": "",
         "passed": true
       },

@@ -58,7 +58,11 @@ def measure_shortcuts(root, field):
 
     field.delete("1.0", "end")
     results = []
-    for key, expected in (("not-a-key", "unsupported_key"), ("x++not-a-key", "invalid_shortcut")):
+    invalid = [("not-a-key", "unsupported_key"), ("x++not-a-key", "invalid_shortcut")]
+    import pyautogui
+    if pyautogui.platformModule.keyboardMapping.get("f24") == 0:
+        invalid.append(("x+f24", "unsupported_key"))
+    for key, expected in invalid:
         result = press_key(key)
         root.update()
         actual = field.get("1.0", "end-1c")

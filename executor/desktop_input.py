@@ -70,6 +70,17 @@ def _dispatch_status(focus, destination):
     return "cancelled" if command_cancelled() else "success"
 
 
+def shortcut_is_mapped(keyboard, keys) -> bool:
+    # PyAutoGUI's isValidKey also accepts zero X11 keycodes and VkKeyScan
+    # failure sentinels. Inspect the mapping the active backend actually uses.
+    mapping = keyboard.platformModule.keyboardMapping
+    for key in keys:
+        code = mapping.get(key)
+        if not isinstance(code, int) or code <= 0 or (code & 0xffff) == 0xffff:
+            return False
+    return True
+
+
 def dispatch_shortcut(keyboard, keys, focus, destination):
     """Attempt release for every started key-down, including on interruption."""
     started = []

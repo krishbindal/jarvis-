@@ -54,6 +54,7 @@ class DesktopInputTests(unittest.TestCase):
 
     def test_available_backend_receives_input(self):
         backend = Mock()
+        backend.platformModule.keyboardMapping = {"ctrl": 37, "s": 39}
         with (
             stable_keyboard_focus(), patch("core.action_policy.check_action", return_value=None),
             patch.dict(sys.modules, {"pyautogui": backend}),

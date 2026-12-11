@@ -22,6 +22,7 @@ class KeyboardFocusTests(unittest.TestCase):
         self.focus.describe.return_value = ("Editor", False)
         self.enterContext(patch("executor.agent_tools.keyboard_focus", return_value=nullcontext(self.focus)))
         self.keys = self.enterContext(patch("executor.agent_tools.get_desktop_input"))
+        self.keys.return_value.platformModule.keyboardMapping = {"ctrl": 37, "a": 38, "s": 39, "+": 21, "x": 53}
         self.approval = self.enterContext(patch("core.action_policy.check_action", return_value=None))
         self.enterContext(patch("executor.keyboard_focus.REFOCUS_TIMEOUT", 0))
 
@@ -81,10 +82,17 @@ class KeyboardFocusTests(unittest.TestCase):
                 self.assertEqual(press_key(invalid)["status"], "invalid_shortcut")
         self.approval.assert_not_called()
         keyboard = self.keys.return_value
-        keyboard.isValidKey.side_effect = lambda key: key == "x"
         self.assertEqual(press_key("x+missing")["status"], "unsupported_key")
         keyboard.keyDown.assert_not_called()
         keyboard.keyUp.assert_not_called()
+
+    def test_zero_keycode_and_windows_failure_sentinels_refuse_the_whole_chord(self):
+        keyboard = self.keys.return_value
+        for code in (0, -1, 65535, 4294967295):
+            with self.subTest(keycode=code):
+                keyboard.platformModule.keyboardMapping["f24"] = code
+                self.assertEqual(press_key("x+f24")["status"], "unsupported_key")
+                keyboard.keyDown.assert_not_called()
 
     def test_shortcut_releases_modifier_if_focus_changes_mid_chord(self):
         keyboard = self.keys.return_value
