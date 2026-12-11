@@ -1,5 +1,6 @@
 """Literal text and web addresses must survive splitting, routing and approval."""
 import unittest
+from tests.keyboard_fixture import stable_keyboard_focus, fixture_approval
 from unittest.mock import Mock, call, patch
 
 from automation.planner import build_automation_plan
@@ -27,14 +28,14 @@ class LiteralOperandsTests(unittest.TestCase):
         command = f'Please type "{value}"'
         with (
             patch("core.action_policy.check_action", return_value=None) as approval,
-            patch("core.app.agent_tools.type_text", return_value={"success": True, "status": "success",
-                                                                  "message": "fixture"}) as keyboard,
+            stable_keyboard_focus(),
+            patch("executor.agent_tools.get_desktop_input") as keyboard,
             patch("core.app.execute_action") as other,
             patch.object(self.app, "_run_automation_flow") as automation,
         ):
             self.app._process_command_threaded({"text": command})
-            approval.assert_called_once_with("automation:type", value)
-            keyboard.assert_called_once_with(value)
+            approval.assert_called_once_with("automation:type", fixture_approval(value))
+            self.assertEqual(keyboard.return_value.press.call_args_list, [call(c, _pause=False) for c in value])
             other.assert_not_called()
             automation.assert_not_called()
         self.assertEqual(self.results[-1]["status"], "success")
@@ -44,11 +45,12 @@ class LiteralOperandsTests(unittest.TestCase):
         denial = {"status": "denied", "success": False, "message": "Denied in test."}
         with (
             patch("core.action_policy.check_action", return_value=denial) as approval,
-            patch("core.app.agent_tools.type_text") as keyboard,
+            stable_keyboard_focus(),
+            patch("executor.agent_tools.get_desktop_input") as keyboard,
             patch("core.app.execute_action") as other,
         ):
             self.app._process_command_threaded({"text": command})
-        approval.assert_called_once_with("automation:type", "Please wait and then close Chrome")
+        approval.assert_called_once_with("automation:type", fixture_approval("Please wait and then close Chrome"))
         keyboard.assert_not_called()
         other.assert_not_called()
         self.assertFalse(self.results[-1]["success"])
@@ -58,13 +60,14 @@ class LiteralOperandsTests(unittest.TestCase):
         gate = CommandGate()
         with (
             command_scope(gate.begin()),
+            stable_keyboard_focus(),
             patch("core.action_policy.check_action", return_value=None) as approval,
             patch("executor.agent_tools.get_desktop_input") as keyboard,
             patch("core.app.execute_action") as other,
         ):
             keyboard.return_value.press.side_effect = lambda *args, **kwargs: gate.interrupt()
             self.app._process_command_threaded({"text": 'Type "ABC" and then open Notepad'})
-        approval.assert_called_once_with("automation:type", "ABC")
+        approval.assert_called_once_with("automation:type", fixture_approval("ABC"))
         keyboard.return_value.press.assert_called_once_with("A", _pause=False)
         other.assert_not_called()
         result = self.results[-1]
@@ -150,7 +153,7 @@ class LiteralOperandsTests(unittest.TestCase):
         from executor.agent_tools import type_text
 
         value = "Private SAMPLE"
-        with patch("executor.agent_tools.get_desktop_input") as keyboard:
+        with stable_keyboard_focus(), patch("core.action_policy.check_action", return_value=None), patch("executor.agent_tools.get_desktop_input") as keyboard:
             self.assertEqual(type_text(value + "é")["status"], "unsupported_text")
             keyboard.assert_not_called()
             sent = type_text(value)

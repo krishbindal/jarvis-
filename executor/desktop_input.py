@@ -34,19 +34,32 @@ def _use_shift_comma(text: str) -> bool:
         display.close()
 
 
-def write_desktop_text(keyboard, text: str) -> int:
-    """Return the number of character dispatches completed before Stop."""
+def write_desktop_text(keyboard, text: str, focus, destination) -> tuple[str, int]:
+    """Count completed characters, stopping when focus or cancellation changes."""
     use_chord = _use_shift_comma(text)
     sent = 0
     for char in text:
         if command_cancelled():
-            break
+            return "cancelled", sent
+        try:
+            current = focus.current()
+        except Exception:
+            current = None
+        if current is None:
+            return "focus_unavailable", sent
+        if current != destination:
+            return "focus_changed", sent
+        if command_cancelled():
+            return "cancelled", sent
         # Finish a key/chord, including modifier release, before checking Stop.
         # Keep the typing interval without adding PyAutoGUI's per-call pause.
-        if char == "<" and use_chord:
-            keyboard.hotkey("shift", ",", _pause=False)
-        else:
-            keyboard.press(char, _pause=False)
+        try:
+            if char == "<" and use_chord:
+                keyboard.hotkey("shift", ",", _pause=False)
+            else:
+                keyboard.press(char, _pause=False)
+        except Exception:
+            return "error", sent
         sent += 1
         time.sleep(0.02)
-    return sent
+    return "success", sent

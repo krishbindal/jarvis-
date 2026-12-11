@@ -1,5 +1,6 @@
 """Route follow-ups against observed results without invoking desktop tools."""
 import unittest
+from tests.keyboard_fixture import stable_keyboard_focus, fixture_approval
 from unittest.mock import Mock, patch
 
 from core.app import JarvisApp
@@ -129,7 +130,8 @@ class FollowupRoutingTests(unittest.TestCase):
         denial = {"success": False, "status": "denied", "message": "Keyboard input denied."}
         with (
             patch("core.action_policy.check_action", return_value=denial) as permission,
-            patch("core.app.agent_tools.type_text") as keyboard,
+            stable_keyboard_focus(),
+            patch("executor.agent_tools.get_desktop_input") as keyboard,
             patch("core.app.execute_action") as execute,
             patch("core.app.save_interaction"),
             patch("core.app.learn_from_interaction"),
@@ -137,7 +139,7 @@ class FollowupRoutingTests(unittest.TestCase):
             for command in ("Paste that value here", "Paint", '"Report 7!"'):
                 app._process_command_threaded({"text": command})
         self.assertEqual([r["status"] for r in results], ["clarification_required", "clarification_required", "denied"])
-        permission.assert_called_once_with("automation:type", "Report 7!")
+        permission.assert_called_once_with("automation:type", fixture_approval("Report 7!"))
         keyboard.assert_not_called()
         execute.assert_not_called()
 

@@ -1,6 +1,7 @@
 """Approval decisions are one-shot and require an actual local UI response."""
 import threading
 import unittest
+from tests.keyboard_fixture import stable_keyboard_focus
 from unittest.mock import MagicMock, patch
 
 from core.action_policy import (
@@ -100,7 +101,8 @@ class PolicyUnitTests(unittest.TestCase):
     def test_direct_agent_keyboard_and_screen_bypass_is_denied(self):
         from core.app import JarvisApp
         with (
-            patch("core.app.agent_tools.type_text") as type_text,
+            stable_keyboard_focus(),
+            patch("executor.agent_tools.get_desktop_input") as type_text,
             patch("core.app.agent_tools.press_key") as press_key,
             patch("core.app.agent_tools.read_screen") as screen,
         ):

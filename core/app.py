@@ -1016,7 +1016,6 @@ class JarvisApp:
         # approval policy as plan execution before keyboard/click/screen access.
         from core.action_policy import check_action
         protected = {
-            "type_text": "automation:type",
             "press_key": "automation:press_key",
             "click": "automation:click",
             "read_screen": "capture_screen",
