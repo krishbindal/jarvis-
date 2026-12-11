@@ -332,3 +332,9 @@ Run `python -m scripts.evaluate_keyboard_input` and `python -m scripts.evaluate_
 At `8078a27`, “Press Ctrl+A” and “Press End” entered the unknown-command route. These forms now reach the keyboard tool through the command worker with no model call. The direct planners also recognize a supplied chord. Worker regressions verify one approval, preservation of key case and termination of a compound request on denial.
 
 The six development prompts passed with Qwen 2.5 1.5B configured. Foreground inspection, the explicit shortcut and missing-target clarification used deterministic rules. The shortcut proposal took 0.37 ms in this run. This measures first-step selection. The separate widget and approval evaluations cover execution. [Recorded planner results](evaluations/explicit-shortcuts-2026-12-11.json)
+
+### Complete automation plans
+
+The planner used to discard an unsupported step and could report a shorter task as successful. It now validates a provider's entire automation proposal before dispatch. If the next provider also supplies an invalid proposal, the command worker reports the rejection. A planner question pauses the whole proposal. Proposed HTTP(S) destinations for navigation or download must match a supplied address or the known URL of a page the user explicitly refers to.
+
+On four fixed development prompts, Qwen 2.5 1.5B with text responses passed 0/4, then 3/4 with an Ollama schema and revised instructions. The third case required opening Notepad and searching the requested phrase in order. In the fourth, the model invented a website for an unspecified destination. After address validation the planner asked for the URL, bringing the run to 4/4. Each stage ran once. These prompts informed development. Wider task coverage, unseen prompts and execution on physical Windows remain unevaluated by this benchmark. [Prompts, proposals and timings](evaluations/automation-complete-plans-2026-12-11.json)

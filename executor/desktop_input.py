@@ -16,6 +16,10 @@ def get_desktop_input():
     return pyautogui
 
 
+def supports_keyboard_text(text) -> bool:
+    return isinstance(text, str) and bool(text) and all(" " <= c <= "~" or c in "\n\t" for c in text)
+
+
 def _use_shift_comma(text: str) -> bool:
     if not sys.platform.startswith("linux") or "<" not in text:
         return False

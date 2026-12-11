@@ -17,7 +17,7 @@ from brain.structured_output import (
 )
 from core.command_parser import literal_operand
 from core.conversation import is_foreground_app_question, is_information_request
-from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
+from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
 from core.command_control import ProviderStopped, call_provider, check_provider_stop
 from utils.logger import get_logger
 
@@ -163,7 +163,11 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
 
     for provider in (_call_groq, _call_ollama):
         try:
-            return _parse_plan(call_provider(provider, prompt))
+            steps, message = _parse_plan(call_provider(provider, prompt))
+            if any(needs_url_clarification(step["tool"], step["input"], command, context.get("current_url"))
+                   for step in steps):
+                return [], URL_QUESTION
+            return steps, message
         except ProviderStopped:
             raise
         except Exception as exc:

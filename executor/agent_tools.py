@@ -7,7 +7,7 @@ from typing import Dict, Any
 
 from core.command_control import command_cancelled
 from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
-from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, write_desktop_text
+from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, supports_keyboard_text, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
 from utils.system_context import get_active_process_name, get_active_window_title, get_foreground_observation
@@ -53,7 +53,7 @@ def _approved_keyboard_action(action, field, operand, dispatch):
 
 def type_text(text: str) -> Dict[str, Any]:
     # Validate the complete operand before issuing even the first keyboard event.
-    if not text or any(not (" " <= char <= "~" or char in "\n\t") for char in text):
+    if not supports_keyboard_text(text):
         return {"success": False, "status": "unsupported_text",
                 "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
 

@@ -13,7 +13,7 @@ from utils.events import EventBus
 
 class ProviderCancellationTests(unittest.TestCase):
     def test_stop_releases_command_and_followup_while_provider_is_still_waiting(self):
-        provider = Mock()
+        provider = Mock(spec=["query", "name"])
         started, resume = threading.Event(), threading.Event()
         provider_done = threading.Event()
 

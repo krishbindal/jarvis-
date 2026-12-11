@@ -671,7 +671,7 @@ class JarvisApp:
         plan = build_automation_plan(raw_text, self._context.snapshot())
         if command_cancelled():
             result = cancelled_result()
-        elif plan.is_actionable():
+        elif plan.status or plan.is_actionable():
             logger.info("[AUTOMATION] %s", plan.summary())
             result = execute_automation_plan(plan, self._context, self._events, self._interactions)
         else:
