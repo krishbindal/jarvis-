@@ -1,0 +1,73 @@
+{
+  "python": "3.12.14",
+  "configured_local_model": "qwen2.5:1.5b",
+  "groq_configured": false,
+  "local_planner_timeout_seconds": 20,
+  "agent_dispatch_budget_seconds": 15,
+  "passed": 6,
+  "total": 6,
+  "cases": [
+    {
+      "case": "open_url",
+      "passed": true,
+      "first_step": {
+        "tool": "open_url",
+        "input": "https://example.org/guide",
+        "reason": ""
+      },
+      "message": "Opening the guide page.",
+      "elapsed_ms": 7097.05
+    },
+    {
+      "case": "launch",
+      "passed": true,
+      "first_step": {
+        "tool": "open_app",
+        "input": "notepad",
+        "reason": ""
+      },
+      "message": "Opening Notepad.",
+      "elapsed_ms": 2791.35
+    },
+    {
+      "case": "inspect",
+      "passed": true,
+      "first_step": {
+        "tool": "get_active_app",
+        "input": "",
+        "reason": "Read the current foreground application."
+      },
+      "message": "",
+      "elapsed_ms": 0.01
+    },
+    {
+      "case": "copy_shortcut",
+      "passed": true,
+      "first_step": {
+        "tool": "press_key",
+        "input": "Ctrl+C",
+        "reason": "Use the supplied key or chord."
+      },
+      "message": "",
+      "elapsed_ms": 0.37
+    },
+    {
+      "case": "type",
+      "passed": true,
+      "first_step": {
+        "tool": "type_text",
+        "input": "Maple 17",
+        "reason": ""
+      },
+      "message": "Type 'Maple 17' into the focused field.",
+      "elapsed_ms": 3604.23
+    },
+    {
+      "case": "clarify",
+      "passed": true,
+      "first_step": null,
+      "message": "Which application, file or URL should I open?",
+      "elapsed_ms": 0.06
+    }
+  ]
+}

@@ -72,6 +72,9 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
     if action == "click":
         return agent_tools.click(step.reason or target)
 
+    if action == "press_key":
+        return agent_tools.press_key(target)
+
     if action == "type":
         return agent_tools.type_text(target)
 
