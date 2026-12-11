@@ -65,6 +65,15 @@ class ActionApprovalManager:
             if not ready:
                 self._cancel_locked()
 
+    def prompt_for_typing_window(self) -> bool:
+        with self._lock:
+            bus = self._bus if self._ui_ready else None
+        if bus is None:
+            return False
+        bus.emit("command_progress", {"stage": "keyboard_target",
+                                      "text": "Focus the window to type into within 8 seconds."})
+        return True
+
     def request(self, action: str, target: Any = "") -> bool:
         if not needs_approval(action):
             return True
@@ -85,19 +94,19 @@ class ActionApprovalManager:
 
         # Do not expose generated scripts or email/clipboard bodies in logs.
         details = ""
-        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file"}
+        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file", "automation:type"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []
-            full_paths = []
-            for label, path in target.items():
+            full_values = []
+            for label, value in target.items():
                 # Keep ordinary Windows paths readable in the prompt. Escape
                 # control characters so a filename cannot add a second label.
-                readable = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in path)
+                readable = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in value)
                 preview = readable if len(readable) <= 68 else readable[:30] + "…" + readable[-36:]
                 previews.append(f'{label}: "{preview}"')
-                full_paths.append(f"{label}: {json.dumps(path, ensure_ascii=True)}")
+                full_values.append(f"{label}: {json.dumps(value, ensure_ascii=True)}")
             summary = "\n".join(previews)
-            full = "\n".join(full_paths)
+            full = "\n".join(full_values)
             if full != summary:
                 details = full
         elif action == "execute_python" or action.startswith("skill:system_agent"):

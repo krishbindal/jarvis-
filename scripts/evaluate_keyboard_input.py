@@ -5,9 +5,10 @@ import subprocess
 import sys
 from threading import Thread
 from time import monotonic, sleep
+from unittest.mock import patch
 
 
-def measure_stop(root, field):
+def measure_interrupt(root, field, other=None):
     from core.command_control import CommandGate, command_scope
     from executor.agent_tools import type_text
 
@@ -31,21 +32,29 @@ def measure_stop(root, field):
             length = len(field.get("1.0", "end-1c"))
             if at_stop is None and length:
                 at_stop = length
-                gate.interrupt()
+                if other is None:
+                    gate.interrupt()
+                else:
+                    other.focus_force()
+                    root.update()
             sleep(0.002)
     finally:
         gate.close()
         worker.join(1)
     root.update()
     actual = field.get("1.0", "end-1c")
-    passed = (not worker.is_alive() and result.get("status") == "cancelled"
+    other_text = other.get("1.0", "end-1c") if other is not None else ""
+    expected_status = "cancelled" if other is None else "focus_changed"
+    passed = (not worker.is_alive() and result.get("status") == expected_status and not other_text
               and at_stop is not None and at_stop <= len(actual) < len(text)
               and actual == text[:len(actual)] and len(actual) == result.get("characters_sent"))
-    return {"case": "stop_during_typing", "requested": len(text), "observed_at_stop": at_stop,
+    return {"case": "stop_during_typing" if other is None else "focus_switch_during_typing",
+            "other_window_characters": len(other_text), "requested": len(text), "observed_at_stop": at_stop,
             "observed_final": len(actual), "status": result.get("status"), "passed": passed}
 
 
-def evaluate():
+@patch("core.action_policy.check_action", return_value=None)
+def evaluate(_simulated_consent):
     import tkinter as tk
 
     from executor.agent_tools import type_text
@@ -77,7 +86,14 @@ def evaluate():
             passed = result["success"] is supported and received == expected
             results.append({"case": name, "expected": expected, "received": received,
                             "status": result["status"], "passed": passed})
-        results.append(measure_stop(root, field))
+        results.append(measure_interrupt(root, field))
+        second_window = tk.Toplevel(root)
+        second = tk.Text(second_window)
+        second.pack()
+        root.update()
+        field.focus_force()
+        root.update()
+        results.append(measure_interrupt(root, field, second))
         print(json.dumps({"passed": sum(row["passed"] for row in results), "total": len(results),
                           "cases": results}, indent=2))
         return int(any(not row["passed"] for row in results))

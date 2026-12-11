@@ -1,0 +1,115 @@
+{
+  "baseline_commit": "4decec5",
+  "platform": "Linux X11 (Xvfb)",
+  "before": {
+    "requested_characters": 108,
+    "first_window_characters": 1,
+    "other_window_characters": 107,
+    "tool_status": "success"
+  },
+  "keyboard_widget_evaluation": {
+    "passed": 7,
+    "total": 7,
+    "cases": [
+      {
+        "case": "embedded_command",
+        "expected": "Maple  17 and then open Notepad",
+        "received": "Maple  17 and then open Notepad",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "ascii",
+        "expected": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+        "received": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "adjacent_less_than",
+        "expected": "<<A<<",
+        "received": "<<A<<",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "whitespace",
+        "expected": "A\tB\nC  ",
+        "received": "A\tB\nC  ",
+        "status": "success",
+        "passed": true
+      },
+      {
+        "case": "unsupported_character",
+        "expected": "",
+        "received": "",
+        "status": "unsupported_text",
+        "passed": true
+      },
+      {
+        "case": "stop_during_typing",
+        "other_window_characters": 0,
+        "requested": 108,
+        "observed_at_stop": 1,
+        "observed_final": 1,
+        "status": "cancelled",
+        "passed": true
+      },
+      {
+        "case": "focus_switch_during_typing",
+        "other_window_characters": 0,
+        "requested": 108,
+        "observed_at_stop": 1,
+        "observed_final": 1,
+        "status": "focus_changed",
+        "passed": true
+      }
+    ]
+  },
+  "qt_approval_evaluation": {
+    "passed": 4,
+    "total": 4,
+    "cases": [
+      {
+        "case": "deny",
+        "status": "approval_required",
+        "received": [
+          "",
+          ""
+        ],
+        "destination_and_text_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "approve_other_window",
+        "status": "focus_changed",
+        "received": [
+          "",
+          ""
+        ],
+        "destination_and_text_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "approve_original_window",
+        "status": "success",
+        "received": [
+          "Maple 17",
+          ""
+        ],
+        "destination_and_text_displayed": true,
+        "passed": true
+      },
+      {
+        "case": "select_from_assistant",
+        "status": "success",
+        "received": [
+          "Maple 17",
+          "Maple 17"
+        ],
+        "destination_and_text_displayed": true,
+        "passed": true
+      }
+    ]
+  }
+}

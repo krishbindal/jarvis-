@@ -64,7 +64,7 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
         res.setdefault("app_used", app_choice)
         return res
 
-    if action in ("click", "type", "download"):
+    if action in ("click", "download"):
         denied = check_action("automation:" + action, target or step.reason)
         if denied is not None:
             return denied

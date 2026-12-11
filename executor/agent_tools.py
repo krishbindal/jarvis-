@@ -6,6 +6,7 @@ import time
 from typing import Dict, Any
 
 from core.command_control import command_cancelled
+from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
 from executor.desktop_input import get_desktop_input, write_desktop_text
 
 from executor.system_executor import open_app as system_open_app, capture_screen
@@ -22,15 +23,42 @@ def type_text(text: str) -> Dict[str, Any]:
     if not text or any(not (" " <= char <= "~" or char in "\n\t") for char in text):
         return {"success": False, "status": "unsupported_text",
                 "message": "Keyboard typing supports printable ASCII, tabs and newlines on this backend."}
+    from core.action_policy import check_action
+
+    sent = 0
     try:
-        sent = 0 if command_cancelled() else write_desktop_text(get_desktop_input(), text)
-        if command_cancelled() or sent < len(text):
-            return {"success": False, "status": "cancelled", "characters_sent": sent,
-                    "message": f"Typing stopped. Sent {sent} of {len(text)} characters to the keyboard input handler."}
-        return {"success": True, "status": "success", "characters_sent": sent,
-                "message": f"Sent {sent} characters to the keyboard input handler."}
-    except Exception as exc:  # noqa: BLE001
-        return {"success": False, "status": "error", "message": str(exc)}
+        if command_cancelled():
+            return _typing_result("cancelled", sent, len(text))
+        with keyboard_focus() as focus:
+            destination, label = select_destination(focus)
+            if command_cancelled():
+                return _typing_result("cancelled", sent, len(text))
+            if destination is None:
+                return _typing_result("focus_unavailable", sent, len(text))
+            denied = check_action("automation:type", {"Window": f"{label} (0x{destination.handle:x})", "Text": text})
+            if denied is not None:
+                return denied
+            status = "focus_changed"
+            if wait_for_destination(focus, destination):
+                try:
+                    status, sent = write_desktop_text(get_desktop_input(), text, focus, destination)
+                except Exception:
+                    status = "error"
+    except Exception:
+        return _typing_result("focus_unavailable", sent, len(text))
+    return _typing_result("cancelled" if command_cancelled() else status, sent, len(text))
+
+
+def _typing_result(status: str, sent: int, total: int) -> Dict[str, Any]:
+    messages = {"cancelled": "Typing stopped.", "focus_changed": "The destination window lost focus.",
+                "focus_unavailable": "Could not identify the destination window.",
+                "error": "Keyboard input or focus observation failed."}
+    message = f"Sent {sent} of {total} characters to the keyboard input handler."
+    if status == "error":
+        message = f"Completed {sent} of {total} character dispatches. Any in-flight key event is unverified."
+    if status != "success":
+        message = f"{messages[status]} {message}"
+    return {"success": status == "success", "status": status, "characters_sent": sent, "message": message}
 
 
 def press_key(key: str) -> Dict[str, Any]:
