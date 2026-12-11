@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from automation.executor import _execute_step
 from automation.plan import AutomationStep
 from core.command_control import command_scope
-from executor.agent_tools import type_text
+from executor.agent_tools import press_key, type_text
 from executor.keyboard_focus import Window, WindowsFocus
 
 
@@ -43,7 +43,7 @@ class KeyboardFocusTests(unittest.TestCase):
     def test_assistant_window_requires_an_external_selection_before_approval(self):
         self.focus.current.side_effect = [self.first, self.second, self.second, self.second]
         self.focus.describe.side_effect = [("JARVIS", True), ("Notes", False)]
-        with patch("core.action_policy.ActionApprovalManager.prompt_for_typing_window", return_value=True) as prompt:
+        with patch("core.action_policy.ActionApprovalManager.prompt_for_keyboard_window", return_value=True) as prompt:
             result = type_text("A")
         prompt.assert_called_once()
         self.assertTrue(result["success"])
@@ -56,7 +56,7 @@ class KeyboardFocusTests(unittest.TestCase):
             stop.set()
             return True
 
-        with command_scope(stop), patch("core.action_policy.ActionApprovalManager.prompt_for_typing_window",
+        with command_scope(stop), patch("core.action_policy.ActionApprovalManager.prompt_for_keyboard_window",
                                         side_effect=stop_on_prompt):
             result = type_text("ABC")
         self.assertEqual(result["status"], "cancelled")
@@ -74,6 +74,45 @@ class KeyboardFocusTests(unittest.TestCase):
         result = type_text("ABC")
         self.assertEqual((result["status"], result["characters_sent"]), ("error", 1))
         self.assertFalse(result["success"])
+
+    def test_malformed_or_unmapped_shortcut_cannot_partially_dispatch(self):
+        for invalid in ("", "ctrl+", "+x", "x++missing"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(press_key(invalid)["status"], "invalid_shortcut")
+        self.approval.assert_not_called()
+        keyboard = self.keys.return_value
+        keyboard.isValidKey.side_effect = lambda key: key == "x"
+        self.assertEqual(press_key("x+missing")["status"], "unsupported_key")
+        keyboard.keyDown.assert_not_called()
+        keyboard.keyUp.assert_not_called()
+
+    def test_shortcut_releases_modifier_if_focus_changes_mid_chord(self):
+        keyboard = self.keys.return_value
+        keyboard.keyDown.side_effect = lambda *args, **kwargs: setattr(self.focus.current, "return_value", self.second)
+        result = press_key("Control+A")
+        self.approval.assert_called_once_with("automation:press_key", {"Window": "Editor (0xc)", "Shortcut": "ctrl+a"})
+        self.assertEqual(result["status"], "focus_changed")
+        keyboard.keyDown.assert_called_once_with("ctrl", _pause=False)
+        keyboard.keyUp.assert_called_once_with("ctrl", _pause=False)
+
+    def test_shortcut_attempts_all_releases_on_backend_failure(self):
+        keyboard = self.keys.return_value
+        keyboard.keyDown.side_effect = [None, RuntimeError("partial key event")]
+        keyboard.keyUp.side_effect = [RuntimeError("release failed"), None]
+        result = press_key("ctrl++")
+        self.assertFalse(result["success"])
+        self.assertEqual(result["status"], "release_unverified")
+        self.assertEqual([c.args for c in keyboard.keyUp.call_args_list], [("+",), ("ctrl",)])
+
+    def test_shortcut_stop_after_modifier_releases_it_and_skips_last_key(self):
+        stop = threading.Event()
+        keyboard = self.keys.return_value
+        keyboard.keyDown.side_effect = lambda *args, **kwargs: stop.set()
+        with command_scope(stop):
+            result = press_key("ctrl+s")
+        self.assertEqual(result["status"], "cancelled")
+        keyboard.keyDown.assert_called_once_with("ctrl", _pause=False)
+        keyboard.keyUp.assert_called_once_with("ctrl", _pause=False)
 
     def test_win32_identity_requires_window_and_process(self):
         gui, process = Mock(), Mock()

@@ -65,13 +65,13 @@ class ActionApprovalManager:
             if not ready:
                 self._cancel_locked()
 
-    def prompt_for_typing_window(self) -> bool:
+    def prompt_for_keyboard_window(self) -> bool:
         with self._lock:
             bus = self._bus if self._ui_ready else None
         if bus is None:
             return False
         bus.emit("command_progress", {"stage": "keyboard_target",
-                                      "text": "Focus the window to type into within 8 seconds."})
+                                      "text": "Focus the destination window within 8 seconds."})
         return True
 
     def request(self, action: str, target: Any = "") -> bool:
@@ -94,7 +94,7 @@ class ActionApprovalManager:
 
         # Do not expose generated scripts or email/clipboard bodies in logs.
         details = ""
-        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file", "automation:type"}
+        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file", "automation:type", "automation:press_key"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []
             full_values = []

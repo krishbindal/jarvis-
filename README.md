@@ -13,6 +13,9 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 
 For exact keyboard input, use straight quotes, for example `Type "Maple  17 and then open Notepad"`. If the dashboard has focus, select the destination window within eight seconds. Check the window and text in the approval dialog, choose Yes, then return to that window within five seconds. JARVIS checks the native window before each character and stops if it detects a focus change. Select the intended field before approving. A connector after the closing quote starts the next command. The keyboard backend accepts printable ASCII, tabs and newlines. It rejects unsupported characters before sending input.
 
+Keyboard shortcuts use the same window selection and approval dialog. Check the displayed shortcut and destination before choosing Yes. JARVIS validates the entire chord before sending its first key and attempts to release each started key if Stop or a focus change interrupts the chord. A successful dispatch confirms delivery to the keyboard backend. The destination app may handle the shortcut differently.
+
+
 To open a case-sensitive link, give the full address, for example `Open https://example.org/ProjectA?Key=Maple in Firefox`. The path and query reach the browser with their original spelling.
 
 ## Autonomous Intelligence

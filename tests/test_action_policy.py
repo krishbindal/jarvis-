@@ -103,7 +103,6 @@ class PolicyUnitTests(unittest.TestCase):
         with (
             stable_keyboard_focus(),
             patch("executor.agent_tools.get_desktop_input") as type_text,
-            patch("core.app.agent_tools.press_key") as press_key,
             patch("core.app.agent_tools.read_screen") as screen,
         ):
             for tool in ("type_text", "press_key", "read_screen"):
@@ -111,7 +110,6 @@ class PolicyUnitTests(unittest.TestCase):
                     result = JarvisApp._execute_tool_step(object(), tool, "sensitive")
                     self.assertEqual(result["status"], "approval_required")
         type_text.assert_not_called()
-        press_key.assert_not_called()
         screen.assert_not_called()
 
     def test_automation_click_denied_without_ui(self):
