@@ -173,7 +173,12 @@ file. This needs a filesystem that supports hard links, such as NTFS.
 With `JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS=1`, photographic memory replaces
 its rolling `assets/memory/photo_memory.png` after a successful capture.
 
-Clipboard monitoring (`JARVIS_ENABLE_CLIPBOARD_MONITOR=1`) alone neither uploads nor persists clipboard contents. Those require separate `JARVIS_ALLOW_CLOUD_CLIPBOARD=1` and `JARVIS_REMEMBER_CLIPBOARD=1` settings, respectively. Autonomous local screen snapshots require `JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS=1`; screen files remain on the device until you delete them. Command-text logging defaults off (`JARVIS_LOG_COMMAND_TEXT=0`).
+Windows clipboard polling requires `JARVIS_ENABLE_CLIPBOARD_MONITOR=1` and at least one feature below.
+
+- `JARVIS_ALLOW_CLOUD_CLIPBOARD=1` requests approval for each eligible link, code sample or long text. The dialog previews the excerpt, with up to 1,000 characters available in the details. Responses appear in the dashboard.
+- `JARVIS_REMEMBER_CLIPBOARD=1` automatically stores the first 200 characters of eligible items longer than 500 characters as a local SQLite observation. This runs independently of provider approval.
+
+The monitor skips items over 65,536 characters and items matching common credential patterns, including private key headers and bearer tokens. Unrecognized secrets can still pass the filter. Command-text logging defaults off (`JARVIS_LOG_COMMAND_TEXT=0`).
 
 **Limitations:** Other features can still explicitly send text to configured AI providers, and memory/history persist in local SQLite. These settings are controls for the specified automatic flows, not a full data-loss prevention system or a security boundary.
 

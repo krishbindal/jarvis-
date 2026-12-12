@@ -75,7 +75,7 @@ ALLOW_CODE_EXECUTION = _env_flag("JARVIS_ALLOW_CODE_EXECUTION", False)
 ALLOW_MODEL_CODE_EXECUTION = _env_flag("JARVIS_ALLOW_MODEL_CODE_EXECUTION", False)
 # Allow only staging model-written skills for human review; never auto-load.
 ENABLE_SKILL_GENERATION = _env_flag("JARVIS_ENABLE_SKILL_GENERATION", False)
-# When False, clipboard contents are not sent to cloud LLMs.
+# Start clipboard polling only when a clipboard feature is enabled.
 ENABLE_CLIPBOARD_MONITOR = _env_flag("JARVIS_ENABLE_CLIPBOARD_MONITOR", False)
 # When False, auto pip-install of missing modules is disabled.
 ALLOW_AUTO_PIP = _env_flag("JARVIS_ALLOW_AUTO_PIP", False)
