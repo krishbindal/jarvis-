@@ -28,6 +28,9 @@ def text_windows(pipe):
             if command == "close":
                 break
             if command == "read":
+                # X11 can deliver keys while poll() waits for the read request.
+                # Dispatch queued input before sampling either text widget.
+                root.update()
                 pipe.send([field.get("1.0", "end-1c") for field in fields])
             else:
                 fields[command].focus_force()
