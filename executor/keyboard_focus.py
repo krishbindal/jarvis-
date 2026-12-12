@@ -1,4 +1,4 @@
-"""Observe native window identity while a keyboard operation is pending."""
+"""Observe native window identity while desktop input is pending."""
 from contextlib import contextmanager
 from dataclasses import dataclass
 import os
@@ -17,7 +17,25 @@ class Window:
     pid: int = 0
 
 
+@dataclass(frozen=True)
+class PointerTarget:
+    window: Window
+    local_x: int
+    local_y: int
+
+
 class WindowsFocus:
+    def at_point(self, x, y):
+        import win32gui
+        import win32process
+        handle = win32gui.WindowFromPoint((x, y))
+        if not handle or handle == win32gui.GetDesktopWindow():
+            return None
+        _, pid = win32process.GetWindowThreadProcessId(handle)
+        if not pid:
+            return None
+        return PointerTarget(Window(handle, pid), *win32gui.ScreenToClient(handle, (x, y)))
+
     def current(self):
         import win32gui
         import win32process
@@ -36,6 +54,21 @@ class WindowsFocus:
 class X11Focus:
     def __init__(self, display):
         self.display = display
+
+    def at_point(self, x, y):
+        root = self.display.screen().root
+        node = root
+        # Translate from the root each time to follow the topmost visible child.
+        for _ in range(64):
+            point = node.translate_coords(root, x, y)
+            if not point.same_screen:
+                return None
+            if not point.child:
+                if node.id == root.id:
+                    return None
+                return PointerTarget(Window(node.id), point.x, point.y)
+            node = point.child
+        return None
 
     def current(self):
         focus = self.display.get_input_focus().focus

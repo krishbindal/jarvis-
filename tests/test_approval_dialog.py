@@ -56,6 +56,26 @@ class ApprovalDialogTests(unittest.TestCase):
         self.wait_for(lambda: bool(self.window._approval_boxes))
         return next(iter(self.window._approval_boxes.values()))
 
+    def test_pointer_approval_shows_actual_point_and_window(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.app import JarvisApp
+        from tests.keyboard_fixture import stable_keyboard_focus
+
+        with stable_keyboard_focus(), patch("executor.agent_tools.get_desktop_input") as backend:
+            mouse = backend.return_value
+            mouse.position.return_value = (110, 120)
+            for number, button in enumerate((QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes), 1):
+                box = self.request(lambda: JarvisApp._execute_tool_step(object(), "click", "Unverified label"))
+                self.assertIn("(110, 120)", box.text())
+                self.assertIn("Fixture (0x17)", box.text())
+                self.assertNotIn("Unverified label", box.text())
+                mouse.click.assert_not_called()
+                box.button(button).click()
+                self.wait_for(lambda: len(self.decisions) == number)
+            self.assertEqual([d["status"] for d in self.decisions], ["approval_required", "success"])
+            mouse.click.assert_called_once_with(110, 120)
+            self.assertNotIn("Unverified label", self.decisions[-1]["message"])
+
     def test_real_buttons_gate_deletion_of_a_temporary_file(self):
         from PySide6.QtWidgets import QMessageBox
         from core.action_registry import execute_action

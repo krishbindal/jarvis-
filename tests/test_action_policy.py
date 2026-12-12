@@ -115,10 +115,20 @@ class PolicyUnitTests(unittest.TestCase):
     def test_automation_click_denied_without_ui(self):
         from automation.executor import _execute_step
         from automation.plan import AutomationStep
-        with patch("automation.executor.agent_tools.click") as click:
-            result = _execute_step(AutomationStep(action="click", target="Submit"))
-        self.assertEqual(result["status"], "approval_required")
-        click.assert_not_called()
+        from core.app import JarvisApp
+        from executor.agent_tools import click
+
+        with stable_keyboard_focus(), patch("executor.agent_tools.get_desktop_input") as backend:
+            mouse = backend.return_value
+            mouse.position.return_value = (100, 100)
+            for result in (
+                _execute_step(AutomationStep(action="click", target="Submit")),
+                JarvisApp._execute_tool_step(object(), "click", "Submit"),
+                click("Submit"),
+            ):
+                self.assertEqual(result["status"], "approval_required")
+            mouse.moveTo.assert_not_called()
+            mouse.click.assert_not_called()
 
 
 if __name__ == "__main__":

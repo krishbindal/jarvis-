@@ -367,11 +367,13 @@ class JarvisWindow(QMainWindow):
         box.setWindowTitle("JARVIS — approval required")
         box.setIcon(QMessageBox.Icon.Warning)
         box.setTextFormat(Qt.TextFormat.PlainText)
-        keyboard_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n" if action in {"automation:type", "automation:press_key"} else ""
+        input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n" if action in {"automation:type", "automation:press_key"} else ""
+        if action == "automation:click":
+            input_hint = "Yes moves the pointer back and clicks this point. Check the visible control first.\n"
         box.setText(
             f"Jarvis requests permission to perform:\n{action}\n\n"
             f"Target: {summary}\n\n"
-            f"{keyboard_hint}Only approve if you intentionally asked for this specific action. "
+            f"{input_hint}Only approve if you intentionally asked for this specific action. "
             "If uncertain, choose No."
         )
         if payload.get("details"):

@@ -94,7 +94,8 @@ class ActionApprovalManager:
 
         # Do not expose generated scripts or email/clipboard bodies in logs.
         details = ""
-        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file", "automation:type", "automation:press_key"}
+        if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file",
+                       "automation:click", "automation:type", "automation:press_key"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []
             full_values = []

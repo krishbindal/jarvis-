@@ -1,0 +1,89 @@
+{
+  "platform": "Linux Xvfb, two Tk windows, simulated approval",
+  "baseline_fb1e479": {
+    "passed": 1,
+    "total": 4,
+    "cases": [
+      {
+        "case": "cursor_moved",
+        "status": "success",
+        "events": [
+          [
+            "other",
+            60,
+            70
+          ]
+        ],
+        "approvals": 1,
+        "passed": false
+      },
+      {
+        "case": "window_moved",
+        "status": "success",
+        "events": [
+          [
+            "other",
+            60,
+            70
+          ]
+        ],
+        "approvals": 1,
+        "passed": false
+      },
+      {
+        "case": "window_covered",
+        "status": "success",
+        "events": [],
+        "approvals": 1,
+        "passed": false
+      },
+      {
+        "case": "denied",
+        "status": "approval_required",
+        "events": [],
+        "approvals": 1,
+        "passed": true
+      }
+    ]
+  },
+  "with_point_verification": {
+    "passed": 4,
+    "total": 4,
+    "cases": [
+      {
+        "case": "cursor_moved",
+        "status": "success",
+        "events": [
+          [
+            "original",
+            60,
+            70
+          ]
+        ],
+        "approvals": 1,
+        "passed": true
+      },
+      {
+        "case": "window_moved",
+        "status": "target_changed",
+        "events": [],
+        "approvals": 1,
+        "passed": true
+      },
+      {
+        "case": "window_covered",
+        "status": "target_changed",
+        "events": [],
+        "approvals": 1,
+        "passed": true
+      },
+      {
+        "case": "denied",
+        "status": "approval_required",
+        "events": [],
+        "approvals": 1,
+        "passed": true
+      }
+    ]
+  }
+}
