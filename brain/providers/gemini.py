@@ -17,6 +17,15 @@ def generate_content(api_key: str, **kwargs):
         return client.models.generate_content(**kwargs)
 
 
+def _completed_text(response):
+    feedback = response.prompt_feedback
+    if feedback and feedback.block_reason and feedback.block_reason != "BLOCKED_REASON_UNSPECIFIED":
+        raise ProviderWithheldAnswer()
+    if response.candidates:
+        check_text_completion(response.candidates[0].finish_reason)
+    return (response.text or "").strip()
+
+
 class GeminiProvider(AIProvider):
     @property
     def name(self) -> str:
@@ -40,7 +49,7 @@ class GeminiProvider(AIProvider):
                 temperature=COMMAND_TEMP,
             ),
         )
-        parsed = _safe_json_extract(response.text)
+        parsed = _safe_json_extract(_completed_text(response))
         if _valid_command_response(parsed):
             logger.info(f"[AI] {self.name} successful.")
             return _validate_steps(parsed)
@@ -56,9 +65,4 @@ class GeminiProvider(AIProvider):
             model=GEMINI_MODEL,
             contents=full_prompt,
         )
-        feedback = response.prompt_feedback
-        if feedback and feedback.block_reason and feedback.block_reason != "BLOCKED_REASON_UNSPECIFIED":
-            raise ProviderWithheldAnswer()
-        if response.candidates:
-            check_text_completion(response.candidates[0].finish_reason)
-        return (response.text or "").strip()
+        return _completed_text(response)

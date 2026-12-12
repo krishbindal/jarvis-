@@ -10,10 +10,13 @@ from groq import Groq
 
 from config import GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 from brain.provider_config import PLANNING_TEMP, PRIMARY_MODEL
+from brain.providers.base import ProviderWithheldAnswer
+from brain.providers.groq import completed_text as groq_text
+from brain.providers.ollama import completed_response as ollama_response
 from brain.structured_output import (
     MAX_STEPS,
     clean_message,
-    normalize_tool_steps,
+    parse_plan_object,
 )
 from core.command_parser import literal_operand
 from core.conversation import is_foreground_app_question, is_information_request
@@ -86,7 +89,7 @@ def _call_ollama(prompt: str) -> str:
         payload = {**payload, "format": "json"}
         resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT)
     resp.raise_for_status()
-    return resp.json().get("response", "")
+    return ollama_response(resp).get("response", "")
 
 
 def _call_groq(prompt: str) -> str:
@@ -99,21 +102,21 @@ def _call_groq(prompt: str) -> str:
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
             temperature=PLANNING_TEMP,
         )
-    return completion.choices[0].message.content or ""
+    return groq_text(completion)
 
 
 def _parse_plan(raw: str) -> Tuple[List[Dict[str, Any]], str]:
     """Validate the entire provider proposal before admitting any tool."""
-    if not isinstance(raw, str) or len(raw) > 32768:
-        raise ValueError("Invalid planner response size")
-    plan = json.loads(raw)
-    if not isinstance(plan, dict) or plan.get("action", "plan") != "plan":
+    plan = parse_plan_object(raw)
+    if plan.get("action", "plan") != "plan":
         raise ValueError("Expected a plan object")
     if set(plan) - {"action", "say", "steps"}:
         raise ValueError("Unknown plan field")
     steps = plan.get("steps")
     if not isinstance(steps, list) or len(steps) > MAX_STEPS:
         raise ValueError("Invalid plan length")
+    checked = []
+    seen = set()
     for step in steps:
         if not isinstance(step, dict) or not isinstance(step.get("tool"), str) or step["tool"] not in ALLOWED_TOOLS:
             raise ValueError("Invalid tool")
@@ -124,13 +127,21 @@ def _parse_plan(raw: str) -> Tuple[List[Dict[str, Any]], str]:
             raise ValueError("Missing tool input")
         if set(step) - {"tool", "input", "reason"}:
             raise ValueError("Unknown tool field")
+        tool = step["tool"]
+        if tool != "type_text":
+            argument = argument.strip()
+        if (tool, argument) in seen:
+            raise ValueError("Repeated tool request")
+        seen.add((tool, argument))
+        checked.append({"tool": tool, "input": argument, "reason": step.get("reason", "").strip()})
     message = plan.get("say", "")
     if not isinstance(message, str):
         raise ValueError("Invalid plan narration")
     if message.rstrip().endswith("?"):
         # A provider asking for user input must wait before dispatching its proposed tools.
-        return [], clean_message(message)
-    return normalize_tool_steps(steps, ALLOWED_TOOLS), clean_message(message, default="Ready.")
+        question = clean_message(message)
+        return [], question if question.endswith("?") else "Could you clarify the request?"
+    return checked, clean_message(message, default="Ready.")
 
 
 def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", feedback: str = "") -> Tuple[List[Dict[str, Any]], str]:
@@ -176,6 +187,8 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
             return steps, message
         except ProviderStopped:
             raise
+        except ProviderWithheldAnswer:
+            return [], "The provider withheld the requested plan."
         except Exception as exc:
             logger.debug("[AGENT] Planner request failed (%s)", type(exc).__name__)
     return [], "No valid plan was available. No tool was requested."

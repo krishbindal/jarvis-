@@ -131,7 +131,7 @@ def normalize_plan(data: Dict[str, Any], source: str = "llm", raw: str = "") -> 
             raise ValueError("Unsupported keyboard operand")
         if action == "scroll" and target:
             int(target)  # The executor accepts a signed integer or its default.
-        key = (action, target, app, reason)
+        key = (action, target, app)
         if key in seen:
             raise ValueError("Repeated automation step")
         seen.add(key)

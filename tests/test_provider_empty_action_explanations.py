@@ -47,7 +47,8 @@ class ResponseContractTests(unittest.TestCase):
 
     def test_gemini_accepts_empty_plan_as_an_explanation(self):
         api = Mock()
-        api.models.generate_content.return_value.text = json.dumps(EXPLANATION)
+        api.models.generate_content.return_value = SimpleNamespace(
+            prompt_feedback=None, candidates=[], text=json.dumps(EXPLANATION))
         with (
             patch("brain.providers.gemini.GEMINI_API_KEY", "unit-test-key"),
             patch("brain.providers.gemini.genai.Client", return_value=api),

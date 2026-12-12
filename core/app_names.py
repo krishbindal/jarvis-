@@ -36,3 +36,12 @@ def resolve_app(app_name: str) -> str:
 
 def is_known_app(name: str) -> bool:
     return name in _APP_MAP or name in _APP_MAP.values()
+
+
+def app_operand(target: str) -> str:
+    """Remove legacy app field prefixes before checking or dispatching a target."""
+    target = target.strip()
+    for prefix in ("name=", "app="):
+        if target.lower().startswith(prefix):
+            return target[len(prefix):].strip("'\" ")
+    return target

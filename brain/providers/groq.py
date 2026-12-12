@@ -2,7 +2,7 @@ from contextlib import closing
 from typing import Dict, Any
 from groq import Groq
 from utils.logger import get_logger
-from core.command_control import check_provider_stop
+from core.command_control import ProviderStopped, check_provider_stop
 from config import GROQ_API_KEY
 from brain.providers.base import (
     AIProvider, ProviderWithheldAnswer, check_text_completion,
@@ -11,6 +11,14 @@ from brain.providers.base import (
 from brain.provider_config import PRIMARY_MODEL, FALLBACK_MODEL, FAST_MODEL, COMMAND_TEMP, QUERY_TEMP, NORMAL_TIMEOUT
 
 logger = get_logger(__name__)
+
+def completed_text(completion):
+    choice = completion.choices[0]
+    if getattr(choice.message, "refusal", None):
+        raise ProviderWithheldAnswer()
+    check_text_completion(getattr(choice, "finish_reason", None))
+    return (choice.message.content or "").strip()
+
 
 class GroqProvider(AIProvider):
     def __init__(self):
@@ -40,11 +48,13 @@ class GroqProvider(AIProvider):
                         ],
                         temperature=COMMAND_TEMP,
                     )
-                output = completion.choices[0].message.content
+                output = completed_text(completion)
                 parsed = _safe_json_extract(output)
                 if _valid_command_response(parsed):
                     logger.info(f"[AI] {self.name} ({current_model}) successful.")
                     return _validate_steps(parsed)
+            except (ProviderStopped, ProviderWithheldAnswer):
+                raise
             except Exception as e:
                 err_str = str(e).lower()
                 if "429" in err_str or "rate_limit" in err_str:
@@ -53,7 +63,7 @@ class GroqProvider(AIProvider):
                 if "401" in err_str or "authentication" in err_str:
                     logger.error(f"[AI] {self.name} {current_model} auth failure (Invalid Key).")
                     break
-                logger.warning(f"[AI] {self.name} {current_model} failed: {e}")
+                logger.warning("[AI] %s %s failed (%s)", self.name, current_model, type(e).__name__)
                 break
                 
         raise ValueError(f"{self.name} failed generating a valid command loop via all models.")
@@ -71,8 +81,4 @@ class GroqProvider(AIProvider):
                 ],
                 temperature=QUERY_TEMP,
             )
-        choice = completion.choices[0]
-        if getattr(choice.message, "refusal", None):
-            raise ProviderWithheldAnswer()
-        check_text_completion(choice.finish_reason)
-        return (choice.message.content or "").strip()
+        return completed_text(completion)

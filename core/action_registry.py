@@ -24,6 +24,7 @@ from executor.system_executor import _native_open
 from core.mcp_hub import get_mcp_hub
 from brain.screen_observation import describe_current_screen
 from core.action_policy import check_action
+from core.app_names import app_operand
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
 
@@ -281,11 +282,7 @@ def execute_action(
     # Normalize only app names. Never rewrite Python, paths, URLs or messages:
     # '=' and punctuation can be legitimate user input.
     if action in ("open_app", "kill_process") and isinstance(target, str):
-        target = target.strip()
-        for prefix in ("name=", "app="):
-            if target.lower().startswith(prefix):
-                target = target[len(prefix):].strip("'\\\" ")
-                break
+        target = app_operand(target)
 
     # Do not log complete Python scripts (they may contain credentials).
     from config import LOG_COMMAND_TEXT

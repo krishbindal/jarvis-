@@ -15,7 +15,7 @@ MAX_EXTRA_JSON = 4096
 NO_TARGET_ACTIONS = frozenset({"system_check", "get_ui_tree", "self_reflect", "capture_screen"})
 FORBIDDEN_EXTRA_KEYS = frozenset({
     "approved", "approval", "confirmed", "authorization",
-    "skip_approval", "bypass_approval", "admin", "force_success",
+    "skip_approval", "bypass_approval", "admin", "force_success", "resolved_url",
 })
 
 
@@ -70,9 +70,10 @@ def validate_ai_action_plan(
             return {"error": f"AI step {index} has oversized parameters."}
 
         key = (action, target, encoded)
-        if key not in seen:
-            validated.append({"action": action, "target": target, "extra": extra})
-            seen.add(key)
+        if key in seen:
+            return {"error": f"AI step {index} repeats an earlier action."}
+        validated.append({"action": action, "target": target, "extra": extra})
+        seen.add(key)
 
     if not validated:
         return {"error": "AI plan contained no executable actions."}

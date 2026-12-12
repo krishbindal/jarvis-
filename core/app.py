@@ -31,6 +31,7 @@ from core.action_registry import ACTION_REGISTRY, execute_action
 from core.command_router import route_command, route_step, target_reply
 from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
+from core.target_reference import URL_QUESTION, needs_url_clarification
 from core.startup import start_startup_sequence
 from memory.recall import recall_subject, recall_turn
 from memory.memory_store import get_recent_history, get_relevant_context, latest_conversation_turn, save_interaction
@@ -499,7 +500,7 @@ class JarvisApp:
 
             # -- AI Fallback (Phase 12) ----------------------─
             if action == "unknown":
-                result, interaction_steps = self._handle_unknown(text, result)
+                result, interaction_steps = self._handle_unknown(raw_text, result)
                 final_result = result
                 self._events.emit("command_result", result)
                 self._interactions.finish(result.get("message", "Done."), emotion=result.get("emotion", "normal"))
@@ -706,6 +707,7 @@ class JarvisApp:
         reported = []
         previous = None
         parts = split_multi_step(text)
+        original_parts = None
         for index, planned in enumerate(steps):
             if index and len(parts) == len(steps):
                 planned = route_step(parts[index], self._context.current_app)
@@ -721,7 +723,9 @@ class JarvisApp:
             if action == "ai_chat":
                 outcome = self._answer_conversation(target)
             elif action == "unknown":
-                clause = parts[index] if len(parts) == len(steps) else text
+                if original_parts is None:
+                    original_parts = split_multi_step(text, preserve_case=True)
+                clause = original_parts[index] if len(original_parts) == len(steps) else text
                 if self._looks_like_information_request(clause):
                     action = "ai_chat"
                     outcome = self._answer_conversation(clause)
@@ -779,6 +783,14 @@ class JarvisApp:
             if command_cancelled():
                 return cancelled_result(), []
             steps = ai_result.get("steps") or []
+            status = ai_result.get("status")
+            message = ai_result.get("message") or ""
+            if status == "withheld":
+                return {"success": False, "status": status, "type": "ai",
+                        "message": "The provider withheld this command plan.", "steps": []}, []
+            if status == "clarification_required" or (isinstance(message, str) and message.rstrip().endswith("?")):
+                return {"success": False, "status": "clarification_required", "type": "ai",
+                        "message": f"Planner question: {message[:240]}", "steps": []}, []
             if not steps:
                 # A valid no-action response may explain limitations or answer
                 # a conversational question, but proves no task execution.
@@ -812,6 +824,12 @@ class JarvisApp:
                     "message": validated["error"],
                     "type": "ai",
                 }, []
+
+            current_url = self._context.current_url
+            if any(needs_url_clarification(step["action"], step["target"], text, current_url)
+                   for step in validated["steps"]):
+                return {"success": False, "status": "clarification_required", "type": "ai",
+                        "message": URL_QUESTION, "steps": []}, []
 
             step_results = []
             for step in validated["steps"]:

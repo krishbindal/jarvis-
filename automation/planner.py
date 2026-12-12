@@ -3,9 +3,9 @@ from __future__ import annotations
 """Deterministic-first automation planner with LLM enhancement."""
 
 import json
-import re
 from typing import Any, Dict, List
 
+from brain.structured_output import parse_plan_object
 from core.command_parser import literal_operand, split_multi_step, normalize
 from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
@@ -62,13 +62,6 @@ def _is_conversational(command: str) -> bool:
     return False
 
 
-def _unique_json_fields(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("Repeated JSON field")
-    return fields
-
-
 def _call_provider(prompt: str) -> AutomationPlan | None:
     """Try complete proposals in order. Never combine steps across providers."""
     try:
@@ -96,11 +89,7 @@ def _call_provider(prompt: str) -> AutomationPlan | None:
             logger.debug("Automation provider %s unavailable (%s)", provider.name, type(exc).__name__)
             continue
         try:
-            if not isinstance(raw, str) or len(raw) > 32768:
-                raise ValueError("Invalid automation reply size")
-            body = raw.strip()
-            fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", body, re.I | re.S)
-            data = json.loads(fence[1] if fence else body, object_pairs_hook=_unique_json_fields)
+            data = parse_plan_object(raw)
             return normalize_plan(data, source=provider.name, raw=raw)
         except (ValueError, RecursionError):
             invalid_reply = True
