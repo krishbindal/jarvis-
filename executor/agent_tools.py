@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Dict, Any
 
-from core.command_control import command_cancelled
+from core.command_control import cancelled_result, command_cancelled
 from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
 from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, supports_keyboard_text, write_desktop_text
 
@@ -104,13 +104,47 @@ def press_key(key: str) -> Dict[str, Any]:
 
 
 def click(description: str = "") -> Dict[str, Any]:
-    """Simple click at current cursor position; description is for logging."""
+    """Request consent for a specific window and screen point, then verify both."""
+    from core.action_policy import check_action
+
+    if command_cancelled():
+        return cancelled_result()
+    unavailable = {"success": False, "status": "target_unavailable",
+                   "message": "Point at a visible window outside JARVIS and try again."}
+    changed = {"success": False, "status": "target_changed",
+               "message": "The approved click location changed. Point at the target and try again."}
     try:
-        pyautogui = get_desktop_input()
-        pyautogui.click()
-        return {"success": True, "status": "success", "message": f"Clicked {description}".strip()}
-    except Exception as exc:  # noqa: BLE001
-        return {"success": False, "status": "error", "message": str(exc)}
+        mouse = get_desktop_input()
+        with keyboard_focus() as focus:
+            x, y = mouse.position()
+            target = focus.at_point(x, y)
+            if target is None:
+                return unavailable
+            label, own = focus.describe(target.window)
+            if own:
+                return unavailable
+            denied = check_action("automation:click", {
+                "Screen point": f"({x}, {y})",
+                "Window": f"{label} (0x{target.window.handle:x})",
+            })
+            if denied is not None:
+                return denied
+            if focus.at_point(x, y) != target:
+                return changed
+            if command_cancelled():
+                return cancelled_result()
+            # Hover can open another window. Recheck after restoring the cursor.
+            mouse.moveTo(x, y)
+            if mouse.position() != (x, y) or focus.at_point(x, y) != target:
+                return changed
+            if command_cancelled():
+                return cancelled_result()
+            mouse.click(x, y)
+            return {"success": True, "status": "success",
+                    "message": f"Sent a click at screen point ({x}, {y})."}
+    except Exception:
+        return {"success": False, "status": "error",
+                "message": "Could not verify mouse dispatch. Check the window before retrying."}
 
 
 def read_screen() -> Dict[str, Any]:

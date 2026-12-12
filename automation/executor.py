@@ -64,13 +64,13 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
         res.setdefault("app_used", app_choice)
         return res
 
-    if action in ("click", "download"):
+    if action == "download":
         denied = check_action("automation:" + action, target or step.reason)
         if denied is not None:
             return denied
 
     if action == "click":
-        return agent_tools.click(step.reason or target)
+        return agent_tools.click(target)
 
     if action == "press_key":
         return agent_tools.press_key(target)

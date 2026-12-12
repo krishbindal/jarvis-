@@ -161,6 +161,8 @@ If the Qt UI is absent or closes, actions needing approval are **denied** rather
 
 ### Separate privacy consent controls
 
+For a pointer click, position the mouse over the desired control before the request. The dialog shows the window and screen coordinates. After approval JARVIS moves the pointer back to that point and checks the window and relative position again. A description such as “Save” cannot identify the underlying control. Verify the displayed point before approving.
+
 **Credentials alone do not authorize sharing personal data.** By default, Jarvis uses local Vosk for command recognition even if a Groq key is configured. Enable `JARVIS_ALLOW_CLOUD_STT=1` only to allow sending recorded microphone audio to Groq. Cloud screen analysis and screenshot uploads require `JARVIS_ALLOW_CLOUD_VISION=1`, including on-demand screen descriptions and element recognition. This includes images that may contain passwords, messages or private documents.
 
 With cloud vision enabled and a Gemini key configured, “describe my screen”

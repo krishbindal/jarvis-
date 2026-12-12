@@ -338,3 +338,9 @@ The six development prompts passed with Qwen 2.5 1.5B configured. Foreground ins
 The planner used to discard an unsupported step and could report a shorter task as successful. It now validates a provider's entire automation proposal before dispatch. If the next provider also supplies an invalid proposal, the command worker reports the rejection. A planner question pauses the whole proposal. Proposed HTTP(S) destinations for navigation or download must match a supplied address or the known URL of a page the user explicitly refers to.
 
 On four fixed development prompts, Qwen 2.5 1.5B with text responses passed 0/4, then 3/4 with an Ollama schema and revised instructions. The third case required opening Notepad and searching the requested phrase in order. In the fourth, the model invented a website for an unspecified destination. After address validation the planner asked for the URL, bringing the run to 4/4. Each stage ran once. These prompts informed development. Wider task coverage, unseen prompts and execution on physical Windows remain unevaluated by this benchmark. [Prompts, proposals and timings](evaluations/automation-complete-plans-2026-12-11.json)
+
+### Pointer approval
+
+Run `python -m scripts.evaluate_pointer_input` with Xvfb, xauth, Tk and PyAutoGUI installed. The fixture moves the cursor during simulated approval and records real mouse events in two windows. At `fb1e479`, two clicks landed on the other window and a third reported success with no event in either window. Denial passed. With window and point verification all four cases passed. Separate offscreen Qt tests drive the real approval buttons with a recording mouse backend. [Observed results](evaluations/pointer-approval-2026-12-12.json)
+
+The check identifies a native window and its relative point. Content can change inside a window or between the final check and OS dispatch. Windows hit testing has fixture coverage and needs a native desktop trial.
