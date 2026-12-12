@@ -167,9 +167,11 @@ For a pointer click, position the mouse over the desired control before the requ
 
 With cloud vision enabled and a Gemini key configured, “describe my screen”
 requests capture approval and sends a fresh frame from memory. A failed
-capture returns an unavailable result. “Take screenshot” still uses the local
-screenshot action. The optional photographic-memory feature saves snapshots
-when `JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS=1`.
+capture returns an unavailable result. “Take screenshot” requests one approval to save
+all monitors at full resolution in a new `assets/memory/jarvis_vision_*.png`
+file. This needs a filesystem that supports hard links, such as NTFS.
+With `JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS=1`, photographic memory replaces
+its rolling `assets/memory/photo_memory.png` after a successful capture.
 
 Clipboard monitoring (`JARVIS_ENABLE_CLIPBOARD_MONITOR=1`) alone neither uploads nor persists clipboard contents. Those require separate `JARVIS_ALLOW_CLOUD_CLIPBOARD=1` and `JARVIS_REMEMBER_CLIPBOARD=1` settings, respectively. Autonomous local screen snapshots require `JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS=1`; screen files remain on the device until you delete them. Command-text logging defaults off (`JARVIS_LOG_COMMAND_TEXT=0`).
 

@@ -1,4 +1,7 @@
 """Capture current pixels in memory and describe only the supplied image."""
+import os
+from pathlib import Path
+import tempfile
 from threading import Event
 
 import config
@@ -6,7 +9,7 @@ from PIL import Image
 
 from brain.provider_config import VISION_MODEL
 from brain.providers.gemini import generate_content
-from core.command_control import ProviderStopped, call_provider
+from core.command_control import ProviderStopped, call_provider, command_cancelled
 
 
 class ScreenUnavailable(Exception):
@@ -27,10 +30,32 @@ def capture_desktop(max_width=1280):
         monitor = screen.monitors[0] if len(screen.monitors) > 2 else screen.monitors[1]
         shot = screen.grab(monitor)
     image = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
-    if image.width > max_width:
+    if max_width is not None and image.width > max_width:
         size = (max_width, max(1, image.height * max_width // image.width))
         image = image.resize(size, Image.LANCZOS)
     return image
+
+
+def save_screen_image(image: Image.Image, *, snapshot: bool = False) -> Path | None:
+    """Publish a complete private PNG. Only the rolling snapshot may be replaced."""
+    folder = Path("assets/memory")
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    output = tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp", delete=False)
+    staged = Path(output.name)
+    try:
+        with output:
+            image.save(output, format="PNG", optimize=snapshot)
+        if command_cancelled():
+            return None
+        if snapshot:
+            destination = folder / "photo_memory.png"
+            staged.replace(destination)
+        else:
+            destination = folder / f"jarvis_vision_{staged.stem}.png"
+            os.link(staged, destination)
+        return destination
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def _check_observation(discarded: Event | None):
