@@ -25,7 +25,7 @@ CONFIRM_ACTIONS = frozenset({
     "delete_file", "move_file", "copy_file", "rename_file", "create_folder",
     "download_file", "download_video", "convert_to_mp3", "convert_to_pdf",
     "trigger_n8n", "power_state", "kill_process", "execute_python",
-    "open_executable",
+    "open_executable", "share_clipboard",
     "click_element", "capture_screen", "automation:click", "automation:type", "automation:press_key",
     "automation:download",
 })
@@ -95,7 +95,7 @@ class ActionApprovalManager:
         # Do not expose generated scripts or email/clipboard bodies in logs.
         details = ""
         if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file",
-                       "automation:click", "automation:type", "automation:press_key"}
+                       "automation:click", "automation:type", "automation:press_key", "share_clipboard"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []
             full_values = []
@@ -120,7 +120,11 @@ class ActionApprovalManager:
             })
         except Exception:
             logger.error("[APPROVAL] Unable to request confirmation", exc_info=True)
-        pending.done.wait(timeout=max(0, pending.deadline - time.monotonic()))
+        while not pending.done.is_set() and not command_cancelled():
+            remaining = pending.deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            pending.done.wait(min(remaining, 0.1))
         with self._lock:
             self._pending.pop(ticket, None)
         bus.emit("action_approval_closed", ticket)

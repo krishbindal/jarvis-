@@ -201,7 +201,8 @@ class JarvisWindow(QMainWindow):
             ("Cloud speech recognition", config.ALLOW_CLOUD_STT),
             ("Cloud speech output", config.ALLOW_CLOUD_TTS),
             ("Cloud screen", config.ALLOW_CLOUD_VISION),
-            ("Cloud clipboard", config.ALLOW_CLOUD_CLIPBOARD),
+            ("Cloud clipboard approval", config.ENABLE_CLIPBOARD_MONITOR and config.ALLOW_CLOUD_CLIPBOARD),
+            ("Local clipboard memory", config.ENABLE_CLIPBOARD_MONITOR and config.REMEMBER_CLIPBOARD),
         )
         self.privacy_label = QLabel(
             "\n".join(f"{name}: {'ON' if enabled else 'OFF'}" for name, enabled in privacy_items)

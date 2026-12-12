@@ -56,6 +56,26 @@ class ApprovalDialogTests(unittest.TestCase):
         self.wait_for(lambda: bool(self.window._approval_boxes))
         return next(iter(self.window._approval_boxes.values()))
 
+    def test_clipboard_dialog_previews_exact_excerpt_before_upload(self):
+        from PySide6.QtWidgets import QMessageBox
+        from triggers import clipboard_monitor as clipboard
+
+        item = "A synthetic research note. " * 50
+        monitor = clipboard.ClipboardMonitor(self.bus)
+        with patch.multiple(clipboard, ENABLE_CLIPBOARD_MONITOR=True,
+                            ALLOW_CLOUD_CLIPBOARD=True, REMEMBER_CLIPBOARD=False), patch.object(
+            clipboard, "query_ai", return_value="A summary."
+        ) as provider:
+            for index, choice in enumerate((QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes), 1):
+                box = self.request(lambda: monitor._analyze(item))
+                self.assertIn("configured AI providers", box.text())
+                self.assertIn(json.dumps(item[:1000]), box.detailedText())
+                provider.assert_not_called()
+                box.button(choice).click()
+                self.wait_for(lambda: len(self.decisions) == index)
+            provider.assert_called_once()
+            self.assertEqual(provider.call_args.args[0], item[:1000])
+
     def test_pointer_approval_shows_actual_point_and_window(self):
         from PySide6.QtWidgets import QMessageBox
         from core.app import JarvisApp
