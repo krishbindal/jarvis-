@@ -19,6 +19,14 @@ _available_cache: dict = {"value": None, "ts": 0.0}
 _CACHE_TTL = 30.0  # seconds
 
 
+def completed_response(resp):
+    data = resp.json()
+    check_text_completion(data.get("done_reason"))
+    if data.get("done") is False:
+        raise ValueError("Ollama returned an incomplete response.")
+    return data
+
+
 class OllamaProvider(AIProvider):
     @property
     def name(self) -> str:
@@ -57,14 +65,14 @@ class OllamaProvider(AIProvider):
         try:
             resp = requests.post(OLLAMA_URL, json=payload, timeout=NORMAL_TIMEOUT)
             resp.raise_for_status()
-            output = resp.json().get("message", {}).get("content", "")
+            output = completed_response(resp).get("message", {}).get("content", "").strip()
             parsed = _safe_json_extract(output)
             if _valid_command_response(parsed):
                 logger.info(f"[AI] {self.name} ({MODEL_NAME}) successful.")
                 return _validate_steps(parsed)
             raise ValueError(f"{self.name} output was not a valid structured command or explanation.")
         except Exception as e:
-            logger.warning(f"[AI] {self.name} failed (Local): {e}")
+            logger.warning("[AI] %s failed (%s)", self.name, type(e).__name__)
             raise
 
     def query(self, system_msg: str, prompt: str) -> str:
@@ -93,9 +101,5 @@ class OllamaProvider(AIProvider):
             check_provider_stop()
             resp = requests.post(OLLAMA_URL, json={**payload, "format": "json"}, timeout=NORMAL_TIMEOUT + 2)
         if resp.status_code == 200:
-            data = resp.json()
-            check_text_completion(data.get("done_reason"))
-            if data.get("done") is False:
-                raise ValueError("Ollama returned an incomplete response.")
-            return data.get("message", {}).get("content", "").strip()
+            return completed_response(resp).get("message", {}).get("content", "").strip()
         raise ValueError(f"{self.name} local request failed.")

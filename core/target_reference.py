@@ -2,6 +2,7 @@
 import re
 from urllib.parse import urlsplit
 
+from core.app_names import app_operand
 from core.command_parser import normalize
 from core.target_safety import inspect_open_target
 
@@ -93,8 +94,17 @@ def has_grounded_url(target: str, command: str, current_url: str | None = None) 
 
 
 def needs_url_clarification(action: str, target: str, command: str, current_url: str | None) -> bool:
-    # The native app launcher can also open HTTP(S) addresses.
-    opens_address = action in {"open_url", "download"} or (
-        action == "open_app" and target.lower().startswith(("https://", "http://"))
-    )
-    return opens_address and not has_grounded_url(target, command, current_url)
+    target = target.strip()
+    if action == "open_app":
+        target = app_operand(target)
+    if action == "skill:browser":
+        from skills.browser_agent import parse_browser_task
+        task, target = parse_browser_task(target)
+        if task not in {"navigate", "read"}:
+            return False
+    elif action in {"open_app", "open_dynamic"}:
+        if not target.lower().startswith(("https://", "http://")):
+            return False
+    elif action not in {"open_url", "download", "download_file", "download_video"}:
+        return False
+    return not has_grounded_url(target, command, current_url)

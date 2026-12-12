@@ -3,6 +3,7 @@ from __future__ import annotations
 """Helpers to enforce strict, minimal, and stable JSON outputs from LLMs."""
 
 import json
+import re
 from typing import Any, Dict, Iterable, List, Tuple
 
 MAX_STEPS = 3
@@ -15,6 +16,29 @@ def _clean_str(value: Any) -> str:
     if isinstance(value, str):
         value = value.replace("\n", " ").replace("\r", " ")
     return str(value).strip()
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Repeated plan field")
+    return fields
+
+
+def _reject_nonfinite(value):
+    raise ValueError("Nonfinite numbers are not valid JSON plan operands")
+
+
+def parse_plan_object(raw: str) -> dict:
+    """Require a complete JSON object, optionally enclosed in one code fence."""
+    if not isinstance(raw, str) or len(raw) > 32768:
+        raise ValueError("Invalid plan size")
+    body = raw.strip()
+    fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", body, re.I | re.S)
+    data = json.loads(fence[1] if fence else body, object_pairs_hook=_unique_fields, parse_constant=_reject_nonfinite)
+    if not isinstance(data, dict):
+        raise ValueError("Expected one plan object")
+    return data
 
 
 def parse_json_block(text: str) -> Dict[str, Any]:

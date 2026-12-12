@@ -28,7 +28,7 @@ class AutomationPlanValidationTests(unittest.TestCase):
             {"action": "open_url", "target": "missing URL"}, {"action": "type", "target": ["Maple"]},
             {"action": "type", "target": "汉字"}, {"action": "scroll", "target": "many"},
             {"action": "type", "tool": "click", "target": "a"},
-            {"action": "type", "input": "a", "value": "b"}, prefix, "malformed",
+            {"action": "type", "input": "a", "value": "b"}, prefix, {**prefix, "reason": "retry"}, "malformed",
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 normalize_plan({"steps": [prefix, bad]})

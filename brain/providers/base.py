@@ -1,10 +1,10 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, List
+from typing import Dict, Any
 
-from brain.structured_output import MAX_STEPS, clean_message, normalize_action_steps, parse_json_block
+from brain.structured_output import MAX_STEPS, clean_message, parse_plan_object
 
 class ProviderWithheldAnswer(Exception):
-    """The provider withheld an answer. Stop the text-query fallback chain."""
+    """The provider withheld an answer. Stop the provider fallback chain."""
 
 
 def check_text_completion(reason: str | None) -> None:
@@ -45,7 +45,10 @@ class AIProvider(ABC):
 
 def _safe_json_extract(text: str) -> Dict[str, Any]:
     """Malformed output is never rewritten as a valid no-action response."""
-    return parse_json_block(text)
+    try:
+        return parse_plan_object(text)
+    except (ValueError, RecursionError):
+        return {}
 
 
 def _valid_command_response(data: Dict[str, Any]) -> bool:
@@ -55,7 +58,9 @@ def _valid_command_response(data: Dict[str, Any]) -> bool:
     non-list steps field, invalid individual step or oversized plan fails.
     Execution still passes through the independent action plan guard.
     """
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or set(data) - {"steps", "message", "emotion", "type"}:
+        return False
+    if not isinstance(data.get("message", ""), str):
         return False
     raw_steps = data.get("steps")
     if not isinstance(raw_steps, list) or len(raw_steps) > MAX_STEPS:
@@ -65,6 +70,7 @@ def _valid_command_response(data: Dict[str, Any]) -> bool:
         return isinstance(msg, str) and bool(msg.strip())
     return all(
         isinstance(step, dict)
+        and not set(step) - {"action", "target", "extra", "reason"}
         and isinstance(step.get("action"), str)
         and bool(step["action"].strip())
         and isinstance(step.get("target", ""), str)
@@ -74,6 +80,9 @@ def _valid_command_response(data: Dict[str, Any]) -> bool:
 
 
 def _validate_steps(data: Dict[str, Any]) -> Dict[str, Any]:
-    steps = normalize_action_steps(data.get("steps"), max_steps=MAX_STEPS)
-    message = clean_message(data.get("message"), default="Done.")
-    return {"steps": steps, "type": "ai", "message": message}
+    # The independent plan guard must see every proposed step and exact operand.
+    message = data.get("message", "").strip()
+    if message.endswith("?"):
+        question = message if len(message) <= 240 else "Could you clarify the request?"
+        return {"steps": [], "type": "ai", "status": "clarification_required", "message": question}
+    return {"steps": data["steps"], "type": "ai", "message": clean_message(message, default="")}

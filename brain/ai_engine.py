@@ -189,8 +189,11 @@ def interpret_command(
             return call_provider(provider.generate_command, SYSTEM_PROMPT, context, user_input)
         except ProviderStopped:
             raise
+        except ProviderWithheldAnswer:
+            return {"steps": [], "type": "ai", "status": "withheld",
+                    "message": "The provider withheld the command plan."}
         except Exception as e:
-            logger.debug(f"Provider {provider.name} failed: {e}")
+            logger.debug("Provider %s failed (%s)", provider.name, type(e).__name__)
             continue
 
     address = f"{user_name}, " if user_name else ""

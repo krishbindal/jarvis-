@@ -126,7 +126,7 @@ def literal_operand(command: str) -> LiteralOperand | None:
     return None
 
 
-def split_multi_step(text: str) -> List[str]:
+def split_multi_step(text: str, *, preserve_case: bool = False) -> List[str]:
     """Split connectors outside quoted spans, leaving explicit operands intact."""
     if is_information_request(text):
         return [text.strip()]
@@ -163,7 +163,7 @@ def split_multi_step(text: str) -> List[str]:
         part = part.strip()
         cleaned = part if literal_operand(part) or is_information_request(part) else normalize(part)
         if cleaned:
-            result.append(cleaned)
+            result.append(part if preserve_case else cleaned)
     return result
 
 

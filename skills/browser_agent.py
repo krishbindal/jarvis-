@@ -150,34 +150,32 @@ def _run_browser_task(task_type: str, query: str) -> Dict[str, Any]:
         }
 
 
-def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
-    """Route commands without assuming access to the currently active browser."""
-    if not isinstance(target, str) or not target.strip():
-        return {"success": False, "status": "invalid_request", "message": "A nonempty browser command is required."}
+def parse_browser_task(target: str) -> tuple[str, str]:
+    """Resolve task and operand identically for planning and execution."""
     value = target.strip()
     lower = value.lower()
 
     m = re.fullmatch(r"(?:go to|navigate to|browse to|browse)\s+(.+)", value, flags=re.IGNORECASE)
     if m:
-        return _run_browser_task("navigate", m.group(1).strip())
+        return "navigate", m.group(1).strip()
 
     if lower.startswith(("scroll", "click", "open first result", "extract")):
         # No persistent Playwright connection exists for the user's active tab.
         operation = "scroll" if lower.startswith("scroll") else "click_first"
-        return _run_browser_task(operation, value)
+        return operation, value
 
     m = re.fullmatch(
         r"(?:read|summarize|scrape)(?:\s+(?:this|the))?\s+(?:page|website|article)(?:\s+(.+))?",
         value, flags=re.IGNORECASE,
     )
     if m:
-        return _run_browser_task("read", (m.group(1) or "").strip())
+        return "read", (m.group(1) or "").strip()
 
     m = re.fullmatch(
         r"(?:read|summarize|scrape)\s+(https?://\S+)", value, flags=re.IGNORECASE,
     )
     if m:
-        return _run_browser_task("read", m.group(1).strip())
+        return "read", m.group(1).strip()
 
     query = value
     for prefix in (
@@ -187,4 +185,11 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         if lower.startswith(prefix):
             query = value[len(prefix):].strip()
             break
-    return _run_browser_task("search", query)
+    return "search", query
+
+
+def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
+    """Route commands without assuming access to the currently active browser."""
+    if not isinstance(target, str) or not target.strip():
+        return {"success": False, "status": "invalid_request", "message": "A nonempty browser command is required."}
+    return _run_browser_task(*parse_browser_task(target))
