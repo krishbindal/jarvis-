@@ -16,7 +16,6 @@ import threading
 from collections import deque
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
-import os
 
 from core.context_state import ContextState
 from memory.memory_store import (
@@ -342,17 +341,17 @@ class AutonomyEngine:
         if not ALLOW_LOCAL_SCREEN_SNAPSHOTS:
             return
 
-        from brain.screen_observation import ScreenUnavailable, analyze_image, capture_desktop
-        img_path = "assets/memory/photo_memory.png"
+        from brain.screen_observation import ScreenUnavailable, analyze_image, capture_desktop, save_screen_image
         try:
             img = capture_desktop(max_width=800)
-            os.makedirs(os.path.dirname(img_path), exist_ok=True)
-            img.save(img_path, "PNG", optimize=True)
+            img_path = save_screen_image(img, snapshot=True)
+            if img_path is None:
+                return
             app = get_active_process_name()
             title = get_active_window_title()
             summary = analyze_image(img, "Describe the application and task visible in this snapshot in 2-3 sentences.")
             log_observation("visual_memory", summary[:500], {
-                "app": app, "window": title, "img_path": img_path,
+                "app": app, "window": title, "img_path": str(img_path),
             })
             logger.info("[AUTONOMY] Photographic memory stored.")
         except ScreenUnavailable as exc:

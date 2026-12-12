@@ -305,8 +305,8 @@ def execute_action(
         return _approved_file_action(action, {"File": target})
 
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
-    # Skill dispatch asks for approval inside execute_skill to avoid double prompts.
-    if not action.startswith("skill:"):
+    # Skills and local screenshots ask at the point of use, including direct calls.
+    if action != "capture_screen" and not action.startswith("skill:"):
         denied = check_action(action, target)
         if denied is not None:
             return denied

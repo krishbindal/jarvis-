@@ -103,7 +103,7 @@ class PolicyUnitTests(unittest.TestCase):
         with (
             stable_keyboard_focus(),
             patch("executor.agent_tools.get_desktop_input") as type_text,
-            patch("core.app.agent_tools.read_screen") as screen,
+            patch("brain.screen_observation.capture_desktop") as screen,
         ):
             for tool in ("type_text", "press_key", "read_screen"):
                 with self.subTest(tool=tool):

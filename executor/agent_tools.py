@@ -150,6 +150,8 @@ def click(description: str = "") -> Dict[str, Any]:
 def read_screen() -> Dict[str, Any]:
     """Capture the current screen and return path + active app hints."""
     shot = capture_screen()
+    if not shot["success"]:
+        return shot
     shot["active_window"] = get_active_window_title()
     shot["active_process"] = get_active_process_name()
     return shot

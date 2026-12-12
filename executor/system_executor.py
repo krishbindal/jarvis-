@@ -548,30 +548,29 @@ def power_state(action: str) -> Dict:
     except Exception as exc:
         return {"success": False, "status": "error", "message": str(exc)}
 
-import time
-import mss
-from PIL import Image
 
 def capture_screen(target: str = "") -> Dict:
-    """Capture all monitors using mss (more stable than ImageGrab in threads)."""
+    """Ask once before reading all monitors, including for direct tool calls."""
+    from brain.screen_observation import capture_desktop, save_screen_image
+    from core.action_policy import check_action
+    from core.command_control import command_cancelled, cancelled_result
+
+    denied = check_action("capture_screen", "Save all monitors as a local PNG under assets/memory")
+    if denied is not None:
+        return denied
     try:
-        from pathlib import Path
-        assets_dir = Path("assets/memory")
-        assets_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"jarvis_vision_{int(time.time())}.png"
-        filepath = assets_dir / filename
-        
-        with mss.mss() as sct:
-            # Capture the combined virtual screen (all monitors)
-            screenshot = sct.grab(sct.monitors[0])
-            img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
-            img.save(filepath)
-            
-        logger.info("[SYSTEM] Screen captured to %s", filepath)
-        return {"success": True, "status": "success", "message": f"Screen captured to {filepath}", "output": str(filepath)}
+        with capture_desktop(max_width=None) as image:
+            if command_cancelled():
+                return cancelled_result()
+            filepath = save_screen_image(image)
+            if filepath is None:
+                return cancelled_result()
+        return {"success": True, "status": "success", "message": f"Screen captured to {filepath}",
+                "output": str(filepath)}
     except Exception as exc:
-        logger.error("[SYSTEM] Screen capture failed: %s", exc)
-        return {"success": False, "status": "error", "message": f"Screen capture failed: {str(exc)}"}
+        logger.error("[SYSTEM] Screen capture failed (%s)", type(exc).__name__)
+        return {"success": False, "status": "error", "message": "Could not capture and save the current screen."}
+
 
 def run_system_check(target: str = "") -> Dict:
     """Trigger the Sentinel Protocol (Master Diagnostic)."""

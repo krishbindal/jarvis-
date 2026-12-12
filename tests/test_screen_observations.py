@@ -139,3 +139,82 @@ class ScreenObservationTests(unittest.TestCase):
             result = code_buddy.execute("Explain this code")
             self.assertFalse(result["success"])
             self.assertEqual(result["status"], "unavailable")
+
+
+class LocalScreenCaptureTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(chdir(self.folder))
+        self.manager = self.enterContext(patch("core.action_policy.get_action_approvals")).return_value
+
+    def test_every_local_entry_point_requires_approval_before_pixels_or_metadata(self):
+        from core.action_registry import execute_action
+        from executor.agent_tools import read_screen
+        from executor.system_executor import capture_screen
+
+        self.manager.request.return_value = False
+        with patch("mss.mss") as screen, patch("executor.agent_tools.get_active_window_title") as title:
+            for operation in (
+                capture_screen, read_screen,
+                lambda: JarvisApp._execute_tool_step(object(), "read_screen", "misleading text"),
+                lambda: execute_action("capture_screen", "misleading text", {"approved": True}),
+            ):
+                self.manager.request.reset_mock()
+                self.assertEqual(operation()["status"], "approval_required")
+                self.manager.request.assert_called_once_with(
+                    "capture_screen", "Save all monitors as a local PNG under assets/memory")
+            screen.assert_not_called()
+            title.assert_not_called()
+        self.assertFalse(list(self.folder.iterdir()))
+
+    def test_rapid_approved_captures_keep_both_original_frames(self):
+        from core.action_registry import execute_action
+
+        self.manager.request.return_value = True
+        with patch("mss.mss") as backend, patch("brain.screen_observation.generate_content") as cloud:
+            screen = backend.return_value.__enter__.return_value
+            screen.monitors = ["all", "left", "right"]
+            screen.grab.side_effect = [
+                SimpleNamespace(size=(1300, 1), bgra=bytes(pixel) * 1300)
+                for pixel in ((0, 0, 255, 0), (255, 0, 0, 0))
+            ]
+            paths = [Path(execute_action("capture_screen")["output"]) for _ in range(2)]
+            self.assertEqual(self.manager.request.call_count, 2)
+            self.assertNotEqual(*paths)
+            for path, color in zip(paths, [(255, 0, 0), (0, 0, 255)]):
+                with Image.open(path) as saved:
+                    self.assertEqual(saved.size, (1300, 1))
+                    self.assertEqual(saved.getpixel((0, 0)), color)
+                if os.name == "posix":
+                    self.assertEqual(path.stat().st_mode & 0o077, 0)
+            cloud.assert_not_called()
+
+    def test_failed_encoding_keeps_previous_snapshot_and_cleans_partial_files(self):
+        from brain.screen_observation import save_screen_image
+
+        original = save_screen_image(Image.new("RGB", (1, 1), "green"), snapshot=True)
+        previous = original.read_bytes()
+
+        def fail(output, **kwargs):
+            output.write(b"incomplete")
+            raise OSError("fixture")
+
+        for snapshot in (False, True):
+            with self.assertRaises(OSError):
+                save_screen_image(Mock(save=fail), snapshot=snapshot)
+            self.assertEqual(original.read_bytes(), previous)
+            self.assertEqual(list(original.parent.iterdir()), [original])
+
+    def test_stop_during_encoding_discards_pixels(self):
+        from threading import Event
+        from core.command_control import command_scope
+        from executor.system_executor import capture_screen
+
+        stop = Event()
+        self.manager.request.return_value = True
+        frame = Image.new("RGB", (1, 1), "red")
+        with command_scope(stop), patch("brain.screen_observation.capture_desktop", return_value=frame), patch.object(
+            frame, "save", side_effect=lambda *args, **kwargs: stop.set()
+        ):
+            self.assertEqual(capture_screen()["status"], "cancelled")
+        self.assertFalse(list(Path("assets/memory").iterdir()))
