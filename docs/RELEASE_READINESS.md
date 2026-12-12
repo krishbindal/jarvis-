@@ -247,6 +247,10 @@ Run `python scripts/ci_headless_benchmark.py` locally or in GitHub Actions. The 
 
 From the repository root with coverage.py installed, run `python -m scripts.coverage_tests`. Use `--pattern test_eventbus_qt_lifecycle.py` for the window and event-bus cases. Each run creates a directory under `artifacts/` with the child process log and `process.json`, including the checkout, test pattern, Python version and raw exit code. The log enables Python's fault handler and marks when the interpreter reaches the registered exit hook. An exit marker alone cannot confirm successful process teardown. The parent reports failure when the child exits abnormally, even if unittest already printed OK.
 
+Run `python -m scripts.coverage_tests --group split` to isolate Qt, voice, background services and the remaining core modules in separate processes. Use `--group qt`, `--group voice`, `--group services` or `--group core` to repeat a subset. Each subset keeps its own coverage data in the run directory. A failed full Windows run automatically collects these diagnostics and retains the original failure.
+
+For shutdown failures compare `unittest.json` (suite completion), `shutdown.json` (threads at the exit hook) and `process.json` (parent-observed exit). Missing suite evidence fails the run even when the child exits zero. A controlled Linux fixture confirmed that an exit of 1 after a passing suite remains a failure, with the successful suite record preserved. The Windows root cause is still under investigation.
+
 On the Linux offscreen platform at `1b2cdbf`, closing the dashboard left a subscribed toggle callback that could reopen it. The regression now posts events from a worker, closes the dashboard and overlay, then drains queued Qt events and checks the timers and subscriptions. Five consecutive focused runs completed with zero process exit codes. The intermittent Windows coverage exit remains open in [issue #42](https://github.com/krishbindal/jarvis-/issues/42).
 
 ### Interrupting speech from the dashboard
