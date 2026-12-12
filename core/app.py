@@ -384,7 +384,11 @@ class JarvisApp:
                 answer = target_reply(pending_operation, raw_text, answer_only=bool(payload.get("voice_reply_only")))
             route_result = answer or route_command(raw_text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
-            use_router = answer is not None or any(step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text", "press_key", "get_active_app"} for step in routed)
+            use_router = answer is not None or any(
+                step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
+                                   "press_key", "get_active_app", "click_element"}
+                for step in routed
+            )
             is_quick = not is_conversational_cmd and (
                 any(text.startswith(prefix) for prefixes in _ACTION_PREFIXES for prefix in prefixes)
                 or text.startswith("download ")
@@ -1018,6 +1022,8 @@ class JarvisApp:
             return agent_tools.type_text(arg)
         if tool == "press_key":
             return agent_tools.press_key(arg)
+        if tool == "click_element":
+            return agent_tools.click_element(arg)
         if tool == "click":
             return agent_tools.click(arg)
         if tool == "read_screen":

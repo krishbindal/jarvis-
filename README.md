@@ -161,6 +161,8 @@ If the Qt UI is absent or closes, actions needing approval are **denied** rather
 
 ### Separate privacy consent controls
 
+On Windows, use `Click "Save and Close"`, `Click the Save button` or `Click element btnSave` to request a control by exact name or AutomationId. Keep the target window active, check the control and window in the dialog, then refocus that window within five seconds of choosing Yes. JARVIS requires a unique visible, enabled control that supports Windows Invoke. If Windows returns an uncertain result, check the application before trying again.
+
 For a pointer click, position the mouse over the desired control before the request. The dialog shows the window and screen coordinates. After approval JARVIS moves the pointer back to that point and checks the window and relative position again. A description such as “Save” cannot identify the underlying control. Verify the displayed point before approving.
 
 **Credentials alone do not authorize sharing personal data.** By default, Jarvis uses local Vosk for command recognition even if a Groq key is configured. Enable `JARVIS_ALLOW_CLOUD_STT=1` only to allow sending recorded microphone audio to Groq. Cloud screen analysis and screenshot uploads require `JARVIS_ALLOW_CLOUD_VISION=1`, including on-demand screen descriptions and element recognition. This includes images that may contain passwords, messages or private documents.

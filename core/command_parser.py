@@ -58,7 +58,7 @@ _COMMAND_TOKEN = re.compile(r"""["']|\s+(?:and then|and also|after that|then|als
 _LEADING_FILLERS = "|".join(re.escape(phrase.strip()) for phrase in _FILLER_PHRASES)
 _OPERAND_PREFIX = re.compile(
     rf"^(?:(?:(?:hey |ok |okay )?jarvis[,!]?|{_LEADING_FILLERS})\s+)*"
-    r"(?P<verb>press|type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
+    r"(?P<verb>click|press|type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
 )
 
 
@@ -94,11 +94,22 @@ def _explicit_key(value: str) -> str | None:
 
 
 def literal_operand(command: str) -> LiteralOperand | None:
-    """Preserve explicit keyboard operands and web addresses before normalization."""
+    """Preserve explicit control names, keyboard operands and URLs before normalization."""
     match = _OPERAND_PREFIX.fullmatch(command.strip())
     if not match:
         return None
     value = match["value"]
+    if match["verb"].lower() == "click":
+        element = re.fullmatch(r"(?:the )?(?:element|control|automationid)\s+(.+)", value, re.I)
+        button = re.fullmatch(r"(?:the )?(.+?)\s+button[.!?]?", value, re.I)
+        if element or button:
+            value = (element or button)[1].strip()
+        elif value[0] not in {'"', "'"}:
+            return None
+        if value[0] in {'"', "'"}:
+            literal = re.fullmatch(r"""(["'])(.+)\1[.!?]?""", value)
+            value = literal[2] if literal else ""
+        return LiteralOperand("click_element", value)
     if match["verb"].lower() == "press":
         key = _explicit_key(value)
         return LiteralOperand("press_key", key) if key is not None else None

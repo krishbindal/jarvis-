@@ -26,7 +26,7 @@ CONFIRM_ACTIONS = frozenset({
     "download_file", "download_video", "convert_to_mp3", "convert_to_pdf",
     "trigger_n8n", "power_state", "kill_process", "execute_python",
     "open_executable", "share_clipboard",
-    "click_element", "capture_screen", "automation:click", "automation:type", "automation:press_key",
+    "get_ui_tree", "click_element", "capture_screen", "automation:click", "automation:type", "automation:press_key",
     "automation:download",
 })
 
@@ -95,7 +95,7 @@ class ActionApprovalManager:
         # Do not expose generated scripts or email/clipboard bodies in logs.
         details = ""
         if (action in {"copy_file", "move_file", "rename_file", "create_folder", "delete_file",
-                       "automation:click", "automation:type", "automation:press_key", "share_clipboard"}
+                       "automation:click", "automation:type", "automation:press_key", "share_clipboard", "click_element", "get_ui_tree"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []
             full_values = []
@@ -108,7 +108,7 @@ class ActionApprovalManager:
                 full_values.append(f"{label}: {json.dumps(value, ensure_ascii=True)}")
             summary = "\n".join(previews)
             full = "\n".join(full_values)
-            if full != summary:
+            if full != summary or len(summary) > 180:
                 details = full
         elif action == "execute_python" or action.startswith("skill:system_agent"):
             summary = f"<{len(str(target))} characters of source/instructions>"

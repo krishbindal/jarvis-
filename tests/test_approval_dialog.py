@@ -76,6 +76,37 @@ class ApprovalDialogTests(unittest.TestCase):
             provider.assert_called_once()
             self.assertEqual(provider.call_args.args[0], item[:1000])
 
+    def test_windows_control_approval_shows_real_name_and_id(self):
+        from contextlib import nullcontext
+        import sys
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+        from executor.keyboard_focus import Window
+        from tests.windows_ui_fixture import Control
+
+        button = Control("Save and Close", control_id="btnSave1")
+        automation = Mock()
+        automation.UIAutomationInitializerInThread.side_effect = nullcontext
+        automation.PatternId.InvokePattern = 10000
+        automation.ControlFromHandle.return_value = Control("Editor", button)
+        automation.ControlsAreSame.return_value = True
+        focus = Mock()
+        focus.current.return_value = Window(23, 42)
+        focus.describe.return_value = ("Editor", False)
+        with patch.dict(sys.modules, uiautomation=automation), patch(
+            "executor.windows_ui.keyboard_focus", return_value=nullcontext(focus)
+        ):
+            for number, choice in enumerate((QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes), 1):
+                box = self.request(lambda: execute_action("click_element", "btnSave1"))
+                self.assertIn("Save and Close", box.text())
+                self.assertIn("btnSave1", box.text())
+                self.assertIn("Editor (0x17)", box.text())
+                button.pattern.Invoke.assert_not_called()
+                box.button(choice).click()
+                self.wait_for(lambda: len(self.decisions) == number)
+            self.assertEqual([d["status"] for d in self.decisions], ["approval_required", "submitted"])
+            button.pattern.Invoke.assert_called_once()
+
     def test_pointer_approval_shows_actual_point_and_window(self):
         from PySide6.QtWidgets import QMessageBox
         from core.app import JarvisApp
