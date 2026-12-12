@@ -305,8 +305,8 @@ def execute_action(
         return _approved_file_action(action, {"File": target})
 
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
-    # Skills and local screenshots ask at the point of use, including direct calls.
-    if action != "capture_screen" and not action.startswith("skill:"):
+    # These executors ask at the point of use, including direct calls.
+    if action not in {"capture_screen", "click_element", "get_ui_tree"} and not action.startswith("skill:"):
         denied = check_action(action, target)
         if denied is not None:
             return denied

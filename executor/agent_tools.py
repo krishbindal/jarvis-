@@ -6,6 +6,7 @@ import time
 from typing import Dict, Any
 
 from core.command_control import cancelled_result, command_cancelled
+from executor.windows_ui import click_element, get_ui_tree
 from executor.keyboard_focus import keyboard_focus, select_destination, wait_for_destination
 from executor.desktop_input import dispatch_shortcut, get_desktop_input, shortcut_is_mapped, supports_keyboard_text, write_desktop_text
 
@@ -195,86 +196,3 @@ def execute_python(code: str) -> Dict[str, Any]:
     """Execute opted-in Python with a filtered environment; NOT a sandbox."""
     from executor.python_runner import run_python_code
     return run_python_code(code)
-
-
-# ── Semantic UI Automation (Phase 35) ─────────────────────────
-
-def get_ui_tree(depth: int = 3) -> Dict[str, Any]:
-    """Read the Windows Accessibility tree of the active window."""
-    try:
-        import uiautomation as auto
-
-        root = auto.GetForegroundControl()
-        if not root:
-            return {"success": False, "status": "error", "message": "No foreground window found."}
-
-        def _walk(ctrl, d: int = 0) -> list:
-            items = []
-            if d > depth:
-                return items
-            try:
-                name = ctrl.Name or ""
-                ctrl_type = ctrl.ControlTypeName or ""
-                auto_id = ctrl.AutomationId or ""
-                entry = {"type": ctrl_type, "name": name}
-                if auto_id:
-                    entry["id"] = auto_id
-                items.append(entry)
-                for child in ctrl.GetChildren():
-                    items.extend(_walk(child, d + 1))
-            except Exception:
-                pass
-            return items
-
-        tree = _walk(root)
-        # Truncate to avoid massive payloads
-        tree = tree[:80]
-        summary = ", ".join([f"{e['type']}:{e['name'][:30]}" for e in tree[:20] if e.get('name')])
-
-        return {
-            "success": True,
-            "status": "success",
-            "message": f"UI tree: {summary[:200]}",
-            "output": tree,
-        }
-    except ImportError:
-        return {"success": False, "status": "error", "message": "uiautomation library not installed. Run: pip install uiautomation"}
-    except Exception as exc:
-        return {"success": False, "status": "error", "message": f"UI tree read failed: {exc}"}
-
-
-def click_element(name: str) -> Dict[str, Any]:
-    """Click a native Windows UI element by its Name or AutomationId."""
-    try:
-        import uiautomation as auto
-
-        root = auto.GetForegroundControl()
-        if not root:
-            return {"success": False, "status": "error", "message": "No foreground window."}
-
-        # Search by Name first, then by AutomationId
-        target = root.GetFirstChildControl(auto.NameCondition(name))
-        if not target:
-            target = root.GetFirstChildControl(auto.AutomationIdCondition(name))
-
-        if target:
-            try:
-                pattern = target.GetInvokePattern()
-                if pattern:
-                    pattern.Invoke()
-                    return {"success": True, "status": "success", "message": f"Clicked element '{name}' via Invoke."}
-            except Exception:
-                pass
-            # Fallback: click at center of the element
-            rect = target.BoundingRectangle
-            if rect:
-                cx = (rect.left + rect.right) // 2
-                cy = (rect.top + rect.bottom) // 2
-                get_desktop_input().click(cx, cy)
-                return {"success": True, "status": "success", "message": f"Clicked '{name}' at ({cx},{cy})."}
-            return {"success": False, "status": "error", "message": f"Found '{name}' but could not click it."}
-        return {"success": False, "status": "error", "message": f"Element '{name}' not found in the active window."}
-    except ImportError:
-        return {"success": False, "status": "error", "message": "uiautomation library not installed. Run: pip install uiautomation"}
-    except Exception as exc:
-        return {"success": False, "status": "error", "message": f"click_element failed: {exc}"}

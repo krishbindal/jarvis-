@@ -69,6 +69,9 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
         if denied is not None:
             return denied
 
+    if action == "click_element":
+        return agent_tools.click_element(target)
+
     if action == "click":
         return agent_tools.click(target)
 

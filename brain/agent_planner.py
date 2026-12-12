@@ -145,6 +145,12 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
         return [], "Use the question handler for this request."
 
     operand = literal_operand(command)
+    if operand and operand.action == "click_element":
+        if not operand.target:
+            return [], "Which Windows control name or ID should I use?"
+        if feedback:
+            return [], "Check the reported control outcome."
+        return [{"tool": "click_element", "input": operand.target, "reason": "Check the supplied control."}], ""
     if operand and operand.action == "press_key":
         if feedback:
             return [], "Check the reported shortcut outcome."

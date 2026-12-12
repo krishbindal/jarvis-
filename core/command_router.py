@@ -276,6 +276,8 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         current_app = resolve_app(current_app)
     operand = literal_operand(normalized)
     if operand:
+        if operand.action == "click_element":
+            return _build("click_element", operand.target, "Checking the named Windows control")
         if operand.action == "press_key":
             return _build("press_key", operand.target, "Requesting keyboard shortcut approval")
         if operand.action == "type":
