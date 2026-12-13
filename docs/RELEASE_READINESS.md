@@ -387,3 +387,9 @@ python -m scripts.evaluate_voice_notes search-notes.wav
 ```
 
 The evaluator uses a temporary folder. It checks the filename and excerpt, removes the fixture, then repeats the request to check for stale results. It records exact transcription separately from successful retrieval. With Vosk small English US 0.15 on Linux the first transcript contained “may pill”. A close alternate contained “maple”, which matched the file literally. The second search found no match. This is a development example with synthetic speech. Run `python -m unittest tests.test_local_notes` for cache, privacy and cancellation regressions. The similarity tests supply deterministic vectors and do not evaluate embedding-model quality.
+
+### Local results on 13 December 2026
+
+[Recorded cases, timings, coverage and model configuration](evaluations/memory-and-voice-2026-12-13.json) cover revision `624e993` on Linux. The full local run passed 466 tests with the two-turn speech fixtures enabled and Qt offscreen. The voice control benchmark passed 13 cases and the restart benchmark passed three recall questions. The note search needed an alternate transcription. The local planning checks passed 4 complete proposals, 6 first actions and 18 clarification dialogues. All 14 ambiguous turns asked a question without premature dispatch. Some routes are deterministic. Proposed tools were evaluated without carrying out desktop actions.
+
+For the planning runs set `MODEL_NAME=qwen2.5:1.5b`, `JARVIS_LOCAL_PLANNER_TIMEOUT=20` and empty `GROQ_API_KEY` and `GEMINI_API_KEY`. Run `python -m scripts.evaluate_automation_plans`, `python -m scripts.evaluate_agent_planner` and the four clarification groups described above. Results are specific to these prompts, model, timeout and host.
