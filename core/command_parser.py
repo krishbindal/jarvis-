@@ -120,6 +120,19 @@ def literal_operand(command: str) -> LiteralOperand | None:
                 return LiteralOperand("type", value[1:-1])
             return LiteralOperand("type", "")  # Wait for a complete literal.
     else:
+        if match["verb"].lower() in {"open", "launch", "start"}:
+            # Quotes delimit the path when it contains a connector or
+            # preposition. Preserve case and repeated spaces in file names.
+            quoted = re.fullmatch(r"""(["'])(.+)\1(?:\s+(?:in|with|using)\s+([\w .-]+))?""", value, re.I)
+            path = quoted[2] if quoted else value
+            if re.match(r"^(?:[a-zA-Z]:[/\\]|[/\\])", path):
+                if quoted:
+                    app = resolve_app(quoted[3]) if quoted[3] else ""
+                    return LiteralOperand("open_file", path, app)
+                app_match = re.fullmatch(r"(.+\.\w+)\s+(?:in|with|using)\s+([\w .-]+)", path, re.I)
+                if app_match:
+                    return LiteralOperand("open_file", app_match[1], resolve_app(app_match[2]))
+                return LiteralOperand("open_file", path)
         url = re.fullmatch(r"(https?://\S+)(?:\s+(?:in|on|with|using)\s+([\w .-]+))?", value, re.I)
         if url:
             return LiteralOperand("open_url", url[1], resolve_app(url[2]) if url[2] else "")

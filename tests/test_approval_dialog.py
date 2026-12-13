@@ -127,6 +127,29 @@ class ApprovalDialogTests(unittest.TestCase):
             mouse.click.assert_called_once_with(110, 120)
             self.assertNotIn("Unverified label", self.decisions[-1]["message"])
 
+    def test_resolved_start_menu_link_shows_full_path_and_obeys_denial(self):
+        from PySide6.QtWidgets import QMessageBox
+        from executor import system_executor as system
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(system, "IS_WINDOWS", True),
+            patch.object(system, "_program_directories", return_value=[Path(folder)]),
+            patch.object(system, "_native_open") as launch,
+        ):
+            directory = Path(folder).resolve() / ("long-folder-" + "x" * 65)
+            directory.mkdir()
+            shortcut = directory / "Photo Editor.lnk"
+            shortcut.write_text("test fixture")
+            box = self.request(lambda: system.open_app("Photo Editor"))
+            self.assertIn("open_executable", box.text())
+            self.assertIn(json.dumps(str(shortcut)), box.detailedText())
+            launch.assert_not_called()
+            box.button(QMessageBox.StandardButton.No).click()
+            self.wait_for(lambda: bool(self.decisions))
+            self.assertEqual(self.decisions[0]["status"], "approval_required")
+            launch.assert_not_called()
+
     def test_real_buttons_gate_deletion_of_a_temporary_file(self):
         from PySide6.QtWidgets import QMessageBox
         from core.action_registry import execute_action

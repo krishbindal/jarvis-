@@ -401,6 +401,8 @@ class JarvisWindow(QMainWindow):
         input_hint = ""
         if action in {"automation:type", "automation:press_key", "click_element", "get_ui_tree"}:
             input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n"
+        elif action == "open_executable":
+            input_hint = "This file or shortcut may run code. Check the full path and trust its source before approving.\n"
         elif action == "kill_process":
             input_hint = "This requests closure of all matching processes. Save open work first.\n"
         elif action == "automation:click":

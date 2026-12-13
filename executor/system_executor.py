@@ -8,12 +8,12 @@ import stat
 import shutil
 import subprocess
 import sys
-import difflib
 from pathlib import Path
 from typing import Dict, List
 
 from core.target_safety import authorize_open_target
 from core.action_policy import check_action
+from core.app_names import resolve_app
 from core.command_control import cancelled_result, command_cancelled
 from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
@@ -432,14 +432,102 @@ def kill_process(target: str) -> Dict:
             "message": "The system did not confirm the close request. Check the app and save any open work."}
 
 
+# Only these argument-free system utilities have a trusted built-in location.
+_WINDOWS_UTILITIES = {"notepad", "calc", "mspaint", "taskmgr"}
+_SHORTCUT_NAMES = {
+    "google chrome": "chrome", "microsoft edge": "msedge", "mozilla firefox": "firefox",
+    "windows terminal": "wt", "vlc media player": "vlc", "obs studio": "obs64",
+    "windows powershell": "powershell", "command prompt": "cmd",
+}
+
+
+def _shortcut_key(name):
+    name = name.strip().casefold()
+    return _SHORTCUT_NAMES.get(name, resolve_app(name))
+
+
+def _program_directories():
+    for variable in ("ALLUSERSPROFILE", "APPDATA"):
+        base = Path(os.environ.get(variable, ""))
+        if base.is_absolute():
+            yield base / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+
+
+def _find_shortcuts(name):
+    """Match only explicit aliases or a complete name. Preserve duplicate matches."""
+    matches = set()
+    for directory in _program_directories():
+        if not directory.is_dir():
+            continue
+        root = directory.resolve(strict=True)
+        for folder, children, filenames in os.walk(root):
+            if command_cancelled():
+                return set()
+            # Windows junctions may be traversed even with followlinks=False.
+            children[:] = [child for child in children if not (
+                getattr((Path(folder) / child).lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            )]
+            for filename in filenames:
+                path = Path(folder) / filename
+                if path.suffix.casefold() != ".lnk" or _shortcut_key(path.stem) != name:
+                    continue
+                if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
+                    continue
+                matches.add(path)
+                if len(matches) > 1:
+                    return matches
+    return matches
+
+
+def _open_windows_app(target):
+    key = _shortcut_key(target)
+    try:
+        if key in _WINDOWS_UTILITIES or key == "explorer":
+            system = _windows_system_directory()
+            path = (system.parent if key == "explorer" else system) / (key + ".exe")
+            if path.is_file() and not path.is_symlink():
+                if command_cancelled():
+                    return cancelled_result()
+                _native_open(str(path))
+                return {"success": True, "status": "submitted", "app_used": key,
+                        "message": f"Windows accepted the {target} launch request. Check the window."}
+
+        matches = _find_shortcuts(key)
+        if command_cancelled():
+            return cancelled_result()
+        if len(matches) != 1:
+            reason = "Multiple shortcuts match" if matches else "No exact Start Menu shortcut matches"
+            return {"success": False, "status": "clarification_required",
+                    "message": f"{reason}. Repeat Open with the exact installed name or full path."}
+        path = matches.pop()
+        identity = _file_identity(path)
+        denied = authorize_open_target(str(path), "file")
+        if denied is not None:
+            return denied
+        if path.resolve(strict=True) != path or _file_identity(path) != identity:
+            return {"success": False, "status": "target_changed",
+                    "message": "The shortcut changed during approval. Review it and try again."}
+        if command_cancelled():
+            return cancelled_result()
+        _native_open(str(path))
+        return {"success": True, "status": "submitted", "app_used": key,
+                "message": f"Launch requested for {path.stem}. Check the window."}
+    except (OSError, RuntimeError, AttributeError, subprocess.SubprocessError) as exc:
+        logger.warning("Windows launch failed (%s)", type(exc).__name__)
+        return {"success": False, "status": "error",
+                "message": "Windows could not open that application. Check the installation or specify its full path."}
+
+
 def open_app(target: str) -> Dict:
     is_url = isinstance(target, str) and target.strip().lower().startswith(("http://", "https://"))
     denied = authorize_open_target(target, "url" if is_url else "file")
     if denied is not None:
         return denied
+    if command_cancelled():
+        return cancelled_result()
     target = target.strip()
     # Pass explicit targets through verbatim. App-name matching is for names only.
-    if is_url or "/" in target or "\\" in target or Path(target).is_file():
+    if is_url or "/" in target or "\\" in target or (Path(target).suffix and Path(target).is_file()):
         try:
             _native_open(target)
         except (OSError, subprocess.SubprocessError) as exc:
@@ -459,11 +547,11 @@ def open_app(target: str) -> Dict:
             return {"success": False, "status": "error", "message": str(exc)}
         return {"success": True, "status": "success", "message": "Opening Start Menu", "output": "WIN_KEY"}
 
-    logger.info("Opening %s via system executor", target_lower)
+    logger.info("Processing application launch request")
 
     # Request Chrome specifically. Opening the default browser can actually
     # launch Edge while falsely claiming Chrome succeeded.
-    if target_lower == "chrome":
+    if target_lower == "chrome" and not IS_WINDOWS:
         try:
             import webbrowser
             if webbrowser.get("chrome").open("about:blank"):
@@ -494,41 +582,8 @@ def open_app(target: str) -> Dict:
         except Exception as e:
             logger.warning(f"URI launch failed for {requested_uri}, falling back to shortcut scan: {e}")
 
-    # Universal Windows App Scanner (Windows-only)
-    try:
-        if not IS_WINDOWS:
-            raise FileNotFoundError("Start Menu scan is Windows-only")
-        common_start = Path(os.environ.get('ALLUSERSPROFILE', 'C:\\ProgramData')) / 'Microsoft\\Windows\\Start Menu\\Programs'
-        user_start = Path(os.environ.get('APPDATA', '')) / 'Microsoft\\Windows\\Start Menu\\Programs'
-        app_paths = {}
-        
-        for start_dir in [common_start, user_start]:
-            if start_dir.exists():
-                for p in start_dir.rglob("*.lnk"):
-                    name = p.stem.lower()
-                    if "uninstall" not in name and "remove" not in name and "setup" not in name:
-                        app_paths[name] = str(p)
-                    
-        # Find exact matches or substring matches
-        matches = difflib.get_close_matches(target_lower, app_paths.keys(), n=1, cutoff=0.75)
-        
-        if not matches:
-            for app_name in app_paths.keys():
-                if target_lower == app_name or target_lower in app_name.split():
-                    matches.append(app_name)
-                    break 
-
-        if matches:
-            best_match = matches[0]
-            app_path = app_paths[best_match]
-            logger.info("Found App Match: %s -> %s", best_match, app_path)
-            os.startfile(app_path)
-            return {"success": True, "status": "success",
-                    "app_used": best_match, "message": f"Start Menu launch requested for {best_match}; window not verified.",
-                    "output": app_path}
-        
-    except Exception as e:
-        logger.error("Failed scanning installed apps: %s", e)
+    if IS_WINDOWS:
+        return _open_windows_app(target)
 
     # Generic fallback: hand target to the OS default handler (no shell).
     try:

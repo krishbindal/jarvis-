@@ -48,10 +48,11 @@ def inspect_open_target(target: object, resolved_type: object) -> tuple[bool, bo
 
     if kind != "file":
         return False, False, "Unknown open target type."
+    local = value.replace("\\", "/")
+    if local.startswith("//") or ":" in re.sub(r"^[a-zA-Z]:/", "", local):
+        return False, False, "Use a local file path without network prefixes or alternate streams."
     if value.startswith("-"):
         return False, False, "A file target cannot be a command-line option."
-    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", value) and not re.match(r"^[a-zA-Z]:[/\\]", value):
-        return False, False, "A file target must be a filesystem path."
 
     # Opening executable local files is an action that requires explicit consent.
     # Windows backslash paths need their own suffix handling even on Linux CI.

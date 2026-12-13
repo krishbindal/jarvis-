@@ -364,7 +364,8 @@ class JarvisApp:
             route_result = answer or route_command(raw_text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
             use_router = answer is not None or any(
-                step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
+                (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
+                or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element"}
                 for step in routed
             )
