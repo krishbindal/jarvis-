@@ -72,7 +72,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe main.py
 ```
 
-The UI opens immediately. To wait for a double clap, use `python main.py --wait-for-clap`. For voice, provision an English Vosk model in `voice/model`; to enable OpenWakeWord, provision a supported wake model separately. `TALK` activates voice capture when Vosk is present. The startup MP3 is optional and not included in this repository.
+The UI opens immediately. To wait for a double clap, use `python main.py --wait-for-clap`. For voice, provision an English Vosk model in `voice/model`; to enable OpenWakeWord, provision a supported wake model separately. `TALK` activates voice capture when the microphone and Vosk are ready. The startup MP3 is optional and not included in this repository.
 
 ## AI configuration and privacy
 
@@ -133,6 +133,10 @@ Background vision, proactive/autonomous monitoring, file organization, knowledge
 Use `python main.py --doctor` for a dependency and AI setup overview. Logs are in `assets/logs/jarvis.log`. Full microphone, speaker, graphical automation, and Windows integrations must be verified on a Windows PC.
 
 ### Voice reliability and model setup
+
+Opening the app or double-clapping starts the dashboard without starting a command recording. If clap detection cannot open the microphone or loses its stream, the dashboard opens for text input. The indicator above the command field shows microphone availability, listening, and cloud upload status. TALK is disabled while recording and when the audio input is unavailable. With an active stream, local wake detection can still process microphone frames between commands.
+
+When cloud recognition is enabled, JARVIS waits up to 750 ms for a visible dashboard to display a Groq upload notice. If the dashboard is hidden, minimized or unresponsive at that check, JARVIS keeps the local transcript. The indicator informs you of an upload. It does not ask for per-clip approval.
 
 The microphone callback now queues frames to a bounded worker; wake-word inference, Vosk and notifications run outside the real-time audio callback. TALK or an accepted wake word starts a seven-second command window. When JARVIS asks which application you meant, activate TALK again and say its name. A short reply such as “calculator” can answer the pending voice question for up to two minutes. A second wake during capture leaves the current utterance intact.
 

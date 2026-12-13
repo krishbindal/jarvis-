@@ -53,7 +53,7 @@ class VoiceCancellationTests(unittest.TestCase):
                 started, resume = threading.Event(), threading.Event()
                 workers = []
 
-                def delayed(_):
+                def delayed(_, **kwargs):
                     workers.append(threading.current_thread())
                     started.set()
                     resume.wait(3)

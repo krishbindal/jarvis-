@@ -55,9 +55,9 @@ class ClapDetector:
         self._noise_floor: float = 0.0
         self._dynamic_threshold: float = clap_threshold
 
-    def start(self) -> None:
+    def start(self) -> bool:
         if self._running.is_set():
-            return
+            return True
         self._calibration_done = False
         self._calibration_end_ts = time.monotonic() + self.calibration_seconds
         self._noise_samples = []
@@ -67,6 +67,7 @@ class ClapDetector:
         self._last_trigger_ts = 0.0
         self._above_threshold = False
         print(f"Calibrating ambient noise for {self.calibration_seconds:.1f}s...")
+        stream = None
         try:
             import sounddevice as sd
 
@@ -80,24 +81,39 @@ class ClapDetector:
             )
             stream.start()
         except Exception as exc:  # noqa: BLE001
-            print(f"Unable to start clap detector: {exc}")
+            logger.warning("Clap stream unavailable (%s)", type(exc).__name__)
             self._running.clear()
-            return
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    logger.warning("Could not close failed clap stream")
+            return False
 
         self._stream = stream
         self._running.set()
+        return True
+
+    def active(self) -> bool:
+        """Detect a disconnected stream while the application awaits a clap."""
+        try:
+            return bool(self._running.is_set() and self._stream and self._stream.active)
+        except Exception:
+            return False
 
     def stop(self) -> None:
         logger.info("Shutting down clap detector")
         self._running.clear()
-        if self._stream:
+        if self._stream is not None:
+            stream, self._stream = self._stream, None
             try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception as e:
-                logger.error(f"Error stopping audio stream: {e}")
-            finally:
-                self._stream = None
+                stream.stop()
+            except Exception:
+                logger.warning("Clap stream stop failed")
+            try:
+                stream.close()
+            except Exception:
+                logger.warning("Clap stream close failed")
 
     def _process_audio(self, indata: np.ndarray, frames: int, time_info, status) -> None:  # type: ignore[override]
         if status:
