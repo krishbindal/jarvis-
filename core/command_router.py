@@ -284,6 +284,11 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
             if not operand.target:
                 return _clarify_target("type")
             return _build("type_text", operand.target, "Typing the supplied text")
+        if operand.action == "open_file":
+            extra = {"resolved_type": "file"}
+            if operand.app:
+                extra["app"] = operand.app
+            return _build("open_dynamic", operand.target, "Opening the supplied local path", extra)
         extra = {"resolved_type": "url"}
         app = operand.app or (current_app if current_app in {"chrome", "msedge", "firefox", "brave", "opera"} else None)
         if app:

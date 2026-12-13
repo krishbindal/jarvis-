@@ -112,6 +112,8 @@ def _fallback_from_text(command: str) -> AutomationPlan:
             continue
         operand = literal_operand(part)
         if operand:
+            if operand.action == "open_file":
+                return AutomationPlan(goal=command, steps=[], source="local_path")
             if not operand.target:
                 return AutomationPlan(goal=command, steps=[], source="target_reference", message=TARGET_QUESTIONS["type"])
             steps.append(AutomationStep(action=operand.action, target=operand.target,
@@ -174,7 +176,7 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
 
     # Try deterministic matching first (instant, no LLM latency)
     deterministic = _fallback_from_text(command)
-    if deterministic.source in {"partial_match", "target_reference"}:
+    if deterministic.source in {"partial_match", "target_reference", "local_path"}:
         return deterministic
     if deterministic.steps:
         logger.debug("[PLANNER] Deterministic match: %s", deterministic.summary())

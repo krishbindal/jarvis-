@@ -16,6 +16,10 @@ For exact keyboard input, use straight quotes, for example `Type "Maple  17 and 
 Use `Press Ctrl+S`, `Press the Escape key` or `Press Shift+Home` to request a shortcut without a model call. These commands use the same window selection and approval dialog. Check the displayed shortcut and destination before choosing Yes. JARVIS validates the entire chord before sending its first key and attempts to release each started key if Stop or a focus change interrupts the chord. A successful dispatch confirms delivery to the keyboard backend. The destination app may handle the shortcut differently.
 
 
+On Windows, use exact Start Menu names or supported aliases such as `VS Code` and `Edge`. A shortcut requires approval of the resolved `.lnk` path. Check its origin before approving. Missing or ambiguous names require a fresh command. Notepad, Calculator, Paint, Task Manager and Explorer can use their native system locations.
+
+For a local file, give an absolute path. Quote paths containing connectors such as “and”, for example `Open "C:\Work\Notes and Drafts.txt" in VS Code`. If the specified editor fails, JARVIS leaves the file closed. Network share paths and alternate data streams are unsupported for local launch.
+
 To open a case-sensitive link, give the full address, for example `Open https://example.org/ProjectA?Key=Maple in Firefox`. The path and query reach the browser with their original spelling.
 
 ## Autonomous Intelligence

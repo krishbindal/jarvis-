@@ -109,15 +109,23 @@ def _system_check_handler(target: str) -> Dict[str, Any]:
         return {"success": False, "status": "error", "message": f"Diagnostic failure: {e}"}
 
 
-def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:
-    """
-    Universal dynamic open handler with self-healing fallback chain (Phase 10).
+def _code_executable():
+    """Select a native VS Code install without Windows command-wrapper lookup."""
+    if os.name != "nt":
+        return "code"
+    for variable, folder in (("LOCALAPPDATA", "Programs"), ("ProgramFiles", ""), ("ProgramFiles(x86)", "")):
+        root = Path(os.environ.get(variable, ""))
+        if not root.is_absolute():
+            continue
+        exe = root / folder / "Microsoft VS Code" / "Code.exe"
+        if exe.is_file() and not exe.is_symlink():
+            return str(exe)
+    raise FileNotFoundError("No supported VS Code installation found.")
 
-    Fallback order:
-        1. Specific app launch (start chrome "URL")
-        2. System default handler (start "" "URL")
-        3. os.startfile() as last resort
-    """
+
+def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:
+    """Use a browser fallback for URLs. Never execute a file as an editor fallback."""
+    from core.command_control import cancelled_result, command_cancelled
     extra = extra or {}
     app = extra.get("app", "")
     resolved_type = extra.get("resolved_type", "url")
@@ -125,42 +133,59 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
     if denied is not None:
         return denied
 
+    if command_cancelled():
+        return cancelled_result()
+    if resolved_type == "file" and not Path(target).exists():
+        return {"success": False, "status": "not_found", "message": "The requested local file is missing."}
+
     attempts = []
 
     # -- Attempt 1: Open with specified app (no shell) ---------
     if app:
         try:
-            logger.info("[EXEC] Attempt 1: Opening %s '%s' in '%s'", resolved_type, target, app)
+            logger.info("[EXEC] Trying the requested application")
             if app in ("chrome", "msedge", "firefox", "brave", "opera"):
                 try:
                     opened = webbrowser.get(app).open(target)
                 except Exception:
                     opened = False
                 if not opened:
+                    if resolved_type == "file":
+                        raise RuntimeError("Requested browser unavailable")
+                    if command_cancelled():
+                        return cancelled_result()
                     if webbrowser.open(target):
                         return {"success": True, "status": "success",
                                 "app_used": None, "message": "Default browser accepted the launch request.", "output": target}
                     raise RuntimeError("The browser did not accept the URL")
             elif app in ("code",):
-                subprocess.Popen(["code", target])
+                editor = _code_executable()
+                if command_cancelled():
+                    return cancelled_result()
+                subprocess.Popen([editor, target])
             else:
                 raise ValueError("Unsupported application for this target")
 
             return {"success": True, "status": "success",
                     "app_used": app, "message": f"Launch requested for {target} in {app}; external state not verified.", "output": target}
         except Exception as exc:
-            attempts.append(f"App launch failed ({app}): {exc}")
-            logger.warning("[EXEC] Attempt 1 failed: %s", exc)
+            if resolved_type == "file":
+                return {"success": False, "status": "error",
+                        "message": "The requested app could not open the file. Choose another app."}
+            attempts.append("Requested application unavailable")
+            logger.warning("[EXEC] Requested app launch failed (%s)", type(exc).__name__)
 
     # -- Attempt 2: System default handler (no shell) ----------
     try:
-        logger.info("[EXEC] Attempt 2: Opening '%s' with system default", target)
+        if command_cancelled():
+            return cancelled_result()
+        logger.info("[EXEC] Trying the system default handler")
         _native_open(target)
         return {"success": True, "status": "success",
                 "app_used": None, "message": f"Launch request sent for {target}; external state not verified.", "output": target}
     except Exception as exc:
-        attempts.append(f"System open failed: {exc}")
-        logger.error("[EXEC] All attempts failed for '%s': %s", target, attempts)
+        attempts.append("System handler unavailable")
+        logger.error("[EXEC] Launch failed (%s)", type(exc).__name__)
 
     return {
         "success": False, "status": "error",
@@ -178,10 +203,16 @@ def _open_folder_handler(target: str) -> Dict[str, Any]:
     """Open a folder with the OS default file manager (no shell)."""
     if not isinstance(target, str) or not target.strip():
         return {"success": False, "status": "invalid_folder", "message": "Specify an existing folder."}
+    denied = authorize_open_target(target, "file")
+    if denied is not None:
+        return denied
     try:
         path = Path(target).expanduser().resolve(strict=True)
         if not path.is_dir():
             return {"success": False, "status": "invalid_folder", "message": "The target is not a folder."}
+        from core.command_control import cancelled_result, command_cancelled
+        if command_cancelled():
+            return cancelled_result()
         _native_open(str(path))
         return {"success": True, "status": "success",
                 "message": f"Opening folder: {path}", "output": str(path)}
