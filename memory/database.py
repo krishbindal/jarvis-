@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import sqlite3
@@ -179,40 +180,65 @@ class MemoryDB:
         Older rows have no input source. Return them as unattributed history.
         Never use an indexed document or a new autonomous task as a human turn.
         """
-        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+        turns = self.recent_conversation_turns(1)
+        return turns[0] if turns else None
+
+    def recent_conversation_turns(self, limit, *, allow_unlinked=False):
+        """Read newest first in one snapshot. Only human requests consume the budget."""
+        turns = []
+        following = None
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.row_factory = sqlite3.Row
-            conn.execute("BEGIN")
-            users = conn.execute(
-                "SELECT id, content, context FROM interactions WHERE role='user' ORDER BY id DESC"
+            rows = conn.execute(
+                "SELECT id, role, content, context FROM interactions "
+                "WHERE role IN ('user', 'assistant') ORDER BY id DESC"
             )
-            for user in users:
-                metadata = self._turn_metadata(user["context"])
-                if metadata.get("source") in (None, "voice", "text"):
+            for row in rows:
+                reply, following = following, row
+                if row["role"] != "user":
+                    continue
+                metadata = self.human_metadata(row["context"])
+                if metadata is None:
+                    continue
+                status = metadata.get("status")
+                turn = {"request": row["content"], "reply": None,
+                        "source": metadata.get("source"), "action": metadata.get("action"),
+                        "status": status if isinstance(status, str) and status else None}
+                if reply is not None and reply["role"] == "assistant":
+                    evidence = self._turn_metadata(reply["context"])
+                    linked = evidence.get("reply_to")
+                    matches = type(linked) is int and linked == row["id"]
+                    if "source" not in metadata and "reply_to" not in evidence:
+                        # Legacy writers used this exact repr. Bare adjacent rows
+                        # may inform chat context only, never explicit recall.
+                        matches = reply["context"] == str({"original_query": row["content"]})
+                        if allow_unlinked and row["context"] is None and reply["context"] is None:
+                            matches = True
+                    if matches:
+                        message = evidence.get("message")
+                        turn["reply"] = message if isinstance(message, str) and message else reply["content"]
+                turns.append(turn)
+                if len(turns) >= limit:
                     break
-            else:
+        return turns
+
+    @classmethod
+    def human_metadata(cls, raw):
+        metadata = cls._turn_metadata(raw)
+        if metadata.get("source") not in (None, "voice", "text"):
+            return None
+        if not metadata and raw and raw != "{}":
+            # The legacy writer stored a single steps key. Reject malformed or
+            # mixed-source records rather than attributing them to a human.
+            if not isinstance(raw, str) or len(raw) > 4096 or not raw.startswith("{'steps': "):
                 return None
-            reply = conn.execute(
-                "SELECT role, content, context FROM interactions WHERE id > ? AND role IN ('user','assistant') "
-                "ORDER BY id LIMIT 1", (user["id"],),
-            ).fetchone()
-            status = metadata.get("status")
-            turn = {"request": user["content"], "reply": None,
-                    "source": metadata.get("source"), "action": metadata.get("action"),
-                    "status": status if isinstance(status, str) and status else None}
-            if reply is None or reply["role"] != "assistant":
-                return turn
-            evidence = self._turn_metadata(reply["context"])
-            if "reply_to" in evidence or "source" in metadata:
-                if evidence.get("reply_to") != user["id"]:
-                    return turn
-            else:
-                # The old writer stored exactly this Python repr. Match it as
-                # text so an unrelated legacy response cannot be attributed.
-                if reply["context"] != str({"original_query": user["content"]}):
-                    return turn
-            message = evidence.get("message")
-            turn["reply"] = message if isinstance(message, str) and message else reply["content"]
-            return turn
+            try:
+                old = ast.literal_eval(raw)
+            except (ValueError, TypeError, SyntaxError, RecursionError):
+                return None
+            if not isinstance(old, dict) or old.keys() != {"steps"} or not isinstance(old["steps"], list):
+                return None
+        return metadata
 
     @staticmethod
     def _turn_metadata(raw):
@@ -243,18 +269,18 @@ class MemoryDB:
             rows = cursor.fetchall()[::-1]
             return [{"role": row["role"], "content": row["content"], "context": row["context"]} for row in rows]
 
-    def get_all_embeddings(self, limit=500):
+    def get_all_embeddings(self, limit=500, *, roles=("user", "assistant", "knowledge_source")):
         """Fetch recent stored embeddings for vector search (capped to prevent RAM bloat)."""
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT role, content, embedding FROM interactions "
-                "WHERE embedding IS NOT NULL ORDER BY id DESC LIMIT ?",
-                (limit,),
+            slots = ",".join("?" for _ in roles)
+            rows = conn.execute(
+                "SELECT role, content, context, embedding FROM interactions "
+                f"WHERE role IN ({slots}) AND typeof(embedding)='blob' "
+                "AND length(embedding) BETWEEN 4 AND 32768 ORDER BY id DESC LIMIT ?",
+                (*roles, limit),
             )
-            rows = cursor.fetchall()
-            return [{"role": row["role"], "content": row["content"], "embedding": row["embedding"]} for row in rows]
+            return [dict(row) for row in rows]
 
     def get_preference(self, key):
         """Retrieve a learned preference by key."""

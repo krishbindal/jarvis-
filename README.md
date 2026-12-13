@@ -30,6 +30,10 @@ To open a case-sensitive link, give the full address, for example `Open https://
 
 ## Conversation history
 
+The command planner receives up to five recent human turns and three matching excerpts. Retrieved documents are labeled with a filename and zero-based chunk index. Enabling `JARVIS_ENABLE_KNOWLEDGE_INDEXER` allows local file excerpts to enter planner prompts, including those sent to configured cloud providers. Leave it off to exclude previously indexed files too. Disabling indexing leaves stored rows in SQLite. Excerpts may be stale and require verification against the original file.
+
+Self-reflection now returns suggestions on request. It no longer runs every ten commands or writes generated rules into future prompts. Existing generated rules remain in SQLite and are ignored. To teach a name directly, say “Call me Krish” or “My name is Krish”.
+
 Ask “What did I just ask?”, “What was your last reply?” or “What happened to my last command?” by text or voice. JARVIS reads the last saved request from local SQLite, including after a restart. The outcome comes from the stored status. Older entries may have only transcript text. A recall question leaves the original turn available for the next question. The interface displays the transcript and the speech engine receives a short acknowledgment.
 
 Questions such as “Compare HTTP and HTTPS” and “Explain how to stop playback” keep the whole topic together. Asking about a desktop command sends an explanation request to the conversational model. Explicit requests such as “Describe my screen” and “Summarize this page https://example.org/Guide” use their observation handlers.

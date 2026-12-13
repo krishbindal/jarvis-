@@ -1,8 +1,13 @@
+import ast
+import math
+import ntpath
 import threading
 import struct
 from typing import Any, Dict, List, Optional
 
 import requests
+
+import config
 
 try:
     import numpy as np  # type: ignore
@@ -16,6 +21,15 @@ EMBED_MODEL = "nomic-embed-text"
 _LOCK = threading.Lock()
 _DB = MemoryDB()
 
+def _valid_vector(vec):
+    if not isinstance(vec, (list, tuple)) or not 1 <= len(vec) <= 8192:
+        return False
+    try:
+        return all(type(n) in (int, float) and math.isfinite(n) and abs(n) <= 3.4e38 for n in vec) and any(vec)
+    except OverflowError:
+        return False
+
+
 def get_embedding(text: str) -> Optional[List[float]]:
     """Fetch embedding from local Ollama instance."""
     try:
@@ -24,15 +38,17 @@ def get_embedding(text: str) -> Optional[List[float]]:
             json={"model": EMBED_MODEL, "prompt": text},
             timeout=1.0
         )
-        return response.json().get("embedding")
+        response.raise_for_status()
+        vec = response.json().get("embedding")
+        return vec if _valid_vector(vec) else None
     except Exception:
         return None
 
 def cosine_similarity(v1, v2):
     """Simple cosine similarity for vector comparison."""
-    if not v1 or not v2 or not np:
+    if np is None or not _valid_vector(v1) or not _valid_vector(v2) or len(v1) != len(v2):
         return 0
-    v1, v2 = np.array(v1), np.array(v2)
+    v1, v2 = np.asarray(v1, dtype=float), np.asarray(v2, dtype=float)
     return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
 
 # Never create an unlimited number of background requests or threads.
@@ -44,7 +60,7 @@ def _fetch_embedding_in_bg(interaction_id: int, content: str) -> None:
     """Update an already persisted row; never duplicate or lose the transcript."""
     try:
         vec = get_embedding(content)
-        if not vec or len(vec) > 8192:
+        if not _valid_vector(vec):
             return
         blob = struct.pack(f"{len(vec)}f", *vec)
         with _LOCK:
@@ -74,19 +90,18 @@ def save_interaction(
     with _LOCK:
         rows = _DB.add_turn(user_text, assistant_text, user_context, reply_context)
 
-    for interaction_id, content in rows:
-        if not _EMBEDDING_SLOTS.acquire(blocking=False):
-            continue  # Message is stored; only optional vector generation is skipped.
-        try:
-            worker = threading.Thread(
-                target=_fetch_embedding_in_bg,
-                args=(interaction_id, content),
-                name="memory-embedding",
-                daemon=True,
-            )
-            worker.start()
-        except (OSError, RuntimeError):
-            _EMBEDDING_SLOTS.release()
+    # Only human requests are semantic search candidates. Never embed raw tool output.
+    if not user_text or source not in (None, "text", "voice"):
+        return
+    if not _EMBEDDING_SLOTS.acquire(blocking=False):
+        return
+    try:
+        worker = threading.Thread(
+            target=_fetch_embedding_in_bg, args=rows[0], name="memory-embedding", daemon=True,
+        )
+        worker.start()
+    except (OSError, RuntimeError):
+        _EMBEDDING_SLOTS.release()
 
 
 def latest_conversation_turn():
@@ -94,85 +109,94 @@ def latest_conversation_turn():
         return _DB.latest_conversation_turn()
 
 
-def get_recent_history(limit: int = 5) -> List[Dict[str, Any]]:
-    """Return actual conversation turns rather than unrelated user/assistant rows."""
+def _bounded_limit(limit):
     try:
-        safe_limit = max(1, min(int(limit), 100))
-    except (ValueError, TypeError):
-        safe_limit = 5
+        return max(1, min(int(limit), 100))
+    except (ValueError, TypeError, OverflowError):
+        return 5
 
+
+def get_recent_history(limit: int = 5) -> List[Dict[str, Any]]:
+    """Return the last human turns in chronological order."""
     with _LOCK:
-        rows = _DB.get_recent_history(safe_limit * 2 + 2)
+        rows = _DB.recent_conversation_turns(_bounded_limit(limit), allow_unlinked=True)
 
-    turns: List[Dict[str, Any]] = []
-    for row in rows:
-        role = row.get("role")
-        content = str(row.get("content") or "")
-        if role == "user":
-            turns.append({"user_input": content, "steps": [], "result": {}})
-        elif role == "assistant":
-            if turns and not turns[-1]["result"]:
-                turns[-1]["result"] = {"output": content}
-            else:
-                turns.append({"user_input": "", "steps": [], "result": {"output": content}})
-    return turns[-safe_limit:]
+    turns = []
+    for row in reversed(rows):
+        result = {}
+        if row["reply"]:
+            result["output"] = row["reply"]
+        if row["status"]:
+            result["status"] = row["status"]
+        turns.append({"user_input": row["request"], "steps": [], "result": result})
+    return turns
 
 
-def get_relevant_context(user_input: str, limit: int = 3) -> List[Dict[str, Any]]:
-    """Semantic context retrieval using embeddings (bulk Numpy search)."""
-    if not np:
-        return get_recent_history(limit)
+def _document_reference(raw):
+    """Expose a basename and chunk number only. Older indexers wrote Python repr."""
+    if not isinstance(raw, str) or len(raw) > 4096:
+        return None
+    try:
+        data = ast.literal_eval(raw) if raw.startswith("{'") else _DB._turn_metadata(raw)
+    except (ValueError, TypeError, SyntaxError, RecursionError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    name, index = data.get("filename"), data.get("chunk_index")
+    if not isinstance(name, str) or type(index) is not int or index < 0:
+        return None
+    name = ntpath.basename(name).strip()
+    if not name or not name.isprintable():
+        return None
+    return {"role": "document", "source": name[:160], "chunk_index": index}
 
-    query_vec = get_embedding(user_input)
-    if not query_vec:
-        return get_recent_history(limit)
 
-    query_vec = np.array(query_vec)
+def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> List[Dict[str, Any]]:
+    """Retrieve positive matches. Past assistant assertions are not independent evidence."""
+    limit = _bounded_limit(limit)
 
+    def unavailable():
+        return get_recent_history(limit) if fallback else []
+
+    if np is None:
+        return unavailable()
+    roles = ("user", "knowledge_source") if config.ENABLE_KNOWLEDGE_INDEXER else ("user",)
     with _LOCK:
-        all_embeddings = _DB.get_all_embeddings()
-
-    if not all_embeddings:
-        return get_recent_history(limit)
-
+        entries = _DB.get_all_embeddings(roles=roles)
+    if not entries:
+        return unavailable()
+    query = get_embedding(user_input)
+    if not _valid_vector(query):
+        return unavailable()
+    unit = np.asarray(query, dtype=float)
+    unit /= np.linalg.norm(unit)
     scored = []
-    query_norm = float(np.linalg.norm(query_vec))
-    if not np.isfinite(query_norm) or query_norm <= 0:
-        return get_recent_history(limit)
-
-    for entry in all_embeddings:
+    valid = False
+    for entry in entries:
         blob = entry["embedding"]
-        content = entry["content"]
-        role = entry["role"]
-        if not blob:
+        if len(blob) != unit.size * 4:
             continue
-        try:
-            vec_tuple = struct.unpack(f'{len(blob)//4}f', blob)
-            past_vec = np.array(vec_tuple)
-            if len(past_vec) != len(query_vec):
+        if entry["role"] == "knowledge_source":
+            reference = _document_reference(entry["context"])
+            if not reference:
                 continue
-            past_norm = float(np.linalg.norm(past_vec))
-            if not np.isfinite(past_norm) or past_norm <= 0:
-                continue
-            score = float(np.dot(query_vec, past_vec)) / (query_norm * past_norm)
-            if not np.isfinite(score):
-                continue
+        elif _DB.human_metadata(entry["context"]) is not None:
+            reference = {"role": "user", "source": "History"}
+        else:
+            continue
+        vector = np.frombuffer(blob, dtype=np.float32).astype(float)
+        norm = np.linalg.norm(vector)
+        if not np.isfinite(norm) or norm <= 0:
+            continue
+        valid = True
+        score = float(np.dot(unit, vector) / norm)
+        if score > 0:
+            scored.append((score, {"user_input": entry["content"], "steps": [], "result": {}, **reference}))
 
-            # Boost score for actual knowledge sources
-            if role == "knowledge_source":
-                score *= 1.1
-
-            scored.append((score, {
-                "user_input": content if role in ["user", "knowledge_source"] else "",
-                "steps": [],
-                "result": {"output": content if role == "assistant" else ""},
-                "source": entry.get("context", {}).get("filename", "Memory") if role == "knowledge_source" else "History"
-            }))
-        except Exception:
-            pass
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [item[1] for item in scored[:limit]]
+    if not valid:
+        return unavailable()
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [item for _, item in scored[:limit]]
 
 
 def store_preference(key: str, value: Any) -> None:
