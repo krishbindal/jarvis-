@@ -39,6 +39,14 @@ class MemoryDB:
                 )
             ''')
             
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS note_vectors (
+                    filename TEXT PRIMARY KEY,
+                    digest TEXT NOT NULL,
+                    vectors BLOB NOT NULL
+                )
+            """)
+
             # Knowledge/Preferences Table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS knowledge (
@@ -281,6 +289,25 @@ class MemoryDB:
                 (*roles, limit),
             )
             return [dict(row) for row in rows]
+
+    def note_vectors(self, name, digest):
+        """Bound reads to 132 chunks of at most 8192 float32 coordinates each."""
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            row = conn.execute(
+                "SELECT vectors FROM note_vectors WHERE filename=? AND digest=? "
+                "AND typeof(vectors)='blob' AND length(vectors) BETWEEN 4 AND 4325376",
+                (name, digest),
+            ).fetchone()
+            return row[0] if row else None
+
+    def save_note_vectors(self, name, digest, vectors):
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO note_vectors VALUES (?, ?, ?)", (name, digest, vectors))
+
+    def prune_note_vectors(self, names):
+        with closing(sqlite3.connect(self.db_path)) as conn, conn:
+            obsolete = [(name,) for name, in conn.execute("SELECT filename FROM note_vectors") if name not in names]
+            conn.executemany("DELETE FROM note_vectors WHERE filename=?", obsolete)
 
     def get_preference(self, key):
         """Retrieve a learned preference by key."""

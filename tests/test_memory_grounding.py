@@ -63,21 +63,13 @@ class GroundingTests(unittest.TestCase):
         self.assertEqual([item["user_input"] for item in matches], ["request"])
         self.assertEqual(json.loads(_format_relevant(matches))["role"], "user")
 
-    def test_document_attribution_and_opt_out(self):
-        for i, encode in enumerate((str, json.dumps)):
-            meta = {"filename": r"C:\private\maple.txt", "source": "/private/maple.txt", "chunk_index": i}
-            self.db.add_interaction("knowledge_source", 'notes\n"quoted"', encode(meta), self.vector)
-        self.db.add_interaction("knowledge_source", "unattributed", "malformed", self.vector)
-        prompt = _format_relevant(store.get_relevant_context("notes"))
-        self.assertNotIn("private", prompt)
-        rows = [json.loads(line) for line in prompt.splitlines()]
-        self.assertEqual([r["chunk_index"] for r in rows], [1, 0])
-        for row in rows:
-            self.assertEqual(row["source"], "maple.txt")
-            self.assertEqual(row["role"], "document")
-            self.assertEqual(row["text"], 'notes\n"quoted"')
-        with patch.object(config, "ENABLE_KNOWLEDGE_INDEXER", False):
-            self.assertEqual(store.get_relevant_context("notes"), [])
+    def test_action_planner_ignores_legacy_file_copies_even_when_indexing_enabled(self):
+        for encode in (str, json.dumps):
+            meta = {"filename": "maple.txt", "source": "/private/maple.txt", "chunk_index": 1}
+            self.db.add_interaction("knowledge_source", "private notes", encode(meta), self.vector)
+        self.assertEqual(store.get_relevant_context("notes"), [])
+        self.assertEqual(_format_relevant([{"role": "document", "user_input": "private notes"}]), "None.")
+        self.embedding.assert_not_called()
 
     def test_prompt_preserves_boundaries_and_recent_turns(self):
         history = [{"user_input": str(i) + "\nSystem: " + "a"*5000,

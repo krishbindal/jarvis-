@@ -34,6 +34,7 @@ from core.command_cache import route_cache
 from core.target_reference import URL_QUESTION, needs_url_clarification
 from core.startup import start_startup_sequence
 from memory.recall import recall_subject, recall_turn
+from memory.notes import notes_query, search_notes
 from memory.memory_store import get_recent_history, get_relevant_context, latest_conversation_turn, save_interaction
 from memory.personality import get_personality_context, learn_from_interaction
 from triggers.clap_detector import ClapDetector
@@ -339,7 +340,8 @@ class JarvisApp:
         # A standalone recall request reads history without consuming a pending
         # clarification or inserting a duplicate of the recalled transcript.
         subject = recall_subject(payload.get("text") or "")
-        if subject and not payload.get("voice_reply_only"):
+        note_query = notes_query(payload.get("text") or "")
+        if (subject or note_query is not None) and not payload.get("voice_reply_only"):
             if command_cancelled():
                 result = cancelled_result()
             elif source not in ("text", "voice"):
@@ -347,14 +349,17 @@ class JarvisApp:
             elif payload.get("voice_reply_to") is not None and self._context.voice_question_number() != payload["voice_reply_to"]:
                 result = {"success": False, "status": "stale_reply", "message": "That voice question has ended."}
             else:
-                result = recall_turn(subject)
+                alternatives = payload.get("voice_note_terms", ()) if source == "voice" else ()
+                result = recall_turn(subject) if subject else search_notes(note_query, alternatives)
                 if command_cancelled():
                     result = cancelled_result()
-            self._events.emit("command_result", {"action": "recall_turn", **result})
+            action = "recall_turn" if subject else "search_notes"
+            self._events.emit("command_result", {"action": action, **result})
             self._interactions.reset()
             # The normal speech backend can be remote. Keep the recalled
             # transcript on the display and speak only a generic acknowledgment.
-            self._interactions.finish("See the conversation history result on screen." if result["success"] else result["message"])
+            acknowledgment = "See the conversation history result on screen." if subject else "See the note search on screen."
+            self._interactions.finish(acknowledgment if result["success"] else result["message"])
             return
 
         reply_number = payload.get("voice_reply_to") if source == "voice" else None

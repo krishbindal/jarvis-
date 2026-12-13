@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+from memory.notes import notes_query
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -80,6 +81,14 @@ def _command_like(text):
     return len(words) > 2 or any(word.strip(".,!?") in COMMAND_KEYWORDS for word in words)
 
 
+def _close_alternatives(options):
+    score = options[0].get("confidence")
+    for option in options[1:4]:
+        other = option.get("confidence")
+        if type(score) in (float, int) and type(other) in (float, int) and 0 <= score - other <= 1:
+            yield option.get("text", "")
+
+
 def _offline_result(result):
     """Only a close, standalone control can override a short non-command.
 
@@ -93,13 +102,10 @@ def _offline_result(result):
     text = best.get("text", "").strip()
     if not text or _control(text) or _command_like(text):
         return text
-    score = best.get("confidence")
-    for option in options[1:]:
-        other = option.get("confidence")
-        if type(score) in (float, int) and type(other) in (float, int) and 0 <= score - other <= 1:
-            word = _control(option.get("text", ""))
-            if word in ("cancel", "abort", "stop", "quiet"):
-                return word
+    for candidate in _close_alternatives(options):
+        word = _control(candidate)
+        if word in ("cancel", "abort", "stop", "quiet"):
+            return word
     return text
 
 
@@ -371,8 +377,13 @@ class VoiceListener:
                 self._listening_for_command = False
             self._silence_start_ts = now
 
+        note_terms = []
         try:
-            offline_text = _offline_result(json.loads(raw))
+            result = json.loads(raw)
+            offline_text = _offline_result(result)
+            if notes_query(offline_text) and result.get("alternatives"):
+                note_terms = [term for option in _close_alternatives(result["alternatives"])
+                              if (term := notes_query(option))]
         except (ValueError, TypeError, AttributeError, KeyError, RecursionError):
             logger.warning("[VOICE] Invalid local transcript")
             offline_text = ""
@@ -387,11 +398,12 @@ class VoiceListener:
                 self._event_bus.emit("command_complete")
                 if generation != self._generation:
                     return
-                self._deliver_transcript(text, reply_number)
+                self._deliver_transcript(text, reply_number, note_terms)
 
         # Never send a locally understood interrupt to a network service.
         eligible = full_audio and (offline_text or len(full_audio) >= 32000)
-        if _control(offline_text) or not eligible or not self._cloud_slot.acquire(blocking=False):
+        if (_control(offline_text) or notes_query(offline_text) is not None
+                or not eligible or not self._cloud_slot.acquire(blocking=False)):
             deliver(offline_text)
             return
 
@@ -416,7 +428,7 @@ class VoiceListener:
             self._cloud_slot.release()
             deliver(offline_text)
 
-    def _deliver_transcript(self, text, reply_number):
+    def _deliver_transcript(self, text, reply_number, note_terms):
         text = clean_text(text).strip()
         if not text:
             return
@@ -428,6 +440,8 @@ class VoiceListener:
             return
 
         payload = {"text": text, "source": "voice"}
+        if note_terms:
+            payload["voice_note_terms"] = note_terms
         if self._pending_question is not None:
             payload["voice_reply_to"] = reply_number
         if not _command_like(text):

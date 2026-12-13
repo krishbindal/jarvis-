@@ -376,3 +376,14 @@ Run `python -m unittest tests.test_voice_cancellation` for deterministic
 checks with simulated recognizer results and a blocked provider. A late
 transcript must be discarded after a new activation, Stop or shutdown.
 These checks do not measure microphone quality or real cloud latency.
+
+### Voice search and file freshness
+
+With the same model and FFmpeg setup as the voice controls benchmark, run
+
+```sh
+ffmpeg -v error -f lavfi -i 'flite=text=search my notes for maple:voice=slt' -af apad=pad_dur=1.5 -ar 16000 -ac 1 search-notes.wav
+python -m scripts.evaluate_voice_notes search-notes.wav
+```
+
+The evaluator uses a temporary folder. It checks the filename and excerpt, removes the fixture, then repeats the request to check for stale results. It records exact transcription separately from successful retrieval. With Vosk small English US 0.15 on Linux the first transcript contained “may pill”. A close alternate contained “maple”, which matched the file literally. The second search found no match. This is a development example with synthetic speech. Run `python -m unittest tests.test_local_notes` for cache, privacy and cancellation regressions. The similarity tests supply deterministic vectors and do not evaluate embedding-model quality.
