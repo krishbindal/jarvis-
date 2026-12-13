@@ -224,7 +224,7 @@ def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> di
         words = value.casefold().strip().rstrip(".!?")
         command = re.fullmatch(r"(?:open|launch|close) (.+)", words)
         if not answer_only and (
-            words in {"stop", "cancel", "abort"}
+            words in {"stop", "cancel", "abort", "stop everything", "kill task"}
             or (command and is_known_app(command[1]))
         ):
             return None

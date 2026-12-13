@@ -66,7 +66,8 @@ class PrivacyDefaultsTests(unittest.TestCase):
     def test_vosk_command_does_not_call_cloud_transcription(self):
         from voice.voice_input import VoiceListener
         import voice.voice_input as module
-        listener = VoiceListener.__new__(VoiceListener)
+        with patch("voice.voice_input.Model", None):
+            listener = VoiceListener(None)
         listener._pending_question = None
         listener._voice_reply_to = None
         listener._is_jarvis_speaking = False
@@ -75,7 +76,6 @@ class PrivacyDefaultsTests(unittest.TestCase):
         listener._listening_for_command = True
         listener._silence_start_ts = time.time()
         listener._max_listen_time = 7.0
-        listener._buffer_lock = threading.Lock()
         listener._audio_buffer = io.BytesIO()
         listener.rec = MagicMock()
         listener.rec.AcceptWaveform.return_value = True
@@ -87,7 +87,7 @@ class PrivacyDefaultsTests(unittest.TestCase):
         with (
             patch.object(module.config, "ALLOW_CLOUD_STT", False),
             patch.object(module.config, "GROQ_API_KEY", "fake-key"),
-            patch.object(module, "is_online") as connected,
+            patch("socket.socket") as connected,
         ):
             listener._process_audio(b"\0" * 32000)
             self.assertTrue(finished.wait(3), "Vosk command was not delivered")

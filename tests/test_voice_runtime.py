@@ -11,7 +11,8 @@ from voice.voice_input import VoiceListener
 class VoiceRuntimeTests(unittest.TestCase):
     def _listener(self):
         # Construct state without loading hardware, downloading models or opening a mic.
-        listener = VoiceListener.__new__(VoiceListener)
+        with patch("voice.voice_input.Model", None):
+            listener = VoiceListener(None)
         listener._pending_question = None
         listener._voice_reply_to = None
         listener._event_bus = MagicMock()
@@ -19,7 +20,6 @@ class VoiceRuntimeTests(unittest.TestCase):
         listener._listening_for_command = False
         listener._silence_start_ts = 10.0
         listener._max_listen_time = 7.0
-        listener._buffer_lock = threading.Lock()
         listener._audio_buffer = io.BytesIO(b"stale audio")
         listener._audio_queue = queue.Queue(maxsize=1)
         listener._dropped_frames = 0
@@ -75,7 +75,7 @@ class VoiceRuntimeTests(unittest.TestCase):
                     patch("voice.voice_input.threading.Thread") as thread,
                 ):
                     listener._process_audio(bytes(256))
-                    thread.call_args.kwargs["target"]()
+                    thread.assert_not_called()
                 calls = listener._event_bus.emit.call_args_list
                 self.assertEqual([item for item in calls if item.args[0] == "command_received"],
                                  [call("command_received", item) for item in expected])
@@ -120,7 +120,6 @@ class VoiceRuntimeTests(unittest.TestCase):
         with (
             patch("voice.voice_input.config.ALLOW_CLOUD_STT", True),
             patch("voice.voice_input.config.GROQ_API_KEY", "dummy"),
-            patch("voice.voice_input.is_online", return_value=True),
             patch.object(listener, "_transcribe_online") as upload,
         ):
             listener._process_audio(bytes(256))
@@ -140,7 +139,7 @@ class VoiceRuntimeTests(unittest.TestCase):
     def test_portaudio_callback_only_queues_frames(self):
         listener = self._listener()
         listener._callback(b"frame", 5, None, None)
-        self.assertEqual(listener._audio_queue.get_nowait(), b"frame")
+        self.assertEqual(listener._audio_queue.get_nowait(), (0, b"frame"))
         listener._oww_model.predict.assert_not_called()
         listener.rec.AcceptWaveform.assert_not_called()
 
@@ -149,7 +148,7 @@ class VoiceRuntimeTests(unittest.TestCase):
         listener._callback(b"first", 5, None, None)
         listener._callback(b"second", 6, None, None)
         self.assertEqual(listener._audio_queue.qsize(), 1)
-        self.assertEqual(listener._audio_queue.get_nowait(), b"first")
+        self.assertEqual(listener._audio_queue.get_nowait(), (0, b"first"))
         self.assertEqual(listener._dropped_frames, 1)
 
 

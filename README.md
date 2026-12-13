@@ -126,6 +126,8 @@ Use `python main.py --doctor` for a dependency and AI setup overview. Logs are i
 
 The microphone callback now queues frames to a bounded worker; wake-word inference, Vosk and notifications run outside the real-time audio callback. TALK or an accepted wake word starts a seven-second command window. When JARVIS asks which application you meant, activate TALK again and say its name. A short reply such as “calculator” can answer the pending voice question for up to two minutes. A second wake during capture leaves the current utterance intact.
 
+During active capture, say “stop”, “cancel” or “abort” to request cancellation, or “quiet” to interrupt speech only. Recognized local controls bypass cloud transcription. For a short ambiguous phrase, a close Vosk alternative can trigger an interruption. Recognition can still miss a word or interrupt by mistake. Use the Stop button for a direct request. A new activation after capture ends, Stop or shutdown invalidates pending transcription results. A pending upload may still finish. Only one cloud transcription can run at a time, so later captures can fall back to local recognition.
+
 Spoken replies use an installed Windows system voice by default. On other platforms, install an FFmpeg build with the Flite filter (`ffmpeg -filters` lists available filters). Run `python -m scripts.diagnose_voice` to play a sample through the configured output device. The dashboard keeps the text reply visible if speech is unavailable.
 
 Set `JARVIS_ALLOW_CLOUD_TTS=1` in `.env` and restart JARVIS to use Microsoft Edge TTS. This sends the text to be spoken to Microsoft. A failed or timed-out cloud synthesis request falls back to the local voice. The dashboard displays speech recognition and speech output permissions separately.
