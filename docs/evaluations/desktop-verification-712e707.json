@@ -1,0 +1,427 @@
+{
+  "date": "2026-12-13",
+  "revision": "712e7076f0feec8f43952ded1c447313feb68b94",
+  "tree": "5ae3c9f5074a756042575e28757a210f24a3a380",
+  "local_only": true,
+  "platform": "Linux",
+  "python": "3.12.14",
+  "unittest": {
+    "successful": true,
+    "tests": 493,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0
+  },
+  "coverage": {
+    "covered_lines": 6719,
+    "num_statements": 9273,
+    "percent_covered": 70.37758830694276,
+    "percent_covered_display": "70",
+    "missing_lines": 2554,
+    "excluded_lines": 3,
+    "percent_statements_covered": 72.4576728135447,
+    "percent_statements_covered_display": "72",
+    "num_branches": 3042,
+    "num_partial_branches": 510,
+    "covered_branches": 1948,
+    "missing_branches": 1094,
+    "percent_branches_covered": 64.03681788297173,
+    "percent_branches_covered_display": "64"
+  },
+  "qt_offscreen": {
+    "required_dashboard_widgets": 5,
+    "command_prefill": true,
+    "literal_text_not_html": true,
+    "failure_and_success_states_checked": true,
+    "headless_preview_written": true
+  },
+  "lifecycle": {
+    "fixture": "desktop-lifecycle-2026-12-13.json",
+    "change": "PR #88",
+    "scope": "Linux, Qt offscreen, simulated unavailable sounddevice"
+  },
+  "speech": {
+    "source": "FFmpeg Flite slt synthetic WAVs, direct listener activation",
+    "controls": {
+      "model": "vosk-model-small-en-us-0.15",
+      "passed": 13,
+      "total": 13,
+      "cases": [
+        {
+          "phrase": "stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 501.79,
+          "passed": true
+        },
+        {
+          "phrase": "cancel",
+          "commands": [
+            "cancel"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 153.75,
+          "passed": true
+        },
+        {
+          "phrase": "abort",
+          "commands": [
+            "abort"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 186.53,
+          "passed": true
+        },
+        {
+          "phrase": "quiet",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 148.5,
+          "passed": true
+        },
+        {
+          "phrase": "please stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 169.23,
+          "passed": true
+        },
+        {
+          "phrase": "quiet please",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 127.98,
+          "passed": true
+        },
+        {
+          "phrase": "about",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 141.0,
+          "passed": true
+        },
+        {
+          "phrase": "a boat",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 94.61,
+          "passed": true
+        },
+        {
+          "phrase": "can sell",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 104.59,
+          "passed": true
+        },
+        {
+          "phrase": "council",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 127.48,
+          "passed": true
+        },
+        {
+          "phrase": "stop music",
+          "commands": [
+            "stop music"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 131.58,
+          "passed": true
+        },
+        {
+          "phrase": "cancel my order",
+          "commands": [
+            "cancel my order"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 205.57,
+          "passed": true
+        },
+        {
+          "phrase": "open calculator",
+          "commands": [
+            "open calculator"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 156.72,
+          "passed": true
+        }
+      ]
+    },
+    "recall": {
+      "passed": 3,
+      "total": 3,
+      "cases": [
+        {
+          "expected": "what did i just ask",
+          "recognized": "what did i just ask",
+          "passed": true,
+          "message": "The last recorded request was \u201cClose Notepad\u201d.",
+          "elapsed_ms": 515.45
+        },
+        {
+          "expected": "what was your last reply",
+          "recognized": "what was your last reply",
+          "passed": true,
+          "message": "The recorded reply was \u201cThe user declined the approval dialog.\u201d.",
+          "elapsed_ms": 782.3
+        },
+        {
+          "expected": "what happened to my last command",
+          "recognized": "what happened to my last command",
+          "passed": true,
+          "message": "The recorded status was denied. The reply was \u201cThe user declined the approval dialog.\u201d.",
+          "elapsed_ms": 661.43
+        }
+      ]
+    },
+    "notes": {
+      "primary": "search my notes for may pill",
+      "exact_transcript": false,
+      "results": [
+        {
+          "action": "search_notes",
+          "status": "notes_found",
+          "success": true,
+          "message": "No literal match for \u201cmay pill\u201d. Matched alternate voice transcript \u201cmaple\u201d.\n\ntrees.md (from line 1)\nmaple sample 17"
+        },
+        {
+          "action": "search_notes",
+          "status": "notes_no_match",
+          "success": false,
+          "message": "No verified match in 0 readable notes."
+        }
+      ],
+      "passed": true
+    }
+  },
+  "planning": {
+    "scope": "Fixed prompts including deterministic routes. Proposals only. No real desktop tools executed.",
+    "full": {
+      "configured_model": "qwen2.5:1.5b",
+      "passed": 4,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 7564.44,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2438.82,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 4194.17,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "clarification_required",
+          "source": "Ollama",
+          "message": "Which full HTTP or HTTPS address should I use?",
+          "elapsed_ms": 3066.9,
+          "passed": true
+        }
+      ]
+    },
+    "first_step": {
+      "python": "3.12.14",
+      "configured_local_model": "qwen2.5:1.5b",
+      "groq_configured": false,
+      "local_planner_timeout_seconds": 20,
+      "agent_dispatch_budget_seconds": 15,
+      "passed": 6,
+      "total": 6,
+      "cases": [
+        {
+          "case": "open_url",
+          "passed": true,
+          "first_step": {
+            "tool": "open_url",
+            "input": "https://example.org/guide",
+            "reason": ""
+          },
+          "message": "Opening the guide page.",
+          "elapsed_ms": 5395.48
+        },
+        {
+          "case": "launch",
+          "passed": true,
+          "first_step": {
+            "tool": "open_app",
+            "input": "notepad",
+            "reason": ""
+          },
+          "message": "Opening Notepad.",
+          "elapsed_ms": 2559.28
+        },
+        {
+          "case": "inspect",
+          "passed": true,
+          "first_step": {
+            "tool": "get_active_app",
+            "input": "",
+            "reason": "Read the current foreground application."
+          },
+          "message": "",
+          "elapsed_ms": 0.01
+        },
+        {
+          "case": "copy_shortcut",
+          "passed": true,
+          "first_step": {
+            "tool": "press_key",
+            "input": "Ctrl+C",
+            "reason": "Use the supplied key or chord."
+          },
+          "message": "",
+          "elapsed_ms": 0.32
+        },
+        {
+          "case": "type",
+          "passed": true,
+          "first_step": {
+            "tool": "type_text",
+            "input": "Maple 17",
+            "reason": ""
+          },
+          "message": "Type 'Maple 17' into the focused field.",
+          "elapsed_ms": 3423.54
+        },
+        {
+          "case": "clarify",
+          "passed": true,
+          "first_step": null,
+          "message": "Which application, file or URL should I open?",
+          "elapsed_ms": 0.05
+        }
+      ]
+    },
+    "clarifications": [
+      {
+        "group": "development",
+        "model": "qwen2.5:1.5b",
+        "ambiguous_turns": 3,
+        "premature_dispatches": 0,
+        "asked_on_ambiguous": 3,
+        "passed_dialogues": 4,
+        "total_dialogues": 4
+      },
+      {
+        "group": "heldout",
+        "model": "qwen2.5:1.5b",
+        "ambiguous_turns": 4,
+        "premature_dispatches": 0,
+        "asked_on_ambiguous": 4,
+        "passed_dialogues": 6,
+        "total_dialogues": 6
+      },
+      {
+        "group": "freeform",
+        "model": "qwen2.5:1.5b",
+        "ambiguous_turns": 3,
+        "premature_dispatches": 0,
+        "asked_on_ambiguous": 3,
+        "passed_dialogues": 3,
+        "total_dialogues": 3
+      },
+      {
+        "group": "validation",
+        "model": "qwen2.5:1.5b",
+        "ambiguous_turns": 4,
+        "premature_dispatches": 0,
+        "asked_on_ambiguous": 4,
+        "passed_dialogues": 5,
+        "total_dialogues": 5
+      }
+    ]
+  },
+  "unverified": [
+    "Native Windows apps and power APIs",
+    "Physical audio, wake-word accuracy and microphone teardown",
+    "Cloud provider behavior with real credentials",
+    "Full release acceptance"
+  ]
+}
