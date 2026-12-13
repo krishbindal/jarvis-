@@ -1,0 +1,165 @@
+{
+  "os": "Linux",
+  "python": "3.12.14",
+  "qt": "offscreen",
+  "sounddevice": "simulated unavailable",
+  "passed": 10,
+  "total": 10,
+  "cases": [
+    {
+      "startup": "normal",
+      "ready_ms": 2361.86,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 2399.58,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "clap",
+      "ready_ms": 2151.94,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 2182.33,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "normal",
+      "ready_ms": 1995.45,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 2018.61,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "clap",
+      "ready_ms": 1947.59,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1966.58,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "normal",
+      "ready_ms": 1964.7,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1988.73,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "clap",
+      "ready_ms": 1872.94,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1904.87,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "normal",
+      "ready_ms": 1678.86,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1703.07,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "clap",
+      "ready_ms": 1859.43,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1886.14,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "normal",
+      "ready_ms": 2023.19,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 2042.39,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    },
+    {
+      "startup": "clap",
+      "ready_ms": 1917.45,
+      "voice_unavailable": true,
+      "closed": true,
+      "cli_exit": 0,
+      "total_ms": 1935.39,
+      "statuses": [
+        "memory_empty"
+      ],
+      "port_released": true,
+      "workers": [],
+      "passed": true,
+      "process_exit": 0
+    }
+  ],
+  "ready_ms": {
+    "mean": 1977.34,
+    "p50": 1947.59,
+    "p95": 2361.86
+  }
+}

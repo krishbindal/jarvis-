@@ -83,14 +83,12 @@ class JarvisApp:
         from core.action_policy import get_action_approvals
         get_action_approvals().configure(self._events)
         self._events.subscribe("interrupt_autonomy", self._interrupt_active_command)
-        self._events.subscribe("jarvis_wake", self._handle_activation)
         self._events.subscribe("command_received", self._handle_command)
         self._events.subscribe("proactive_warning", lambda msg: speak(msg))
         self._events.subscribe("autonomy_suggestion", self._handle_autonomy_suggestion)
         
-        self._clap_detector = ClapDetector(event_bus=self._events)
+        self._clap_detector = ClapDetector(on_double_clap=self._activation_event.set)
         self._sys_monitor = SystemMonitor(event_bus=self._events)
-        self._listener_thread: Optional[threading.Thread] = None
         self._context = ContextState()
         self.voice = VoiceListener(self._events, pending_question=self._context.voice_question_number)
         self.stop_on_error: bool = True
@@ -140,41 +138,20 @@ class JarvisApp:
 
     # --─ Activation ------------------------------------------─
 
-    def _handle_activation(self, payload=None) -> None:
-        if payload and payload.get("source") == "system_activation":
-            return
-
-        if not self._activation_event.is_set():
-            logger.info("Wake signal detected. Preparing cinematic startup...")
-            self._activation_event.set()
-            self._clap_detector.stop()
-            if self._wake_word:
-                self._wake_word.stop()
-        
-        # Always emit the signal to ensure late-starting listeners (VoiceListener) catch it
-        self._events.emit("jarvis_wake", {"source": "system_activation"})
-
-    def _start_clap_listener(self) -> None:
-        def _runner() -> None:
-            try:
-                self._clap_detector.start()
-            except Exception as exc:
-                logger.error("Clap detector failed: %s", exc)
-
-        self._listener_thread = threading.Thread(target=_runner, name="clap-listener", daemon=True)
-        self._listener_thread.start()
-
     def run(self) -> None:
-        """Start the assistant and wait for activation."""
+        """Open the dashboard without implicitly recording a voice command."""
         try:
-            if self.auto_start:
-                self._handle_activation()
-            else:
-                logger.info(f"Listening for '{config.WAKE_WORD.capitalize()}' or double clap...")
-                self._start_clap_listener()
-
-            # Wait for activation
-            self._activation_event.wait()
+            if not self.auto_start:
+                # PortAudio callbacks only signal activation. Stop and release
+                # the clap stream here before opening the voice input stream.
+                if self._clap_detector.start():
+                    while not self._activation_event.wait(timeout=0.5):
+                        if not self._clap_detector.active():
+                            logger.warning("Clap microphone disconnected. Opening the text dashboard.")
+                            break
+                    self._clap_detector.stop()
+                else:
+                    logger.warning("Clap input unavailable. Opening the text dashboard.")
             self._start_cinematic_sequence()
 
             # Exit when Qt exits; do not leave a headless background process behind.
@@ -189,7 +166,6 @@ class JarvisApp:
     def _start_cinematic_sequence(self) -> None:
         start_ts = time.monotonic()
         audio_thread = start_startup_sequence()
-        self.voice.start()
         try:
             self._events.emit("cinematic_log", {"text": "Initializing modules..."})
             self._events.emit("cinematic_log", {"text": "Connecting to AI core..."})
@@ -241,14 +217,11 @@ class JarvisApp:
         except Exception:
             pass
 
-        # Phase 20: If auto-started, trigger the first wake manually BEFORE the blocking UI loop
-        if self.auto_start:
-            self._handle_activation()
-
         try:
             from PySide6.QtWidgets import QApplication
             self._ui_app = QApplication.instance() or QApplication([])
             self._ui_window, self._ui_overlay = launch_ui(self._events)
+            self.voice.start()
             
             # Start background services that need to be ready before UI event loop
             if audio_thread and audio_thread.is_alive():
@@ -1213,9 +1186,6 @@ class JarvisApp:
                 self.voice.stop()
             except Exception as exc:
                 logger.error("Error stopping voice listener: %s", exc)
-
-        if self._listener_thread and self._listener_thread.is_alive():
-            self._listener_thread.join(timeout=0.2)
 
 
 def _summary(result) -> str:

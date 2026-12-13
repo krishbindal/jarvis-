@@ -123,6 +123,10 @@ class VoiceListener:
         self._generation = 0
         self._closed = False
         self._cloud_slot = threading.BoundedSemaphore(1)
+        self._mic_status = "idle"
+        self._oww_model = None
+        self._upload_active = False
+        self._state_revision = 0
         
         # Ambient Wake Word Integration (Phase 20)
         self.ambient_mode = True # Always listen for wake word
@@ -178,7 +182,6 @@ class VoiceListener:
             logger.error("Failed to load Vosk model: %s", exc)
 
         # Load OpenWakeWord directly into VoiceListener to avoid sounddevice conflicts
-        self._oww_model = None
         try:
             import openwakeword
             from openwakeword.model import Model as OWWModel
@@ -188,12 +191,40 @@ class VoiceListener:
         except Exception as exc:
             logger.warning("[VOICE] OpenWakeWord failed to load: %s", exc)
 
-    def _transcribe_online(self, audio_data: bytes) -> Optional[str]:
-        """Send audio to Groq Whisper for high-accuracy transcription."""
-        if not config.ALLOW_CLOUD_STT or not config.GROQ_API_KEY:
-            return None
-            
+    def _publish_state(self, notice=None):
+        """Serialize mic state changes without sending private audio or transcripts."""
+        with self._buffer_lock:
+            if not self._event_bus:
+                return
+            ready = self._mic_status == "ready" and not self._closed
+            label = {
+                "idle": "Mic inactive", "starting": "Starting microphone…",
+                "model": "Voice unavailable • check the Vosk model",
+                "device": "Microphone unavailable • text commands ready",
+                "stopped": "Mic off",
+            }.get(self._mic_status, "Mic active • " + ("wake word or TALK" if self._oww_model else "TALK only"))
+            if self._listening_for_command:
+                label = "Listening • " + ("cloud enabled" if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY else "local only")
+            if self._upload_active:
+                label += "  |  Voice upload to Groq"
+            self._state_revision += 1
+            self._event_bus.emit("voice_state", {
+                "label": label, "available": ready and not self._listening_for_command,
+                "revision": self._state_revision, "notice": notice,
+            })
+
+    def _transcribe_online(self, audio_data: bytes, *, generation=None) -> Optional[str]:
+        """Upload only a current clip after the dashboard has displayed a notice."""
+        with self._buffer_lock:
+            if (not self._event_bus or self._closed or generation != self._generation
+                    or not config.ALLOW_CLOUD_STT or not config.GROQ_API_KEY):
+                return None
+            notice = {"done": threading.Event(), "displayed": False}
+            self._upload_active = True
+            self._publish_state(notice)
         try:
+            if not notice["done"].wait(0.75) or not notice["displayed"]:
+                return None
             # Wrap in WAV format for API
             buffer = io.BytesIO()
             with wave.open(buffer, 'wb') as wf:
@@ -215,6 +246,10 @@ class VoiceListener:
                 'Authorization': f'Bearer {config.GROQ_API_KEY}'
             }
             
+            with self._buffer_lock:
+                if (self._closed or generation != self._generation
+                        or not config.ALLOW_CLOUD_STT or not config.GROQ_API_KEY):
+                    return None
             response = requests.post(
                 'https://api.groq.com/openai/v1/audio/transcriptions',
                 headers=headers,
@@ -233,6 +268,10 @@ class VoiceListener:
         except Exception as e:
             logger.debug("[VOICE] Online transcription failed (%s)", type(e).__name__)
             return None
+        finally:
+            with self._buffer_lock:
+                self._upload_active = False
+                self._publish_state()
 
     def _cancel_capture(self, *_args):
         """Invalidate pending transcription, including replies still in flight."""
@@ -241,13 +280,20 @@ class VoiceListener:
             self._listening_for_command = False
             self._voice_reply_to = None
             self._audio_buffer = io.BytesIO()
+            self._publish_state()
 
     def _on_jarvis_wake(self, payload: Optional[dict] = None):
         """Start one capture. A second wake cannot replace a pending answer."""
         payload = payload or {}
         now = time.time()
         with self._buffer_lock:
-            if self._closed or self._listening_for_command or now - self._last_wake_time < 2.0:
+            if self._mic_status not in {"idle", "ready"}:
+                return
+            if self._closed or not self.rec or self._listening_for_command:
+                return
+            if payload.get("source") == "system_activation":
+                return
+            if payload.get("source") != "app_internal" and now - self._last_wake_time < 2.0:
                 return
             self._last_wake_time = now
             self._generation += 1
@@ -257,6 +303,7 @@ class VoiceListener:
             if self.rec:
                 self.rec.Reset()
             self._listening_for_command = True
+            self._publish_state()
 
         # Acknowledge (skip if it was an internal relay to avoid loop)
         if payload.get("source") != "app_internal":
@@ -376,6 +423,7 @@ class VoiceListener:
             if self.ambient_mode:
                 self._listening_for_command = False
             self._silence_start_ts = now
+            self._publish_state()
 
         note_terms = []
         try:
@@ -413,7 +461,7 @@ class VoiceListener:
                 with self._buffer_lock:
                     if self._closed or generation != self._generation:
                         return
-                online = self._transcribe_online(full_audio)
+                online = self._transcribe_online(full_audio, generation=generation)
                 if online and len(online.strip()) > 2 and clean_text(online).strip():
                     text = online
             except Exception as exc:
@@ -460,39 +508,49 @@ class VoiceListener:
                 channels=1,
                 blocksize=1280, # Match OpenWakeWord's preference
                 callback=self._callback
-            ):
-                while self._running:
+            ) as stream:
+                with self._buffer_lock:
+                    if not self._running:
+                        return
+                    self._mic_status = "ready"
+                    self._publish_state()
+                while self._running and stream.active:
                     sd.sleep(100)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("[VOICE] Listener crashed or could not access microphone: %s", exc)
-            # Try to list devices for the user in the logs
-            try:
-                devices = sd.query_devices()
-                logger.info("[VOICE] Available audio devices:\n%s", devices)
-            except Exception:
-                pass
+        except Exception as exc:
+            logger.error("[VOICE] Microphone failed (%s)", type(exc).__name__)
         finally:
-            self._running = False
-            self._cancel_capture()
+            with self._buffer_lock:
+                self._running = False
+                self._mic_status = "stopped" if self._closed else "device"
+                self._cancel_capture()
 
     def start(self):
-        if self._running or self.model is None or self.rec is None:
+        if self._running:
             return
-        if sd is None:
-            logger.warning("[VOICE] sounddevice missing; voice listener disabled.")
+        if self.model is None or self.rec is None or sd is None:
+            self._mic_status = "model" if self.model is None or self.rec is None else "device"
+            self._publish_state()
             return
         self._closed = False
         self._running = True
-        self._audio_worker = threading.Thread(
-            target=self._drain_audio, name="voice-audio-worker", daemon=True
-        )
-        self._audio_worker.start()
-        self._thread = threading.Thread(target=self._run, name="voice-listener-thread", daemon=True)
-        self._thread.start()
+        self._mic_status = "starting"
+        self._publish_state()
+        try:
+            self._audio_worker = threading.Thread(
+                target=self._drain_audio, name="voice-audio-worker", daemon=True
+            )
+            self._audio_worker.start()
+            self._thread = threading.Thread(target=self._run, name="voice-listener-thread", daemon=True)
+            self._thread.start()
+        except (OSError, RuntimeError):
+            self._running = False
+            self._mic_status = "device"
+            self._cancel_capture()
 
     def stop(self, *_args):
         with self._buffer_lock:
             self._closed = True
+            self._mic_status = "stopped"
             self._running = False
             self._cancel_capture()
         if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():

@@ -38,6 +38,7 @@ class SignalBridge(QObject):
     stream_signal = Signal(dict)
     cinematic_signal = Signal(dict)
     progress_signal = Signal(dict)
+    voice_signal = Signal(object)
     approval_signal = Signal(dict)
     approval_closed_signal = Signal(str)
 
@@ -63,6 +64,8 @@ class JarvisWindow(QMainWindow):
         self.signals.stream_signal.connect(self._on_stream_output)
         self.signals.cinematic_signal.connect(self._on_cinematic_log)
         self.signals.progress_signal.connect(self._on_command_progress)
+        self._voice_revision = -1
+        self.signals.voice_signal.connect(self._on_voice_state)
         self._approval_boxes = {}
         self.signals.approval_signal.connect(self._on_action_approval)
         self.signals.approval_closed_signal.connect(self._dismiss_approval)
@@ -79,6 +82,7 @@ class JarvisWindow(QMainWindow):
                 ("stream_output", self.signals.stream_signal.emit),
                 ("cinematic_log", self.signals.cinematic_signal.emit),
                 ("command_progress", self.signals.progress_signal.emit),
+                ("voice_state", self.signals.voice_signal.emit),
                 ("action_approval_requested", self.signals.approval_signal.emit),
                 ("action_approval_closed", self.signals.approval_closed_signal.emit),
             ):
@@ -255,7 +259,14 @@ class JarvisWindow(QMainWindow):
 
         composer_title = QLabel("SEND A COMMAND")
         composer_title.setObjectName("Eyebrow")
-        composer_layout.addWidget(composer_title)
+        composer_header = QHBoxLayout()
+        composer_header.addWidget(composer_title)
+        composer_header.addStretch()
+        self.voice_label = QLabel("Mic inactive")
+        self.voice_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.voice_label.setObjectName("InfoHeading")
+        composer_header.addWidget(self.voice_label)
+        composer_layout.addLayout(composer_header)
 
         input_row = QHBoxLayout()
         input_row.setSpacing(9)
@@ -266,7 +277,8 @@ class JarvisWindow(QMainWindow):
         self.command_input.returnPressed.connect(self._emit_command)
         input_row.addWidget(self.command_input, stretch=1)
 
-        talk = QPushButton("TALK")
+        talk = self.talk_button = QPushButton("TALK")
+        talk.setEnabled(False)
         talk.setObjectName("SecondaryAction")
         talk.setToolTip("Listen for one command; requires a local Vosk model")
         talk.clicked.connect(lambda: self._events.emit("jarvis_wake", {"source": "app_internal"}))
@@ -324,6 +336,24 @@ class JarvisWindow(QMainWindow):
         """Suggestions fill the field; no action occurs without another click."""
         self.command_input.setText(text)
         self.command_input.setFocus()
+
+    @Slot(object)
+    def _on_voice_state(self, state):
+        notice = state.get("notice")
+        try:
+            if self._closed or state["revision"] <= self._voice_revision:
+                return
+            self._voice_revision = state["revision"]
+            self.voice_label.setText(state["label"])
+            self.talk_button.setEnabled(state["available"])
+            if notice and self.voice_label.isVisible() and not self.isMinimized():
+                # The worker uses the local transcript if this window is
+                # hidden, closed or unable to render before the deadline.
+                self.voice_label.repaint()
+                notice["displayed"] = True
+        finally:
+            if notice:
+                notice["done"].set()
 
     def _request_stop(self) -> None:
         """Request cancellation, without falsely promising that external actions stopped."""
