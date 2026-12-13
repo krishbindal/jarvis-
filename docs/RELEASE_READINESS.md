@@ -360,3 +360,19 @@ Run `python -m unittest tests.test_windows_ui tests.test_approval_dialog -v` wit
 At `3a8230a`, an unknown clause followed by an explicit shortcut could reach an additional command interpreter. When a synthetic provider both asked which website to use and proposed an invented address, the recording executor received the URL. The interpreter now pauses on questions and validates every proposed web destination for the clause before its first action. A mismatched address stops the remaining sequence. Earlier completed clauses can still have side effects.
 
 Run `python -m unittest tests.test_compound_plan_safety -v` for the command-worker and provider fixtures. They cover case-sensitive URL operands, browser-skill navigation, downloads, duplicate fields, changed context, ambiguous proposals, incomplete responses and provider refusals. These fixtures use recording executors and synthetic responses.
+
+### Voice controls and stale transcripts
+
+With FFmpeg (including Flite), Vosk and an extracted English model, run
+`python -m scripts.evaluate_voice_controls` from the project root with
+`VOICE_MODEL_PATH` pointing to the model directory. The evaluator generates
+16 kHz mono WAVs and checks command delivery, speech interruptions and
+completion counts on an isolated event bus. It exits nonzero on a mismatch.
+It skips wake cooldown and never executes desktop commands. The set includes
+six control phrases and seven other phrases, including “can sell”, “about”,
+“council” and “stop music”. Report the model version alongside the results.
+
+Run `python -m unittest tests.test_voice_cancellation` for deterministic
+checks with simulated recognizer results and a blocked provider. A late
+transcript must be discarded after a new activation, Stop or shutdown.
+These checks do not measure microphone quality or real cloud latency.

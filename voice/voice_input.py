@@ -8,13 +8,11 @@ import io
 import queue
 import wave
 import requests
-import os
 import time
 from pathlib import Path
 from typing import Callable, Optional
 
 from utils.logger import get_logger
-from utils.connectivity import is_online
 
 logger = get_logger(__name__)
 
@@ -36,7 +34,7 @@ except Exception as exc:  # noqa: BLE001
 COMMAND_KEYWORDS = [
     "open", "close", "download", "search",
     "play", "stop", "list", "create", "delete", "jarvis", "send", "kill",
-    "text", "whatsapp", "message", "write", "start", "type"
+    "text", "whatsapp", "message", "write", "start", "type", "click", "press", "launch"
 ]
 
 NOISE_BLACKLIST = [
@@ -69,6 +67,42 @@ def clean_text(text: str) -> str:
 
     return text
 
+_CONTROLS = {"stop", "cancel", "abort", "quiet", "stop everything", "kill task"}
+
+
+def _control(text):
+    words = " ".join(text.casefold().split()).rstrip(".!?").removeprefix("please ").removesuffix(" please")
+    return words if words in _CONTROLS else None
+
+
+def _command_like(text):
+    words = text.casefold().split()
+    return len(words) > 2 or any(word.strip(".,!?") in COMMAND_KEYWORDS for word in words)
+
+
+def _offline_result(result):
+    """Only a close, standalone control can override a short non-command.
+
+    Vosk n-best confidence values are ranking scores, not probabilities.
+    Never promote an alternative to an executable tool request.
+    """
+    options = result.get("alternatives") or []
+    if not options:
+        return result.get("text", "").strip()
+    best = options[0]
+    text = best.get("text", "").strip()
+    if not text or _control(text) or _command_like(text):
+        return text
+    score = best.get("confidence")
+    for option in options[1:]:
+        other = option.get("confidence")
+        if type(score) in (float, int) and type(other) in (float, int) and 0 <= score - other <= 1:
+            word = _control(option.get("text", ""))
+            if word in ("cancel", "abort", "stop", "quiet"):
+                return word
+    return text
+
+
 class VoiceListener:
     def __init__(self, event_bus, *, pending_question: Callable[[], int | None] | None = None):
         self._event_bus = event_bus
@@ -79,7 +113,10 @@ class VoiceListener:
         
         # Audio buffering for online transcription
         self._audio_buffer = io.BytesIO()
-        self._buffer_lock = threading.Lock()
+        self._buffer_lock = threading.RLock()
+        self._generation = 0
+        self._closed = False
+        self._cloud_slot = threading.BoundedSemaphore(1)
         
         # Ambient Wake Word Integration (Phase 20)
         self.ambient_mode = True # Always listen for wake word
@@ -100,6 +137,7 @@ class VoiceListener:
             self._event_bus.subscribe("jarvis_wake", self._on_jarvis_wake)
             self._event_bus.subscribe("overlay_state", self._on_overlay_state)
             self._event_bus.subscribe("system_shutdown", self.stop)
+            self._event_bus.subscribe("interrupt_autonomy", self._cancel_capture)
         
         # Load Vosk Model once
         self.model = None
@@ -128,6 +166,7 @@ class VoiceListener:
             
             self.model = Model(str(model_path))
             self.rec = KaldiRecognizer(self.model, 16000)
+            self.rec.SetMaxAlternatives(4)
             logger.info("[VOICE] Hybrid engine initialized (Vosk + preparation for Groq).")
         except Exception as exc:  # noqa: BLE001
             logger.error("Failed to load Vosk model: %s", exc)
@@ -186,31 +225,33 @@ class VoiceListener:
                 logger.debug("[VOICE] Groq transcription returned HTTP %d", response.status_code)
                 return None
         except Exception as e:
-            logger.debug(f"[VOICE] Online transcription failed: {e}")
+            logger.debug("[VOICE] Online transcription failed (%s)", type(e).__name__)
             return None
 
+    def _cancel_capture(self, *_args):
+        """Invalidate pending transcription, including replies still in flight."""
+        with self._buffer_lock:
+            self._generation += 1
+            self._listening_for_command = False
+            self._voice_reply_to = None
+            self._audio_buffer = io.BytesIO()
+
     def _on_jarvis_wake(self, payload: Optional[dict] = None):
-        """Handle wake-up event by preparing for command input."""
+        """Start one capture. A second wake cannot replace a pending answer."""
         payload = payload or {}
         now = time.time()
-        
-        # 2-second Cooldown: prevent self-triggering loops if echo cancellation fails
-        if self._listening_for_command or now - self._last_wake_time < 2.0:
-            logger.debug("[VOICE] Wake ignored during active capture or cooldown")
-            return
-            
-        self._last_wake_time = now
-        logger.info("[VOICE] JARVIS WAKE signal received. Starting command listener...")
-        
-        self._voice_reply_to = self._pending_question() if self._pending_question else None
-        self._listening_for_command = True
-        # Begin the utterance timeout at activation, not object construction.
-        self._silence_start_ts = now
-
-        # Clear old audio buffer
         with self._buffer_lock:
+            if self._closed or self._listening_for_command or now - self._last_wake_time < 2.0:
+                return
+            self._last_wake_time = now
+            self._generation += 1
+            self._voice_reply_to = self._pending_question() if self._pending_question else None
+            self._silence_start_ts = now
             self._audio_buffer = io.BytesIO()
-            
+            if self.rec:
+                self.rec.Reset()
+            self._listening_for_command = True
+
         # Acknowledge (skip if it was an internal relay to avoid loop)
         if payload.get("source") != "app_internal":
             from voice.tts_engine import speak
@@ -229,7 +270,7 @@ class VoiceListener:
     def _callback(self, indata, frames, time_info, status):
         """Queue a short audio frame; ML and event handlers run on a worker."""
         try:
-            self._audio_queue.put_nowait(bytes(indata))
+            self._audio_queue.put_nowait((self._generation, bytes(indata)))
         except queue.Full:
             self._dropped_frames += 1
 
@@ -237,18 +278,21 @@ class VoiceListener:
         """Process microphone frames without blocking PortAudio."""
         while self._running or not self._audio_queue.empty():
             try:
-                frame = self._audio_queue.get(timeout=0.1)
+                generation, frame = self._audio_queue.get(timeout=0.1)
             except queue.Empty:
                 continue
             try:
-                self._process_audio(frame)
+                self._process_audio(frame, generation)
             except Exception:
                 logger.error("[VOICE] Audio processing failed", exc_info=True)
             finally:
                 self._audio_queue.task_done()
 
-    def _process_audio(self, audio_bytes: bytes):
+    def _process_audio(self, audio_bytes: bytes, queued_generation: int | None = None):
         """Handle voice detection, recognition and event delivery in a worker thread."""
+
+        if self._closed or (queued_generation is not None and queued_generation != self._generation):
+            return
 
         # ── Voice Barge-In Detection ──────────────────────────
         # If Jarvis is speaking and the user starts talking loudly,
@@ -306,77 +350,92 @@ class VoiceListener:
             # Drop audio if wake word hasn't triggered
             return
 
-        reply_number = self._voice_reply_to
-        self._last_audio_ts = time.time()
-        
-        # Offline recognition consumes frames directly. Retain a copy only for opted-in STT.
-        if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY:
-            with self._buffer_lock:
+        with self._buffer_lock:
+            if queued_generation is not None and queued_generation != self._generation:
+                return
+            if self._closed or not self.rec or (self.ambient_mode and not self._listening_for_command):
+                return
+            generation = self._generation
+            reply_number = self._voice_reply_to
+            self._last_audio_ts = now
+            if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY:
                 self._audio_buffer.write(audio_bytes)
+            endpoint = self.rec.AcceptWaveform(audio_bytes)
+            if not endpoint and now - self._silence_start_ts <= self._max_listen_time:
+                return
 
-        # Force flush if listening for too long (Phase 32)
-        force_flush = False
-        if time.time() - self._silence_start_ts > self._max_listen_time:
-            logger.debug("[VOICE] Maximum phrase duration reached. Forcing transcription.")
-            force_flush = True
-
-        if not self.rec:
-            return
-        endpoint = self.rec.AcceptWaveform(audio_bytes)
-        if endpoint or force_flush:
-            # At the time limit Vosk may still have a partial hypothesis.
-            result = json.loads(self.rec.Result() if endpoint else self.rec.FinalResult())
-            offline_text = result.get("text", "").strip()
-            
-            # Extract full buffer and reset
-            with self._buffer_lock:
-                full_audio = self._audio_buffer.getvalue()
-                self._audio_buffer = io.BytesIO()
-
-            # Reset listening state before any cloud transcription begins.
-            # An early cloud-return must never leave Jarvis stuck in listening mode.
+            raw = self.rec.Result() if endpoint else self.rec.FinalResult()
+            full_audio = self._audio_buffer.getvalue()
+            self._audio_buffer = io.BytesIO()
             if self.ambient_mode:
                 self._listening_for_command = False
-            self._silence_start_ts = time.time()
+            self._silence_start_ts = now
 
-            def process_voice():
-                final_text = offline_text
-                
-                # Noise Gate: Only polish if we have some offline text or substantial audio
-                if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY and is_online():
-                    # Skip polishing if Vosk heard nothing and we are just idling in ambient mode
-                    if full_audio and (offline_text or len(full_audio) >= 32000):
-                        online_text = self._transcribe_online(full_audio)
-                        if online_text and len(online_text.strip()) > 2:
-                            logger.info("[VOICE] Cloud STT completed (%d chars)", len(online_text))
-                            final_text = online_text
-                
-                if self._event_bus:
-                    self._event_bus.emit("command_complete")
-                
-                final_text = clean_text(final_text).strip()
-                if not final_text or not self._event_bus:
-                    return
-                word = final_text.casefold().rstrip(".!?")
-                if word in {"stop", "cancel", "abort", "quiet"}:
-                    self._event_bus.emit("interrupt_tts")
-                    if word != "quiet":
-                        self._event_bus.emit("command_received", {"text": word, "source": "voice"})
-                    return
+        try:
+            offline_text = _offline_result(json.loads(raw))
+        except (ValueError, TypeError, AttributeError, KeyError, RecursionError):
+            logger.warning("[VOICE] Invalid local transcript")
+            offline_text = ""
+            full_audio = b""
 
-                payload = {"text": final_text, "source": "voice"}
-                if self._pending_question is not None:
-                    payload["voice_reply_to"] = reply_number
-                if not (any(k in final_text.lower() for k in COMMAND_KEYWORDS) or len(final_text.split()) > 2):
-                    if reply_number is None:
-                        logger.debug("[VOICE] Ignored partial speech (%d chars)", len(final_text))
+        def deliver(text):
+            # Serialize delivery with Stop and wake. EventBus may synchronously
+            # route a voice stop back to _cancel_capture, hence the RLock.
+            with self._buffer_lock:
+                if self._closed or generation != self._generation or not self._event_bus:
+                    return
+                self._event_bus.emit("command_complete")
+                if generation != self._generation:
+                    return
+                self._deliver_transcript(text, reply_number)
+
+        # Never send a locally understood interrupt to a network service.
+        eligible = full_audio and (offline_text or len(full_audio) >= 32000)
+        if _control(offline_text) or not eligible or not self._cloud_slot.acquire(blocking=False):
+            deliver(offline_text)
+            return
+
+        def transcribe():
+            text = offline_text
+            try:
+                with self._buffer_lock:
+                    if self._closed or generation != self._generation:
                         return
-                    payload["voice_reply_only"] = True
-                logger.info("[VOICE] Command recognized (%d chars)", len(final_text))
-                self._event_bus.emit("command_received", payload)
+                online = self._transcribe_online(full_audio)
+                if online and len(online.strip()) > 2 and clean_text(online).strip():
+                    text = online
+            except Exception as exc:
+                logger.debug("[VOICE] Using local transcript (%s)", type(exc).__name__)
+            finally:
+                self._cloud_slot.release()
+            deliver(text)
 
-            # Process in background to not block the audio thread
-            threading.Thread(target=process_voice, daemon=True).start()
+        try:
+            threading.Thread(target=transcribe, name="voice-transcription", daemon=True).start()
+        except (OSError, RuntimeError):
+            self._cloud_slot.release()
+            deliver(offline_text)
+
+    def _deliver_transcript(self, text, reply_number):
+        text = clean_text(text).strip()
+        if not text:
+            return
+        word = _control(text)
+        if word:
+            self._event_bus.emit("interrupt_tts")
+            if word != "quiet":
+                self._event_bus.emit("command_received", {"text": word, "source": "voice"})
+            return
+
+        payload = {"text": text, "source": "voice"}
+        if self._pending_question is not None:
+            payload["voice_reply_to"] = reply_number
+        if not _command_like(text):
+            if reply_number is None:
+                return
+            payload["voice_reply_only"] = True
+        logger.info("[VOICE] Command recognized (%d chars)", len(text))
+        self._event_bus.emit("command_received", payload)
 
     def _run(self):
         logger.info("[VOICE] Starting background hybrid voice listener.")
@@ -400,6 +459,7 @@ class VoiceListener:
                 pass
         finally:
             self._running = False
+            self._cancel_capture()
 
     def start(self):
         if self._running or self.model is None or self.rec is None:
@@ -407,6 +467,7 @@ class VoiceListener:
         if sd is None:
             logger.warning("[VOICE] sounddevice missing; voice listener disabled.")
             return
+        self._closed = False
         self._running = True
         self._audio_worker = threading.Thread(
             target=self._drain_audio, name="voice-audio-worker", daemon=True
@@ -415,8 +476,11 @@ class VoiceListener:
         self._thread = threading.Thread(target=self._run, name="voice-listener-thread", daemon=True)
         self._thread.start()
 
-    def stop(self):
-        self._running = False
+    def stop(self, *_args):
+        with self._buffer_lock:
+            self._closed = True
+            self._running = False
+            self._cancel_capture()
         if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(timeout=2.0)
         if self._audio_worker and self._audio_worker.is_alive() and self._audio_worker is not threading.current_thread():
