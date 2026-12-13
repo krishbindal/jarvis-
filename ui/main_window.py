@@ -371,6 +371,8 @@ class JarvisWindow(QMainWindow):
         input_hint = ""
         if action in {"automation:type", "automation:press_key", "click_element", "get_ui_tree"}:
             input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n"
+        elif action == "kill_process":
+            input_hint = "This requests closure of all matching processes. Save open work first.\n"
         elif action == "automation:click":
             input_hint = "Yes moves the pointer back and clicks this point. Check the visible control first.\n"
         box.setText(

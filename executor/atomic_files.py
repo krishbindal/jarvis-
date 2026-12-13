@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+
+from core.command_control import command_cancelled
 import shutil
 import tempfile
 
@@ -46,6 +48,8 @@ def copy_file_no_overwrite(source: Path, destination: Path) -> None:
         if not staged.is_file() or staged.stat().st_size != source.stat().st_size:
             raise StagingVerificationError("Staged file size does not match the source.")
         # Fails atomically with FileExistsError if another writer won the race.
+        if command_cancelled():
+            raise InterruptedError("Copy stopped before publication.")
         os.link(staged, destination)
     finally:
         staged.unlink(missing_ok=True)

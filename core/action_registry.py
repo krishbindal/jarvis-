@@ -258,16 +258,27 @@ ACTION_REGISTRY = {
 # Executor (Phase 4 + Phase 7 + Phase 10)
 # ----------------------------------------------------------─
 
+# These exact built-ins check approval at the point of use, even for
+# direct callers. Replacing one in the registry must not skip approval.
+_GUARDED_SYSTEM_HANDLERS = {
+    "create_folder": create_folder, "delete_file": delete_file, "copy_file": copy_file,
+    "move_file": move_file, "rename_file": rename_file, "kill_process": kill_process,
+    "power_state": power_state,
+}
+
+
 def _approved_file_action(action: str, paths: dict) -> Dict[str, Any]:
     """Dispatch the same ordered path arguments the confirmation describes."""
     paths = {label: os.fspath(path) if isinstance(path, os.PathLike) else path for label, path in paths.items()}
     args = tuple(paths.values())
     if not all(isinstance(path, str) and path.strip() for path in args):
         return {"success": False, "status": "invalid_request", "message": "A file path or name is missing."}
-    denied = check_action(action, paths)
-    if denied is not None:
-        return denied
-    return _safe_exec(ACTION_REGISTRY[action], *args)
+    handler = ACTION_REGISTRY[action]
+    if handler is not _GUARDED_SYSTEM_HANDLERS[action]:
+        denied = check_action(action, paths)
+        if denied is not None:
+            return denied
+    return _safe_exec(handler, *args)
 
 
 def execute_action(
@@ -303,6 +314,8 @@ def execute_action(
 
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
     # These executors ask at the point of use, including direct calls.
+    if action in _GUARDED_SYSTEM_HANDLERS and ACTION_REGISTRY.get(action) is _GUARDED_SYSTEM_HANDLERS[action]:
+        return _safe_exec(_GUARDED_SYSTEM_HANDLERS[action], target)
     if action not in {"capture_screen", "click_element", "get_ui_tree"} and not action.startswith("skill:"):
         denied = check_action(action, target)
         if denied is not None:

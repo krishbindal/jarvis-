@@ -169,9 +169,13 @@ Set `JARVIS_ENABLE_MCP_HUB=1` in your local `.env`, and review every enabled com
 
 The local n8n notification server remains disabled until `N8N_NOTIFY_TOKEN` is set. When enabled, it authenticates incoming requests, binds to loopback by default, limits payload size, and uses bounded socket reads. For future centralized action approvals and an emergency stop, see [issue #17](https://github.com/krishbindal/jarvis-/issues/17).
 
-### Per-action approvals (new in the action-policy branch)
+### Per-action approvals
 
 The desktop UI asks for explicit **Yes/No confirmation** before sensitive filesystem changes, dynamic skills, MCP calls, code execution, webhook delivery, screen capture, process/power commands, and automation click/type/download steps. Each approval is tied to a single pending action; an LLM cannot authorize itself by putting `"approved": true` in a command's extra fields.
+
+File approvals show the resolved source and final destination. If a file changes during approval, review it and issue a fresh command. Stop during a staged copy prevents publication at the final cancellation check. These checks cannot eliminate every race with other programs.
+
+Closing an application by name can affect **all matching instances**. Save your work before approving. Windows receives a normal close request without forced termination or child-process selection. An app can decline or prompt you to save. A timeout leaves the outcome unknown.
 
 If the Qt UI is absent or closes, actions needing approval are **denied** rather than executed. The Stop command also cancels outstanding approval requests. No approval is retained between actions. This is an application-level confirmation layer, **not** a security sandbox or a guarantee that every possible side effect is covered. Hardware and interactive confirmation behavior must be verified on Windows before relying on it.
 

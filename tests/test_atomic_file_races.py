@@ -11,6 +11,10 @@ from triggers.file_sorcerer import FileSorceringHandler
 
 
 class AtomicFilePublicationTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise postconditions after a simulated affirmative UI decision.
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_copy_actual_bytes_without_overwriting(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
