@@ -1,13 +1,9 @@
-import ast
 import math
-import ntpath
 import threading
 import struct
 from typing import Any, Dict, List, Optional
 
 import requests
-
-import config
 
 try:
     import numpy as np  # type: ignore
@@ -36,7 +32,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
         response = requests.post(
             f"{OLLAMA_BASE}/api/embeddings",
             json={"model": EMBED_MODEL, "prompt": text},
-            timeout=1.0
+            timeout=1.0, allow_redirects=False, proxies={"http": "", "all": ""},
         )
         response.raise_for_status()
         vec = response.json().get("embedding")
@@ -132,25 +128,6 @@ def get_recent_history(limit: int = 5) -> List[Dict[str, Any]]:
     return turns
 
 
-def _document_reference(raw):
-    """Expose a basename and chunk number only. Older indexers wrote Python repr."""
-    if not isinstance(raw, str) or len(raw) > 4096:
-        return None
-    try:
-        data = ast.literal_eval(raw) if raw.startswith("{'") else _DB._turn_metadata(raw)
-    except (ValueError, TypeError, SyntaxError, RecursionError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    name, index = data.get("filename"), data.get("chunk_index")
-    if not isinstance(name, str) or type(index) is not int or index < 0:
-        return None
-    name = ntpath.basename(name).strip()
-    if not name or not name.isprintable():
-        return None
-    return {"role": "document", "source": name[:160], "chunk_index": index}
-
-
 def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> List[Dict[str, Any]]:
     """Retrieve positive matches. Past assistant assertions are not independent evidence."""
     limit = _bounded_limit(limit)
@@ -160,9 +137,8 @@ def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> L
 
     if np is None:
         return unavailable()
-    roles = ("user", "knowledge_source") if config.ENABLE_KNOWLEDGE_INDEXER else ("user",)
     with _LOCK:
-        entries = _DB.get_all_embeddings(roles=roles)
+        entries = _DB.get_all_embeddings(roles=("user",))
     if not entries:
         return unavailable()
     query = get_embedding(user_input)
@@ -176,14 +152,9 @@ def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> L
         blob = entry["embedding"]
         if len(blob) != unit.size * 4:
             continue
-        if entry["role"] == "knowledge_source":
-            reference = _document_reference(entry["context"])
-            if not reference:
-                continue
-        elif _DB.human_metadata(entry["context"]) is not None:
-            reference = {"role": "user", "source": "History"}
-        else:
+        if _DB.human_metadata(entry["context"]) is None:
             continue
+        reference = {"role": "user", "source": "History"}
         vector = np.frombuffer(blob, dtype=np.float32).astype(float)
         norm = np.linalg.norm(vector)
         if not np.isfinite(norm) or norm <= 0:

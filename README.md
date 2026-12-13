@@ -30,7 +30,7 @@ To open a case-sensitive link, give the full address, for example `Open https://
 
 ## Conversation history
 
-The command planner receives up to five recent human turns and three matching excerpts. Retrieved documents are labeled with a filename and zero-based chunk index. Enabling `JARVIS_ENABLE_KNOWLEDGE_INDEXER` allows local file excerpts to enter planner prompts, including those sent to configured cloud providers. Leave it off to exclude previously indexed files too. Disabling indexing leaves stored rows in SQLite. Excerpts may be stale and require verification against the original file.
+The command planner can receive up to five recent human turns and three matching past requests. Older indexed file copies are ignored and remain in SQLite.
 
 Self-reflection now returns suggestions on request. It no longer runs every ten commands or writes generated rules into future prompts. Existing generated rules remain in SQLite and are ignored. To teach a name directly, say “Call me Krish” or “My name is Krish”.
 
@@ -39,6 +39,16 @@ Ask “What did I just ask?”, “What was your last reply?” or “What happe
 Questions such as “Compare HTTP and HTTPS” and “Explain how to stop playback” keep the whole topic together. Asking about a desktop command sends an explanation request to the conversational model. Explicit requests such as “Describe my screen” and “Summarize this page https://example.org/Guide” use their observation handlers.
 
 After an AI explanation, ask “Give me an example” or “What did you mean by that?” on the same text or voice channel. This sends the previous question and answer to the configured conversational provider. If the last human turn was a tool action or the relevant history is missing, JARVIS asks which topic to explain.
+
+## Local note search
+
+1. Create a dedicated folder such as `~/Documents/JarvisNotes`. Place up to 64 UTF-8 `.txt` or `.md` notes directly inside, each up to 64 KiB. Keep private credentials out of this folder.
+2. Set `JARVIS_ENABLE_KNOWLEDGE_INDEXER=1` in `.env` and restart. Set `JARVIS_KNOWLEDGE_DIR` if using a different folder. **Migration** — older versions recursively scanned Documents and the working directory. Move only intended notes into the dedicated folder.
+3. Say or type “Search my notes for maple”. Literal search works without Ollama. The display shows up to three current excerpts with filenames and starting line numbers. When the first voice phrase has no literal match, a close alternate transcription may match instead. The display identifies that phrase.
+
+For optional similarity search, install Ollama and run `ollama pull nomic-embed-text`. The hourly background indexer sends chunks to the local Ollama embedding endpoint and stores filenames, SHA-256 hashes and vectors in SQLite. Similarity search runs only if literal search finds nothing. Related passages are suggestions. The worker rechecks file contents before returning excerpts. Missing, changed or unreadable files cannot supply stale cached text.
+
+Note search bypasses the command planner and leaves excerpts out of chat history and speech. An offline-recognized note request bypasses cloud transcription. Other audio may still be uploaded if cloud transcription is enabled. Disabling indexing turns off note search and leaves the cache on disk.
 
 ## Folder Structure
 - `core/` – application orchestration and startup sequence

@@ -155,3 +155,14 @@ class VoiceCancellationTests(unittest.TestCase):
         self.assertEqual([c["text"] for c in self.commands], ["open browser", "cancel"])
         self.assertEqual(len(self.interrupts), 1)
         self.assertEqual(len(self.completed), 2)
+
+    def test_local_notes_alternatives_are_search_terms_only(self):
+        self.speak({"alternatives": [
+            {"text": "search my notes for may pill", "confidence": 125},
+            {"text": "search my notes for maple", "confidence": 124.8},
+            {"text": "open browser", "confidence": 124.7},
+            {"text": "search my notes for may", "confidence": 119},
+        ]})
+        self.assertEqual(self.commands, [{"text": "search my notes for may pill", "source": "voice",
+                                          "voice_note_terms": ["maple"]}])
+        self.upload.assert_not_called()

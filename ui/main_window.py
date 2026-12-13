@@ -434,6 +434,8 @@ class JarvisWindow(QMainWindow):
         reported_success = payload.get("success") is True
         if status == "memory_recalled":
             label = "LOCAL CONVERSATION HISTORY"
+        elif status == "notes_found":
+            label = "LOCAL NOTE EXCERPTS"
         elif reported_success:
             label = "EXECUTOR REPORTED SUCCESS"
         elif status == "ai_answer_unverified":
@@ -447,7 +449,7 @@ class JarvisWindow(QMainWindow):
         self.status_label.setText(label)
         summary = message if len(message) <= 500 else message[:499] + "…"
         self.execution_label.setText(f"{status.upper()}: {summary}")
-        self._append_log(f"JARVIS [{status.upper()}] > {message if status == 'memory_recalled' else summary}")
+        self._append_log(f"JARVIS [{status.upper()}] > {message if status in ('memory_recalled', 'notes_found') else summary}")
         self._streaming = False
 
     def _append_log(self, line: str) -> None:
