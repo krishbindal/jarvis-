@@ -603,7 +603,7 @@ class JarvisApp:
             try:
                 user_text = payload.get("text", "")
                 ai_msg = (final_result or {}).get("message", "")
-                if user_text:
+                if user_text and source in ("text", "voice"):
                     learn_from_interaction(user_text, ai_msg)
             except Exception:
                 pass
@@ -778,7 +778,7 @@ class JarvisApp:
         interaction_steps = []
         try:
             history_entries = get_recent_history()
-            relevant_entries = get_relevant_context(text)
+            relevant_entries = get_relevant_context(text, fallback=False)
             ai_result = interpret_command(text, history=history_entries, relevant=relevant_entries)
             if command_cancelled():
                 return cancelled_result(), []

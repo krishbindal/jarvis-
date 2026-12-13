@@ -56,7 +56,6 @@ class AutonomyEngine:
         self._interval = 6  # seconds; keep light for performance
         self._last_heartbeat: float = 0.0  # throttle system heartbeats
         self._heartbeat_interval = 300  # 5 minutes between heartbeats
-        self._command_count = 0
         self._last_snapshot_ts: float = 0.0
         self._snapshot_interval = 180  # Photographic memory: every 3 minutes
 
@@ -128,11 +127,6 @@ class AutonomyEngine:
         self._last_command = text.lower().strip()
         # Commands influence pattern memory too
         self._sequence.append(f"cmd:{source}")
-        
-        # Self-learning loop: Trigger a background self-reflection cycle every 10 commands
-        self._command_count += 1
-        if self._command_count % 10 == 0:
-            threading.Thread(target=self._run_reflection_bg, daemon=True, name="autonomy-reflection").start()
 
     # --─ Pattern Detection & Suggestions --------------------─
 
@@ -313,14 +307,6 @@ class AutonomyEngine:
         except Exception as exc:  # noqa: BLE001
             logger.error("[AUTONOMY] Command execution failed: %s", exc)
             return False
-
-    def _run_reflection_bg(self) -> None:
-        """Execute the self-reflection cycles in a safe background thread."""
-        try:
-            from memory.personality import run_self_reflection
-            run_self_reflection()
-        except Exception as exc:
-            logger.debug("[AUTONOMY] Background reflection cycle failed: %s", exc)
 
     # ── Photographic Memory (Multi-Modal) ─────────────────────
 
