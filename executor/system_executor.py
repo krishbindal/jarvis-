@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,8 @@ from pathlib import Path
 from typing import Dict, List
 
 from core.target_safety import authorize_open_target
+from core.action_policy import check_action
+from core.command_control import cancelled_result, command_cancelled
 from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
 from utils.logger import get_logger
@@ -107,12 +110,59 @@ def list_files(path: str) -> Dict:
         return {"success": False, "status": "error", "message": str(exc)}
 
 
+def _mutation_path(raw):
+    """Never turn a request to modify a link into a change to its referent."""
+    path = Path(raw).expanduser()
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return _safe_path(raw)
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise UnsafePathError("Choose the actual file or folder instead of a link.")
+    return _safe_path(raw)
+
+
+def _file_identity(path):
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _confirm_file(action, labels, *, source=None, destination=None):
+    """Bind consent to the resolved file and destination seen before the dialog."""
+    before = _file_identity(source) if source else None
+    parent = destination.parent if destination else None
+    parent_id = _file_identity(parent)[:2] if parent and parent.exists() else None
+    denied = check_action(action, {key: str(value) for key, value in labels.items()})
+    if denied is not None:
+        return denied
+    try:
+        changed = source and (source.resolve(strict=True) != source or _file_identity(source) != before)
+        if destination:
+            changed = changed or destination.resolve() != destination
+            if parent_id:
+                changed = changed or _file_identity(parent)[:2] != parent_id
+    except (OSError, RuntimeError):
+        changed = True
+    if changed:
+        return {"success": False, "status": "target_changed",
+                "message": "The file or folder changed during approval. Review it and try again."}
+    return cancelled_result() if command_cancelled() else None
+
+
 def create_folder(name: str, path: str | None = None) -> Dict:
     try:
-        base = _safe_path(path or str(default_directory()))
+        base = _mutation_path(path or str(default_directory()))
+        if not isinstance(name, str) or not name.strip() or Path(name).is_absolute() or ".." in Path(name).parts:
+            return {"success": False, "status": "invalid_name", "message": "Use a relative folder name."}
         target = (base / name).resolve()
+        if not target.is_relative_to(base) or target == base:
+            raise UnsafePathError("Choose a new folder under the specified parent.")
         if not _is_safe(target):
             raise ValueError(f"Path not allowed: {target}")
+        denied = _confirm_file("create_folder", {"Folder name": str(target.relative_to(base)), "Parent": base},
+                               destination=target)
+        if denied is not None:
+            return denied
         target.mkdir(parents=True, exist_ok=True)
         if not target.is_dir():
             return {"success": False, "status": "verification_failed",
@@ -126,11 +176,14 @@ def create_folder(name: str, path: str | None = None) -> Dict:
 
 def delete_file(path: str) -> Dict:
     try:
-        target = _safe_path(path)
+        target = _mutation_path(path)
         if not target.exists():
             return {"success": False, "status": "error", "message": f"File not found: {target}"}
         if target.is_dir():
             return {"success": False, "status": "error", "message": "Refusing to delete directory."}
+        denied = _confirm_file("delete_file", {"File": target}, source=target)
+        if denied is not None:
+            return denied
         target.unlink()
         if target.exists():
             return {"success": False, "status": "verification_failed",
@@ -144,10 +197,10 @@ def delete_file(path: str) -> Dict:
 
 def move_file(src: str, dest: str) -> Dict:
     try:
-        source_path = _safe_path(src)
-        dest_path = _safe_path(dest)
+        source_path = _mutation_path(src)
+        dest_path = _mutation_path(dest)
         if dest_path.is_dir():
-            dest_path = dest_path / source_path.name
+            dest_path = _mutation_path(dest_path / source_path.name)
         dest_path = dest_path.resolve()
         if not _is_safe(dest_path):
             raise UnsafePathError(f"Destination is outside allowed directories: {dest_path}")
@@ -157,6 +210,10 @@ def move_file(src: str, dest: str) -> Dict:
         if dest_path.exists() or source_path == dest_path:
             return {"success": False, "status": "already_exists",
                     "message": "Move refused: destination exists or matches source; no files were overwritten."}
+        denied = _confirm_file("move_file", {"Source": source_path, "Destination": dest_path},
+                               source=source_path, destination=dest_path)
+        if denied is not None:
+            return denied
         try:
             move_file_no_overwrite(source_path, dest_path)
         except FileExistsError:
@@ -177,10 +234,10 @@ def move_file(src: str, dest: str) -> Dict:
 
 def copy_file(src: str, dest: str) -> Dict:
     try:
-        source_path = _safe_path(src)
-        dest_path = _safe_path(dest)
+        source_path = _mutation_path(src)
+        dest_path = _mutation_path(dest)
         if dest_path.is_dir():
-            dest_path = dest_path / source_path.name
+            dest_path = _mutation_path(dest_path / source_path.name)
         dest_path = dest_path.resolve()
         if not _is_safe(dest_path):
             raise UnsafePathError(f"Destination is outside allowed directories: {dest_path}")
@@ -189,11 +246,19 @@ def copy_file(src: str, dest: str) -> Dict:
         if dest_path.exists() or source_path == dest_path:
             return {"success": False, "status": "already_exists",
                     "message": "Copy refused: destination exists or matches source; no files were overwritten."}
+        denied = _confirm_file("copy_file", {"Source": source_path, "Destination": dest_path},
+                               source=source_path, destination=dest_path)
+        if denied is not None:
+            return denied
         try:
             copy_file_no_overwrite(source_path, dest_path)
         except FileExistsError:
             return {"success": False, "status": "already_exists",
                     "message": "A second writer created the destination; no existing file was overwritten."}
+        except InterruptedError:
+            if command_cancelled():
+                return cancelled_result()
+            raise
         except StagingVerificationError:
             return {"success": False, "status": "verification_failed",
                     "message": "Staged copy did not match the source; no file was published."}
@@ -209,7 +274,7 @@ def copy_file(src: str, dest: str) -> Dict:
 
 def rename_file(path: str, new_name: str) -> Dict:
     try:
-        source = _safe_path(path)
+        source = _mutation_path(path)
         if not isinstance(new_name, str) or new_name in ("", ".", "..") or "/" in new_name or "\\" in new_name:
             return {"success": False, "status": "invalid_name", "message": "A single safe filename is required."}
         dest = source.with_name(new_name)
@@ -221,6 +286,10 @@ def rename_file(path: str, new_name: str) -> Dict:
         if dest.exists() or source == dest:
             return {"success": False, "status": "already_exists",
                     "message": "Rename refused: destination already exists; no files were overwritten."}
+        denied = _confirm_file("rename_file", {"File": source, "New name": new_name},
+                               source=source, destination=dest)
+        if denied is not None:
+            return denied
         try:
             move_file_no_overwrite(source, dest)
         except FileExistsError:
@@ -309,87 +378,58 @@ def file_info(path: str) -> Dict:
 
 
 def execute_file_command(action: str, target: str, extra: dict | None = None) -> Dict:
-    extra = extra or {}
-    if action == "list_files":
-        logger.execution(f"list_files -> {target}")
-        return list_files(target)
-    if action == "create_folder":
-        logger.execution(f"create_folder -> {target}")
-        return create_folder(target, extra.get("path"))
-    if action == "delete_file":
-        logger.execution(f"delete_file -> {target}")
-        return delete_file(target)
-    if action == "move_file":
-        logger.execution(f"move_file -> {target} (src: {extra.get('source')})")
-        return move_file(extra.get("source", ""), target)
-    if action == "copy_file":
-        logger.execution(f"copy_file -> {target} (src: {extra.get('source')})")
-        return copy_file(extra.get("source", ""), target)
-    if action == "rename_file":
-        logger.execution(f"rename_file -> {target} (to: {extra.get('new_name')})")
-        return rename_file(target, extra.get("new_name", ""))
-    if action == "search_file":
-        logger.execution(f"search_file -> {target}")
-        return search_file(target, extra.get("root_path", ""))
-    if action == "file_info":
-        logger.execution(f"file_info -> {target}")
-        return file_info(target)
-    if action == "open_app":
-        logger.execution(f"open_app -> {target}")
-        return open_app(target)
-    if action == "kill_process":
-        logger.execution(f"kill_process -> {target}")
-        return kill_process(target)
-    return {"success": False, "message": f"Unsupported action: {action}"}
+    """Legacy entry point. Use the same arguments and policy as routed calls."""
+    from core.action_registry import execute_action
+    if action not in {"list_files", "create_folder", "delete_file", "move_file", "copy_file", "rename_file",
+                      "search_file", "file_info", "open_app", "kill_process"}:
+        return {"success": False, "status": "unsupported", "message": "Unsupported file command."}
+    return execute_action(action, target, extra)
+
+
+def _windows_system_directory() -> Path:
+    """Resolve native tools without searching the working directory or PATH."""
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetSystemDirectoryW(buffer, len(buffer))
+    if not 0 < length < len(buffer):
+        raise OSError("Windows system directory unavailable")
+    return Path(buffer.value)
 
 
 def kill_process(target: str) -> Dict:
-    """Request termination of processes with the specified name."""
-    if not target:
-        return {"success": False, "status": "error", "message": "No process name specified."}
-
-    target_clean = target.strip()
+    """Request a normal close for all exact name matches, without forcing a process tree."""
+    name = target.strip() if isinstance(target, str) else ""
     if IS_WINDOWS:
-        target_clean = target_clean.lower().removesuffix(".exe")
-    
-    # Safety: Do not kill explorer.exe unless the user is very specific, 
-    # as it restarts the taskbar/desktop and looks like a crash.
-    if target_clean == "explorer":
-        return {"success": False, "status": "protected", "message": "Sir, I cannot terminate Explorer as it would crash the Windows shell."}
-
-    # Only allow a plain process name (letters, digits, _, -, .) to reach the OS.
-    if not re.fullmatch(r"[A-Za-z0-9_.\- ]+", target_clean):
+        name = name.lower().removesuffix(".exe")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,119}", name) or name.endswith((".", " ")):
         return {"success": False, "status": "error", "message": "Invalid process name."}
+    if name.casefold() in {"explorer", "winlogon", "lsass", "csrss", "services", "system", "smss", "wininit"}:
+        return {"success": False, "status": "protected", "message": "This system process is protected."}
 
-    logger.info("Jarvis is terminating process: %s", target_clean)
-
+    image = name + ".exe" if IS_WINDOWS else name
+    denied = check_action("kill_process", image)
+    if denied is not None:
+        return denied
+    if IS_WINDOWS:
+        try:
+            args = [str(_windows_system_directory() / "taskkill.exe"), "/IM", image]
+        except (AttributeError, OSError):
+            return {"success": False, "status": "error", "message": "Windows process control is unavailable."}
+    else:
+        args = ["pkill", "-x", "--", name.replace(".", r"\.").replace("+", r"\+")]
     try:
-        if IS_WINDOWS:
-            # Argument list (no shell) => no command injection.
-            result = subprocess.run(
-                ["taskkill", "/F", "/IM", f"{target_clean}.exe", "/T"],
-                capture_output=True, text=True,
-            )
-            if result.returncode == 0:
-                return {"success": True, "status": "success", "message": f"Sir, I have terminated {target_clean}.", "output": result.stdout}
-            if "not found" in result.stderr.lower():
-                result_alt = subprocess.run(
-                    ["taskkill", "/F", "/IM", target_clean, "/T"],
-                    capture_output=True, text=True,
-                )
-                if result_alt.returncode == 0:
-                    return {"success": True, "status": "success", "message": f"Sir, I have terminated {target_clean}.", "output": result_alt.stdout}
-                return {"success": False, "status": "not_running", "message": f"Sir, {target_clean} is not currently running.", "output": result.stderr}
-            return {"success": False, "status": "error", "message": f"Failed to kill {target_clean}: {result.stderr}", "output": result.stderr}
-        else:
-            result = subprocess.run(["pkill", "-x", "--", target_clean.replace(".", r"\.")], capture_output=True, text=True)
-            if result.returncode == 0:
-                return {"success": True, "status": "success", "message": f"Termination signal sent to {target_clean}.", "output": result.stdout}
-            if result.returncode == 1:
-                return {"success": False, "status": "unconfirmed", "message": f"No matching process was signalled for {target_clean}.", "output": result.stderr}
-            return {"success": False, "status": "error", "message": "Process termination request failed.", "output": result.stderr}
-    except Exception as exc:
-        return {"success": False, "status": "error", "message": str(exc)}
+        result = subprocess.run(args, capture_output=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return {"success": False, "status": "timeout",
+                "message": "Close request timed out. Check the app before retrying."}
+    except OSError:
+        return {"success": False, "status": "error", "message": "Process control is unavailable."}
+    if result.returncode == 0:
+        return {"success": True, "status": "submitted",
+                "message": f"Close requested for {image}. Exit has not been verified."}
+    if not IS_WINDOWS and result.returncode == 1:
+        return {"success": False, "status": "unconfirmed", "message": f"No matching process signalled for {image}."}
+    return {"success": False, "status": "error",
+            "message": "The system did not confirm the close request. Check the app and save any open work."}
 
 
 def open_app(target: str) -> Dict:
@@ -522,9 +562,14 @@ def media_control(action: str) -> Dict:
     return {"success": True, "status": "success", "message": f"Media action executing: {action}", "output": f"Sent VK {vk_code}"}
 
 def power_state(action: str) -> Dict:
-    action_key = action.lower()
+    action_key = action.strip().lower() if isinstance(action, str) else ""
     if not IS_WINDOWS or ctypes is None:
         return {"success": False, "status": "unsupported", "message": "Power control is only supported on Windows."}
+    if action_key not in {"lock", "sleep"}:
+        return {"success": False, "status": "error", "message": "Unknown power action."}
+    denied = check_action("power_state", action_key)
+    if denied is not None:
+        return denied
     try:
         if action_key == "lock":
             locked = bool(ctypes.windll.user32.LockWorkStation())
@@ -533,20 +578,17 @@ def power_state(action: str) -> Dict:
                         "message": "Windows rejected the workstation lock request."}
             return {"success": True, "status": "success",
                     "message": "Windows accepted the lock request; screen state not verified."}
-        elif action_key == "sleep":
-            # Argument list (no shell) => no command injection.
-            response = subprocess.run(
-                ["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"],
-                capture_output=True, text=True, timeout=15,
-            )
-            if response.returncode != 0:
-                return {"success": False, "status": "error",
-                        "message": "Windows did not accept the sleep request."}
-            return {"success": True, "status": "success",
-                    "message": "Windows accepted a sleep request; actual sleep state not verified."}
-        return {"success": False, "status": "error", "message": f"Unknown power action: {action}"}
-    except Exception as exc:
-        return {"success": False, "status": "error", "message": str(exc)}
+        # Call the typed Windows API directly. Do not request hibernate,
+        # forced suspension or disabling wake events.
+        suspend = ctypes.windll.powrprof.SetSuspendState
+        suspend.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, ctypes.c_ubyte]
+        suspend.restype = ctypes.c_ubyte
+        if not suspend(0, 0, 0):
+            return {"success": False, "status": "error", "message": "Windows rejected the sleep request."}
+        return {"success": True, "status": "submitted",
+                "message": "Windows accepted a sleep request. Sleep state has not been verified."}
+    except (OSError, AttributeError):
+        return {"success": False, "status": "error", "message": "Windows power control is unavailable."}
 
 
 def capture_screen(target: str = "") -> Dict:

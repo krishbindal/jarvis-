@@ -8,6 +8,10 @@ from executor import system_executor as executor
 
 
 class FilesystemOutcomeTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise postconditions after a simulated affirmative UI decision.
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_create_copy_move_rename_delete_verify_real_files(self):
         with (
             tempfile.TemporaryDirectory() as temp,
@@ -75,6 +79,10 @@ class FilesystemOutcomeTests(unittest.TestCase):
 
 
 class NativeActionOutcomeTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise postconditions after a simulated affirmative UI decision.
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_posix_termination_matches_only_the_literal_process_name(self):
         with (
             patch.object(executor, "IS_WINDOWS", False),
@@ -84,7 +92,7 @@ class NativeActionOutcomeTests(unittest.TestCase):
             result = executor.kill_process("Example.App")
             self.assertTrue(result["success"])
             run.assert_called_once_with(
-                ["pkill", "-x", "--", r"Example\.App"], capture_output=True, text=True
+                ["pkill", "-x", "--", r"Example\.App"], capture_output=True, timeout=10
             )
             run.return_value.returncode = 2
             self.assertEqual(executor.kill_process("Example.App")["status"], "error")
@@ -107,15 +115,14 @@ class NativeActionOutcomeTests(unittest.TestCase):
             response = executor.power_state("lock")
         self.assertFalse(response["success"])
 
-    def test_windows_sleep_nonzero_return_code_is_failure(self):
-        with (
-            patch.object(executor, "IS_WINDOWS", True),
-            patch.object(executor, "ctypes", MagicMock()),
-            patch.object(executor.subprocess, "run", return_value=MagicMock(returncode=1)) as run,
-        ):
-            response = executor.power_state("sleep")
-        self.assertFalse(response["success"])
-        run.assert_called_once()
+    def test_windows_sleep_checks_native_result_and_never_forces(self):
+        with patch.object(executor, "IS_WINDOWS", True), patch.object(executor, "ctypes") as windows:
+            suspend = windows.windll.powrprof.SetSuspendState
+            suspend.return_value = 0
+            self.assertFalse(executor.power_state("sleep")["success"])
+            suspend.assert_called_once_with(0, 0, 0)
+            suspend.return_value = 1
+            self.assertEqual(executor.power_state("sleep")["status"], "submitted")
 
 
 if __name__ == "__main__":
