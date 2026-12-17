@@ -123,6 +123,7 @@ class ActionApprovalManager:
                 details = full
         elif action == "execute_python" or action.startswith("skill:system_agent"):
             summary = f"<{len(str(target))} characters of source/instructions>"
+            details = json.dumps(str(target), ensure_ascii=True)
         else:
             summary = str(target).replace("\r", " ").replace("\n", " ")[:180]
         try:

@@ -54,6 +54,11 @@ class PlanGuardTests(unittest.TestCase):
         allowed = self.validate([{"action": "execute_python", "target": "print(2)"}], allow_model_code=True)
         self.assertNotIn("error", allowed)
 
+    def test_model_cannot_avoid_code_flag_through_system_skill(self):
+        result = self.validate([{"action": "skill:system_agent", "target": "calculate"}],
+                               loaded_skills={"system_agent"})
+        self.assertIn("error", result)
+
     def test_target_must_not_include_null(self):
         self.assertIn("error", self.validate([{"action": "open_app", "target": "bad\x00"}]))
 

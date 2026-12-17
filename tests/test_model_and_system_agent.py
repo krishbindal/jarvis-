@@ -47,11 +47,28 @@ class GeneratedCodeExecutionTests(unittest.TestCase):
                 self.assertEqual(result["status"], "disabled")
                 generator.assert_not_called()
 
+    def test_direct_and_routed_code_need_approval_before_provider_or_execution(self):
+        import skills.system_agent as agent
+        from core.action_registry import execute_action
+        from executor.agent_tools import execute_python
+        with (
+            patch.multiple(agent, ALLOW_CODE_EXECUTION=True, ALLOW_MODEL_CODE_EXECUTION=True),
+            patch("config.ALLOW_CODE_EXECUTION", True),
+            patch.object(agent, "_generate_code") as generate,
+            patch("subprocess.Popen") as launch,
+        ):
+            for result in (agent.execute("calculate"), execute_action("skill:system_agent", "calculate"),
+                           execute_python("print(2)"), execute_action("execute_python", "print(2)", {"approved": True})):
+                self.assertEqual(result["status"], "approval_required")
+            generate.assert_not_called()
+            launch.assert_not_called()
+
     def test_model_code_uses_shared_runner_not_unrestricted_python(self):
         import skills.system_agent as agent
         with (
             patch.object(agent, "ALLOW_CODE_EXECUTION", True),
             patch.object(agent, "ALLOW_MODEL_CODE_EXECUTION", True),
+            patch("core.action_policy.ActionApprovalManager.request", return_value=True),
             patch.object(agent, "_generate_code", return_value="print(42)"),
             patch.object(agent, "run_python_code", return_value={"success": True, "status": "success"}) as runner,
         ):

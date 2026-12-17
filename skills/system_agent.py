@@ -1,31 +1,20 @@
-"""
-JARVIS-X Phase 30: System Agent
-Skill: Generates and executes Python code dynamically to fulfill system intents.
-Handles: "convert", "download", "extract", "run", "do almost anything"
-"""
+"""Generate Python only on explicit request. Review the result separately."""
 
+import json
 from typing import Any, Dict
 
 from utils.logger import get_logger
 from config import GROQ_API_KEY, GEMINI_API_KEY, ALLOW_CODE_EXECUTION, ALLOW_MODEL_CODE_EXECUTION
 from brain.provider_config import GEMINI_MODEL
+from core.action_policy import ApprovalPreview, check_action
+from core.command_control import ProviderStopped, call_provider, cancelled_result, check_provider_stop
 from executor.python_runner import run_python_code
 
 logger = get_logger(__name__)
 
-_CODE_EXEC_DISABLED_MSG = (
-    "Dynamic code execution is disabled for safety. "
-    "Set JARVIS_ALLOW_CODE_EXECUTION=1 to enable it."
-)
-
 SKILL_NAME = "system_agent"
-SKILL_DESCRIPTION = "Agentic system control — download files, convert formats, execute scripts"
-
-# Patterns to match any explicit action verbs related to OS tasks
-SKILL_PATTERNS = [
-    r"^(?:convert|download|extract|rename|compress|unzip)\s+(.+)",
-    r"^(?:run|execute|fetch|grab|system|computer)\s+(.+)",
-]
+SKILL_DESCRIPTION = "Request a Python script for local review"
+SKILL_PATTERNS = [r"^(?:run|execute) generated python to\s+(.+)"]
 
 SYSTEM_PROMPT = """You are an elite Python expert acting as the operating system controller.
 You will receive an intent. You MUST output ONLY valid python code to accomplish the intent.
@@ -52,7 +41,7 @@ def _generate_code(intent: str) -> str:
     if GROQ_API_KEY:
         try:
             from groq import Groq
-            client = Groq(api_key=GROQ_API_KEY)
+            client = Groq(api_key=GROQ_API_KEY, timeout=20, max_retries=0)
             completion = client.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=[
@@ -60,23 +49,25 @@ def _generate_code(intent: str) -> str:
                     {"role": "user", "content": f"Write a Python script to do this: {intent}"}
                 ],
                 temperature=0.1,
+                max_tokens=4096,
             )
             return _clean_markdown(completion.choices[0].message.content)
         except Exception as e:
-            logger.warning(f"Groq failed for system agent: {e}")
+            logger.warning("Groq generation failed (%s)", type(e).__name__)
             
     # 2. Try Gemini
+    check_provider_stop()
     if GEMINI_API_KEY:
         try:
             from google import genai
-            client = genai.Client(api_key=GEMINI_API_KEY)
+            client = genai.Client(api_key=GEMINI_API_KEY, http_options={"timeout": 20000})
             response = client.models.generate_content(
                 model=GEMINI_MODEL,
                 contents=f"{SYSTEM_PROMPT}\n\nUser intent: {intent}"
             )
             return _clean_markdown(response.text)
         except Exception as e:
-            logger.warning(f"Gemini failed for system agent: {e}")
+            logger.warning("Gemini generation failed (%s)", type(e).__name__)
             
     raise Exception("No AI provider available or all failed.")
 
@@ -97,13 +88,22 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
                 "normal filesystem/network permissions; manually review it first."
             ),
         }
+    if type(target) is not str or not target.strip() or len(target) > 4096:
+        return {"success": False, "status": "invalid_request", "message": "Supply a short script request."}
+    preview = ApprovalPreview("Send instructions to configured Groq or Gemini for Python generation",
+                              json.dumps(target, ensure_ascii=True))
+    denied = check_action("skill:system_agent", preview)
+    if denied is not None:
+        return denied
     try:
-        code = _generate_code(target)
+        code = call_provider(_generate_code, target)
         # Reuse one bounded, secret-filtering subprocess runner rather than
         # launching an unrestricted inherited-environment 'python' executable.
         return run_python_code(code)
+    except ProviderStopped:
+        return cancelled_result()
     except Exception as exc:
-        logger.error("[SYSTEM_AGENT] Failed: %s", exc)
+        logger.error("[SYSTEM_AGENT] Failed (%s)", type(exc).__name__)
         return {
             "success": False,
             "status": "error",

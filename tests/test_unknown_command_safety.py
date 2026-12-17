@@ -17,6 +17,12 @@ class RouterSafetyTests(unittest.TestCase):
             result = command_router.route_step("run generated python to inspect a csv")
         self.assertEqual(result["action"], "skill:system_agent")
 
+    def test_real_skills_leave_workflow_and_file_operations_to_their_handlers(self):
+        for command, action in (("run workflow backup", "trigger_n8n"),
+                                ("rename file abc to xyz", "rename_file"),
+                                ("run generated python to add 2 and 2", "skill:system_agent")):
+            self.assertEqual(command_router.route_step(command)["action"], action)
+
     def test_information_request_is_not_a_desktop_action(self):
         self.assertTrue(JarvisApp._looks_like_information_request("explain neural networks"))
         self.assertFalse(JarvisApp._looks_like_information_request("open notepad"))

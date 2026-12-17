@@ -175,6 +175,8 @@ Set `JARVIS_ENABLE_MCP_HUB=1` in your local `.env`, and review every enabled com
 
 **Dynamic Python execution is not a security sandbox.** `JARVIS_ALLOW_CODE_EXECUTION=0` is the default and should remain off unless you have reviewed and approved the code you will execute. Even when enabled, the separate temporary folder, `sys.executable -I`, and filtered environment do **not** restrict access to your files, network, or Windows permissions. Do not let an LLM autonomously execute untrusted code.
 
+Use `run generated python to …` to request a script. When both opt-ins are enabled, the system agent asks before sending instructions to Groq or Gemini, then asks separately before starting the interpreter. Review the entire source in **Show Details**. A direct Python action also requires source approval. Scripts accept up to 20,000 characters of UTF-8 text without encoding declarations or hidden control characters. The runner limits combined stdout and stderr to 64 KiB and stops the interpreter after 30 seconds or on Stop. Earlier effects and descendant processes can remain.
+
 The local n8n notification server remains disabled until `N8N_NOTIFY_TOKEN` is set. When enabled, it authenticates incoming requests, binds to loopback by default, limits payload size, and uses bounded socket reads. For future centralized action approvals and an emergency stop, see [issue #17](https://github.com/krishbindal/jarvis-/issues/17).
 
 ### Per-action approvals

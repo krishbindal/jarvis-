@@ -31,6 +31,7 @@ from core.target_safety import authorize_open_target
 from executor.conversion_executor import convert_to_mp3, convert_to_pdf
 from executor.download_executor import download_file, download_video
 from executor.n8n_executor import trigger_workflow
+from executor.python_runner import run_python_code
 from executor.system_executor import (
     copy_file,
     create_folder,
@@ -279,7 +280,7 @@ ACTION_REGISTRY = {
     "set_personality": lambda target: __import__("memory.personality", fromlist=["set_personality_handler"]).set_personality_handler(target),
     "self_reflect": lambda target: __import__("memory.personality", fromlist=["run_self_reflection"]).run_self_reflection(),
     # Phase 35: Advanced Tools
-    "execute_python": lambda target: __import__("executor.agent_tools", fromlist=["execute_python"]).execute_python(target),
+    "execute_python": run_python_code,
     "get_ui_tree": lambda target: __import__("executor.agent_tools", fromlist=["get_ui_tree"]).get_ui_tree(),
     "click_element": lambda target: __import__("executor.agent_tools", fromlist=["click_element"]).click_element(target),
 }
@@ -291,10 +292,10 @@ ACTION_REGISTRY = {
 
 # These exact built-ins check approval at the point of use, even for
 # direct callers. Replacing one in the registry must not skip approval.
-_GUARDED_SYSTEM_HANDLERS = {
+_GUARDED_HANDLERS = {
     "create_folder": create_folder, "delete_file": delete_file, "copy_file": copy_file,
     "move_file": move_file, "rename_file": rename_file, "kill_process": kill_process,
-    "power_state": power_state,
+    "power_state": power_state, "execute_python": run_python_code,
 }
 
 
@@ -305,7 +306,7 @@ def _approved_file_action(action: str, paths: dict) -> Dict[str, Any]:
     if not all(isinstance(path, str) and path.strip() for path in args):
         return {"success": False, "status": "invalid_request", "message": "A file path or name is missing."}
     handler = ACTION_REGISTRY[action]
-    if handler is not _GUARDED_SYSTEM_HANDLERS[action]:
+    if handler is not _GUARDED_HANDLERS[action]:
         denied = check_action(action, paths)
         if denied is not None:
             return denied
@@ -348,8 +349,8 @@ def execute_action(
 
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
     # These executors ask at the point of use, including direct calls.
-    if action in _GUARDED_SYSTEM_HANDLERS and ACTION_REGISTRY.get(action) is _GUARDED_SYSTEM_HANDLERS[action]:
-        return _safe_exec(_GUARDED_SYSTEM_HANDLERS[action], target)
+    if action in _GUARDED_HANDLERS and ACTION_REGISTRY.get(action) is _GUARDED_HANDLERS[action]:
+        return _safe_exec(_GUARDED_HANDLERS[action], target)
     if action == "trigger_n8n" and ACTION_REGISTRY.get(action) is trigger_workflow:
         return _safe_exec(trigger_workflow, target, extra)
     if action.startswith("mcp:"):
