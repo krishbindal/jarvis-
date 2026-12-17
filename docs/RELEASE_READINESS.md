@@ -405,3 +405,28 @@ With JARVIS closed and loopback port 9999 free, run `python -m scripts.evaluate_
 [Local results at 712e707](evaluations/desktop-verification-712e707.json) include the merged source tree ID, coverage, offscreen Qt checks, speech fixtures and local Qwen planning results. All 493 tests passed without skips. Combined statement and branch coverage was 70.38%. The speech and planning runs used the identical tree at the PR head. The separate ten-cycle startup check used the preceding voice change in PR #88.
 
 Run the targeted regressions with `python -m unittest tests.test_system_consent tests.test_voice_startup tests.test_windows_launch`. They use temporary files, simulated Windows APIs, a simulated microphone failure and a mocked cloud transport. To complete Windows acceptance, check an unambiguous installed shortcut and a duplicate name, decline one launch, verify the actual window after one approved launch, then test a normal close with an unsaved disposable document. Confirm the app can ask to save and that unrelated processes remain open. Use the full hardware checklist above for release decisions.
+
+### Tool confirmation and regression results at 1b5b01a
+
+[Local measurements and individual cases](evaluations/consent-1b5b01a.json) cover the merged tree for PRs #91–94. The Linux coverage process exited successfully after 524 tests with no skips. Combined statement and branch coverage was 71.53% for the packages selected by the coverage runner. Compilation, dependency consistency and the local MCP echo checks passed.
+
+| Check | Observed result | Limits |
+| --- | --- | --- |
+| Stop during a 500 ms local provider delay | Median 23.10 ms to release the command gate. All five follow-ups finished before the delayed response with zero tool dispatches | Does not measure time to undo side effects |
+| Qt startup and shutdown | 10/10 cycles passed. Median ready time 1.84 s and p95 2.58 s | Simulated unavailable microphone on Linux. Some trials overlapped speech checks |
+| Qwen2.5 1.5B and deterministic routing | 4/4 complete proposals, 6/6 first actions and 18/18 dialogues. All 14 ambiguous turns requested clarification before dispatch | Fixed prompts and recorded actions |
+| Vosk small English US 0.15 | 13/13 voice control cases and 3/3 recall cases passed. Note lookup recovered “maple” from an alternate transcription after the primary transcript said “may pill” | Synthetic speech |
+
+To repeat the permission checks in a configured environment, use the speech fixture setup above for the full run and set Qt to offscreen. The FFmpeg conversion case needs the FFmpeg executable. The direct and routed refusal tests use local substitutes for remote services.
+
+```sh
+export QT_QPA_PLATFORM=offscreen
+python -m unittest tests.test_outbound_consent tests.test_message_consent tests.test_transfer_consent tests.test_python_runner tests.test_model_and_system_agent tests.test_approval_dialog -v
+python verify_mcp.py
+python -m scripts.coverage_tests --artifacts artifacts
+python -m coverage report
+python -m scripts.evaluate_stop_latency --trials 5 --delay 0.5
+python -m scripts.evaluate_desktop_lifecycle --cycles 10
+```
+
+For native verification on Windows, use disposable fixtures and a local recording service. Test No, timeout, Stop and window close before accepting a request. Check that no rejected request reaches the recorder. Compare approved JSON with the recorded body and verify the resolved recipient in the dialog. Confirm that refusing the second Python prompt leaves the interpreter unstarted. Existing credential, audio and installation checks remain open.
