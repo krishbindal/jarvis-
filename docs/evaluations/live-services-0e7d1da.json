@@ -1,0 +1,35 @@
+{
+  "scope": "isolated loopback services, synthetic inputs and scripted approval decisions",
+  "smtp": {
+    "aiosmtpd": "1.4.6",
+    "denied_messages": 0,
+    "accepted_messages": 1,
+    "authenticated": true,
+    "tls": true,
+    "recipient_and_body_matched": true
+  },
+  "filesystem": {
+    "package": "2.4.3",
+    "denied_status": "approval_required",
+    "approved_read_exact": true,
+    "clean_stop": true
+  },
+  "n8n": {
+    "n8n": "2.50.15",
+    "denied_executions": 0,
+    "approved_executions": 1,
+    "http_status": 200,
+    "workflow_status": "success",
+    "probe_matched": true,
+    "previous_result_absent": true
+  },
+  "revision": "0e7d1da073c55e9fdfa87dfdf5a9e9c4ff5a52d8",
+  "platform": "Linux, Python 3.12.14, Node 24.22.3",
+  "separate_public_https_check": {
+    "source": "https://www.python.org/robots.txt",
+    "bytes": 537,
+    "sha256": "18cb4cd525df8528491845e76f3af26c29c6795d02ea8133974d3b341a2ddd9f",
+    "curl_match": true,
+    "denial_left_no_files": true
+  }
+}
