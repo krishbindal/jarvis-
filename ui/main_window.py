@@ -401,6 +401,8 @@ class JarvisWindow(QMainWindow):
         input_hint = ""
         if action in {"automation:type", "automation:press_key", "click_element", "get_ui_tree"}:
             input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n"
+        elif action == "skill:music" and payload.get("details"):
+            input_hint = "Check the search and save folder in Show Details before contacting YouTube.\n"
         elif action == "skill:communication":
             input_hint = "Review the recipient and full message in Show Details. A draft shares data with the browser and service.\n"
         elif action == "execute_python":

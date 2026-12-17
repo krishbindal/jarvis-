@@ -1,5 +1,9 @@
 """Music execution should not claim success before yt-dlp and mixer evidence."""
 from pathlib import Path
+import os
+import json
+import threading
+from core.command_control import command_scope
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -10,6 +14,42 @@ from skills import music_player as music
 
 
 class MusicExecutionEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.ask = self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
+    def test_refusal_prevents_direct_or_dispatched_music_requests(self):
+        from core.action_registry import execute_action
+        self.ask.return_value = False
+        with tempfile.TemporaryDirectory() as folder, patch.object(music.subprocess, "run") as run:
+            destination = Path(folder) / "absent"
+            for outcome in (music._download_audio("jazz", destination), music.execute("play jazz"),
+                            execute_action("skill:music", "play jazz", {"approved": True})):
+                self.assertEqual(outcome["status"], "approval_required")
+            self.assertFalse(destination.exists())
+            run.assert_not_called()
+        self.assertEqual(self.ask.call_count, 3)
+
+    def test_stop_during_download_discards_file_and_secrets_are_not_inherited(self):
+        stop = threading.Event()
+        def simulate(command, **kwargs):
+            output = Path(command[command.index("-o") + 1].replace("%(ext)s", "mp3"))
+            output.write_bytes(b"staged")
+            self.assertNotIn("EMAIL_PASS", kwargs["env"])
+            self.assertIn("--ignore-config", command)
+            self.assertIn("--no-plugin-dirs", command)
+            stop.set()
+            return SimpleNamespace(returncode=0)
+        with (
+            tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, EMAIL_PASS="private"),
+            patch.object(music.subprocess, "run", side_effect=simulate), command_scope(stop)
+        ):
+            result = music._download_audio("my song", Path(folder), playback=True)
+            self.assertEqual(result["status"], "cancelled")
+            self.assertFalse(list(Path(folder).iterdir()))
+            self.ask.assert_called_once()
+            details = json.loads(self.ask.call_args.args[1].details)
+            self.assertEqual(details, {"Query": "my song", "Save in": str(Path(folder).resolve()), "Playback": True})
+
     def test_downloader_nonzero_return_never_claims_success(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(music.subprocess, "run", return_value=SimpleNamespace(returncode=1)) as process:
