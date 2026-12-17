@@ -15,7 +15,7 @@ from typing import Dict, List, NamedTuple, Optional
 
 from core.app_names import resolve_app
 from core.conversation import is_information_request
-from core.command_patterns import COMMAND_PREFIX, FILLER_PHRASES, transfer_request
+from core.command_patterns import COMMAND_PREFIX, FILLER_PHRASES, message_request, transfer_request
 
 
 # --------------------------------------------------------─
@@ -156,6 +156,8 @@ def split_multi_step(text: str, *, preserve_case: bool = False) -> List[str]:
             elif quote is None:
                 quote = value
         elif quote is None:
+            if message_request(text[start:]):
+                break
             if is_information_request(text[start:token.start()]):
                 break  # The rest belongs to the question, including mentioned actions.
             if value.strip().lower() == "and" and text[start:token.start()].lower().endswith("go ahead"):
@@ -166,7 +168,8 @@ def split_multi_step(text: str, *, preserve_case: bool = False) -> List[str]:
     result = []
     for part in parts:
         part = part.strip()
-        cleaned = part if literal_operand(part) or transfer_request(part) or is_information_request(part) else normalize(part)
+        cleaned = part if (literal_operand(part) or transfer_request(part)
+                           or message_request(part) or is_information_request(part)) else normalize(part)
         if cleaned:
             result.append(part if preserve_case else cleaned)
     return result

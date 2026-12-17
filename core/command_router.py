@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC
-from core.command_patterns import transfer_request
+from core.command_patterns import message_request, transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
 from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
@@ -204,6 +204,8 @@ def _match_file_command(normalized: str) -> Dict | None:
 def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> dict | None:
     """Bind a concrete answer without reinterpreting the answer as command syntax."""
     value = reply.strip()
+    if not answer_only and message_request(value):
+        return None
     if operation == "explain":
         # An answer to "which topic?" is data, including short app names.
         # Explicit commands at normal input length can start a new interaction.
@@ -320,6 +322,9 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         if words in _GREETINGS:
             return _build("chat", normalized, "Greeting")
         return _build("ai_chat", normalized, "Answering the question")
+
+    if message_request(normalized):
+        return _build("skill:communication", normalized, "Review the recipient and message")
 
     from config import LOG_COMMAND_TEXT
     if LOG_COMMAND_TEXT:
@@ -496,12 +501,14 @@ def route_command(text: str, *, context: ContextState | None = None) -> Dict | L
     if cached is not None:
         return cached
 
+    steps = split_multi_step(text)
+    if any(message_request(step) for step in steps):
+        routes = [route_step(step, current_app) for step in steps]
+        return routes[0] if len(routes) == 1 else routes
+
     from config import LOG_COMMAND_TEXT
     if LOG_COMMAND_TEXT:
         logger.input(text)
-
-    # Phase 5: Multi-step splitting
-    steps = split_multi_step(text)
 
     if len(steps) <= 1:
         # Single command
