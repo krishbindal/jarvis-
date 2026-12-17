@@ -7,6 +7,9 @@ from skills import communication_skill as skill
 
 
 class CommunicationEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def _credentials(self):
         return (
             patch.object(skill.config, "EMAIL_USER", "sender@example.com"),

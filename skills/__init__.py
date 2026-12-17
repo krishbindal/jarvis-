@@ -91,7 +91,11 @@ def match_skill(text: str) -> Optional[Dict[str, Any]]:
 
 # These built-ins request context-specific approval at the point of use.
 # Any replacement callable goes through the normal plugin prompt.
-_GUARDED_MODULES = {"automation": "skills.automation_agent", "system_agent": "skills.system_agent"}
+_GUARDED_MODULES = {
+    "automation": "skills.automation_agent",
+    "system_agent": "skills.system_agent",
+    "communication": "skills.communication_skill",
+}
 
 
 def execute_skill(skill_name: str, target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:

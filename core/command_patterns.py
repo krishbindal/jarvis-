@@ -33,3 +33,23 @@ def transfer_request(text: str) -> tuple[str, str] | None:
     if match:
         return "convert_to_" + match["format"].lower(), match["path"]
     return None
+
+
+# A communication body consumes the remainder of its command. Embedded
+# connectors and action verbs belong to the recipient, never to the planner.
+_CONTACT = r"([+\w][\w .+'-]{0,79}?)"
+MESSAGE_PATTERNS = [
+    COMMAND_PREFIX + r"(?:send\s+)?(?:an\s+)?email\s+to\s+([\w.+-]+@[\w.-]+\.\w+)\s+(?:saying|content|message)\s+([\s\S]+)$",
+    COMMAND_PREFIX + r"(?:send\s+)?(?:a\s+)?whatsapp\s+(?:message\s+)?(?:to\s+)?" + _CONTACT
+    + r"\s+(?:saying|content|message)\s+([\s\S]+)$",
+    COMMAND_PREFIX + r"(?:message|text|tell)\s+" + _CONTACT + r"\s+(?:saying|that|message)\s+([\s\S]+)$",
+    COMMAND_PREFIX + r"whatsapp\s+(\+[0-9]{8,15})\s+([\s\S]+)$",
+]
+
+
+def message_request(text: str) -> tuple[str, str, str] | None:
+    for index, pattern in enumerate(MESSAGE_PATTERNS):
+        match = re.fullmatch(pattern, text.strip(), re.I)
+        if match:
+            return ("email" if index == 0 else "whatsapp"), match[1], match[2].strip()
+    return None

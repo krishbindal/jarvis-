@@ -305,6 +305,7 @@ class JarvisApp:
     def _process_command_threaded(self, payload: dict) -> None:
         """Internal worker for actual command execution."""
         interaction_steps = []
+        private_message = False
         final_result = None
         interaction_done = False
         start = time.monotonic()
@@ -351,7 +352,6 @@ class JarvisApp:
         try:
             raw_text = payload.get("text", "")
             text = raw_text.lower().strip() if raw_text else ""
-            self._context.set_intent(raw_text)
             self._context.set_task(True)
 
             # Check if this command is conversational/chat or quick before immediate_ack
@@ -363,7 +363,10 @@ class JarvisApp:
                 answer = target_reply(pending_operation, raw_text, answer_only=bool(payload.get("voice_reply_only")))
             route_result = answer or route_command(raw_text, context=self._context)
             routed = route_result if isinstance(route_result, list) else [route_result]
-            use_router = answer is not None or any(
+            private_message = any(step.get("action") == "skill:communication" for step in routed)
+            display_text = "Communication request" if private_message else raw_text
+            self._context.set_intent(display_text)
+            use_router = private_message or answer is not None or any(
                 (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
                 or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element", "download_file", "download_video",
@@ -381,20 +384,20 @@ class JarvisApp:
                 self._interactions.set_quick(True)
 
             if raw_text:
-                self._interactions.immediate_ack(raw_text)
+                self._interactions.immediate_ack(display_text)
                 # NOTE: stream_thinking removed here — it was starting a background
                 # LLM narration that competed with actual TTS responses from
                 # automation/agent/action flows, causing Jarvis to "not talk back".
                 # The immediate_ack above is sufficient for perceived responsiveness.
 
             # -- [INPUT] --------------------------------------
-            if config.LOG_COMMAND_TEXT:
+            if config.LOG_COMMAND_TEXT and not private_message:
                 logger.info("[INPUT] source=%s text=%r", source, text)
             else:
                 logger.info("[INPUT] source=%s chars=%d", source, len(text))
 
             # Signal overlay: thinking
-            self._events.emit("overlay_state", {"state": "thinking", "text": text[:40]})
+            self._events.emit("overlay_state", {"state": "thinking", "text": display_text[:40]})
 
             # -- [AUTOMATION] Universal planner/executor ----
             if command_cancelled():
@@ -506,7 +509,7 @@ class JarvisApp:
             extra = result.get("extra", {})
 
             if action not in ("noop", "clarify"):
-                self._interactions.narrate_action(action, target)
+                self._interactions.narrate_action(action, "" if private_message else target)
                 logger.info("[ACTION] Executing: %s target_chars=%d", action, len(str(target)))
                 if command_cancelled():
                     outcome = cancelled_result()
@@ -514,6 +517,8 @@ class JarvisApp:
                     outcome = self._execute_tool_step(action, target)
                 else:
                     outcome = execute_action(action, target, extra)
+                if private_message:
+                    result["target"] = target = ""
                 exec_result = normalize_executor_result(outcome, action)
                 result["exec_result"] = exec_result
                 result["success"] = exec_result.get("success") is True
@@ -574,7 +579,8 @@ class JarvisApp:
             elapsed = time.monotonic() - start
             logger.info("[PERF] Command processed in %.3fs", elapsed)
             try:
-                save_interaction(payload.get("text", ""), interaction_steps, final_result or {}, source=source)
+                if not private_message:
+                    save_interaction(payload.get("text", ""), interaction_steps, final_result or {}, source=source)
             except Exception as exc:
                 logger.error("[ERROR] Memory persistence failed: %s", exc)
             self._context.set_task(False)
@@ -583,7 +589,7 @@ class JarvisApp:
             try:
                 user_text = payload.get("text", "")
                 ai_msg = (final_result or {}).get("message", "")
-                if user_text and source in ("text", "voice"):
+                if not private_message and user_text and source in ("text", "voice"):
                     learn_from_interaction(user_text, ai_msg)
             except Exception:
                 pass
@@ -722,6 +728,8 @@ class JarvisApp:
             else:
                 outcome = execute_action(action, target, extra, previous_result=previous)
 
+            if action == "skill:communication":
+                target = ""
             outcome = normalize_executor_result(outcome, action)
             result_step = {
                 "action": action,
@@ -822,7 +830,7 @@ class JarvisApp:
             interaction_steps = [
                 {
                     "action": step.get("action", ""),
-                    "target": "" if step.get("action") == "execute_python" else step.get("target", ""),
+                    "target": "" if step.get("action") in {"execute_python", "skill:communication"} else step.get("target", ""),
                     "status": execution.get("status"),
                     "message": execution.get("message"),
                     "success": execution.get("success") is True,

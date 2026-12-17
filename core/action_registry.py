@@ -334,7 +334,7 @@ def execute_action(
 
     # Do not log complete Python scripts (they may contain credentials).
     from config import LOG_COMMAND_TEXT
-    if action == "execute_python" or not LOG_COMMAND_TEXT:
+    if action in {"execute_python", "skill:communication"} or not LOG_COMMAND_TEXT:
         display_target = f"<{len(str(target))} characters; private>"
     else:
         display_target = str(target)[:160]
