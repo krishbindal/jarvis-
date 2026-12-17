@@ -54,7 +54,18 @@ class McpLifecycleTests(unittest.TestCase):
                 tool_id = "mcp:echo:echo"
                 self.assertIn(tool_id, hub.get_available_tools())
                 self.assertIsInstance(hub.get_available_tools()[tool_id]["input_schema"], dict)
-                result = hub.call_tool(tool_id, {"text": "hello MCP"})
+                arguments = {"text": "hello MCP"}
+                self.assertEqual(hub.call_tool(tool_id, arguments)["status"], "approval_required")
+
+                def approve(action, preview):
+                    self.assertEqual(action, tool_id)
+                    self.assertIn("hello MCP", preview.details)
+                    arguments["text"] = "changed"
+                    return True
+
+                with patch("core.action_policy.ActionApprovalManager.request", side_effect=approve) as request:
+                    result = hub.call_tool(tool_id, arguments)
+                    request.assert_called_once()
                 self.assertTrue(result["success"], result)
                 self.assertIn("hello MCP", str(result["output"]))
             finally:

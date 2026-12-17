@@ -5,6 +5,7 @@ import asyncio
 from concurrent.futures import Future, TimeoutError as FutureTimeout
 import json
 import os
+import re
 import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -19,6 +20,8 @@ except Exception as exc:  # noqa: BLE001
     _MCP_AVAILABLE = False
     _MCP_ERROR = exc
 
+from core.command_control import cancelled_result, command_cancelled
+from core.tool_consent import approved_json
 from utils.logger import get_logger
 
 logger = get_logger("jarvis.mcp")
@@ -172,18 +175,32 @@ class MCPHub:
         logger.info("[MCP] Server '%s' offers %d tools", name, len(discovered))
 
     def get_available_tools(self) -> Dict[str, Any]:
-        return dict(self._tools)
+        return {key: dict(value) for key, value in self._tools.items()}
 
     def call_tool(self, tool_id: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(tool_id, str) or not re.fullmatch(r"mcp:[A-Za-z0-9_.-]{1,128}:[A-Za-z0-9_.-]{1,128}", tool_id):
+            return {"success": False, "error": "Invalid MCP tool identifier"}
         tool = self._tools.get(tool_id)
         if tool is None:
             return {"success": False, "error": f"Unknown MCP tool: {tool_id}"}
-        client = self._sessions.get(tool["server"])
+        server, name = tool["server"], tool["original_name"]
+        if tool_id != f"mcp:{server}:{name}":
+            return {"success": False, "error": "Inconsistent MCP tool identifier"}
+        client = self._sessions.get(server)
         if client is None or self._stopped:
             return {"success": False, "error": "MCP server disconnected"}
-        future = asyncio.run_coroutine_threadsafe(
-            client.call_tool(tool["original_name"], arguments), self._loop
-        )
+        body = approved_json(tool_id, tool_id, arguments)
+        if isinstance(body, dict):
+            return body
+        # Never hold the lifecycle lock while waiting for the user or server.
+        with self._lifecycle_lock:
+            if command_cancelled():
+                return cancelled_result()
+            if self._stopped or self._sessions.get(server) is not client or self._tools.get(tool_id) is not tool:
+                return {"success": False, "error": "MCP tool disconnected during confirmation"}
+            future = asyncio.run_coroutine_threadsafe(
+                client.call_tool(name, json.loads(body)), self._loop
+            )
         try:
             result = future.result(timeout=30)
             return {
@@ -194,8 +211,8 @@ class MCPHub:
             future.cancel()
             return {"success": False, "error": "MCP tool exceeded 30-second timeout"}
         except Exception as exc:
-            logger.error("[MCP] Tool %s failed: %s", tool_id, exc)
-            return {"success": False, "error": str(exc)}
+            logger.error("[MCP] Tool %s failed (%s)", tool_id, type(exc).__name__)
+            return {"success": False, "error": "MCP call failed. Completion is unknown."}
 
     def stop(self) -> bool:
         with self._lifecycle_lock:

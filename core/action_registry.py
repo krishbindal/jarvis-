@@ -21,7 +21,7 @@ from typing import Any, Dict, Optional
 from skills import execute_skill
 from executor.system_executor import _native_open
 
-from core.mcp_hub import get_mcp_hub
+from core.mcp_hub import MCPHub, NoopMCPHub, get_mcp_hub
 from brain.screen_observation import describe_current_screen
 from core.action_policy import check_action
 from core.app_names import app_operand
@@ -319,8 +319,11 @@ def execute_action(
     previous_result: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Execute a routed action with plugin system support and fallback logic."""
-    extra = extra or {}
-    
+    if extra is None:
+        extra = {}
+    elif not isinstance(extra, dict):
+        return {"success": False, "status": "invalid_payload", "message": "Action parameters must be an object."}
+
     # Normalize only app names. Never rewrite Python, paths, URLs or messages:
     # '=' and punctuation can be legitimate user input.
     if action in ("open_app", "kill_process") and isinstance(target, str):
@@ -347,14 +350,19 @@ def execute_action(
     # These executors ask at the point of use, including direct calls.
     if action in _GUARDED_SYSTEM_HANDLERS and ACTION_REGISTRY.get(action) is _GUARDED_SYSTEM_HANDLERS[action]:
         return _safe_exec(_GUARDED_SYSTEM_HANDLERS[action], target)
+    if action == "trigger_n8n" and ACTION_REGISTRY.get(action) is trigger_workflow:
+        return _safe_exec(trigger_workflow, target, extra)
+    if action.startswith("mcp:"):
+        handler = get_mcp_hub().call_tool
+        if getattr(handler, "__func__", None) not in (MCPHub.call_tool, NoopMCPHub.call_tool):
+            denied = check_action(action, target)
+            if denied is not None:
+                return denied
+        return _safe_exec(handler, action, extra)
     if action not in {"capture_screen", "click_element", "get_ui_tree"} and not action.startswith("skill:"):
         denied = check_action(action, target)
         if denied is not None:
             return denied
-
-    if action.startswith("mcp:"):
-        hub = get_mcp_hub()
-        return _safe_exec(hub.call_tool, action, extra)
 
     # -- 1.5 Skill Handlers (Phase 16) ----------------------─
     if action.startswith("skill:"):
@@ -376,8 +384,5 @@ def execute_action(
     if action == "search_file":
         return _safe_exec(func, target, extra.get("root_path", ""))
     if action == "trigger_n8n":
-        data = dict(extra)
-        if previous_result and "previous_output" not in data:
-            data["previous_output"] = previous_result.get("output", previous_result)
-        return _safe_exec(func, target or action, data)
+        return _safe_exec(func, target, extra)
     return _safe_exec(func, target)

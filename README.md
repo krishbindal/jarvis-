@@ -181,6 +181,8 @@ The local n8n notification server remains disabled until `N8N_NOTIFY_TOKEN` is s
 
 The desktop UI asks for explicit **Yes/No confirmation** before sensitive filesystem changes, dynamic skills, MCP calls, code execution, webhook delivery, screen capture, process/power commands, and automation click/type/download steps. Each approval is tied to a single pending action; an LLM cannot authorize itself by putting `"approved": true` in a command's extra fields.
 
+For n8n and MCP, use **Show Details** to inspect the full JSON before approving. The dialog identifies the webhook origin or MCP server and tool. Webhook paths and query strings can contain secrets, so check those in your local configuration. Requests are limited to 16 KiB of compact UTF-8 JSON and 32 nesting levels. Automatic forwarding of the preceding tool result to n8n has been removed. Include the intended data explicitly in the request. A Stop after dispatch cannot recall data or reverse a remote action.
+
 File approvals show the resolved source and final destination. If a file changes during approval, review it and issue a fresh command. Stop during a staged copy prevents publication at the final cancellation check. These checks cannot eliminate every race with other programs.
 
 Closing an application by name can affect **all matching instances**. Save your work before approving. Windows receives a normal close request without forced termination or child-process selection. An app can decline or prompt you to save. A timeout leaves the outcome unknown.
