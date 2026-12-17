@@ -6,13 +6,16 @@ require an existing browser tab fail clearly instead of acting on about:blank.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict
 from urllib.parse import quote_plus
 
 import webbrowser
 
+from core.command_control import command_cancelled, cancelled_result
 from core.target_safety import inspect_open_target
+from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -42,6 +45,35 @@ def _valid_url(text: str) -> str | None:
     return url if allowed else None
 
 
+def _same_page(actual: str, expected: str) -> bool:
+    # Browsers add a trailing slash to bare origins only.
+    return actual == expected or ("/" not in expected.split("://", 1)[1] and actual == expected + "/")
+
+
+def _read_page(page, url):
+    """Fetch one approved document without scripts, secondary requests or redirects."""
+    def route_document(route):
+        request = route.request
+        if (command_cancelled() or request.resource_type != "document" or request.method != "GET"
+                or request.frame != page.main_frame or not _same_page(request.url, url)):
+            route.abort()
+            return
+        response = route.fetch(max_redirects=0, timeout=15000)
+        try:
+            if 300 <= response.status < 400:
+                route.fulfill(status=409, body="Redirect refused")
+            else:
+                route.fulfill(response=response)
+        finally:
+            response.dispose()
+
+    # A later registration runs first. Put the one permitted document above
+    # a permanent deny rule so even refreshes and embedded frames are blocked.
+    page.route("**/*", lambda route: route.abort())
+    page.route("**/*", route_document, times=1)
+    return page.goto(url, wait_until="domcontentloaded", timeout=15000)
+
+
 def _run_browser_task(task_type: str, query: str) -> Dict[str, Any]:
     """Report only observed browser acceptance or newly fetched page content."""
     if task_type in {"scroll", "click_first", "extract"}:
@@ -58,6 +90,10 @@ def _run_browser_task(task_type: str, query: str) -> Dict[str, Any]:
         url = _valid_url(query)
         if not url:
             return {"success": False, "status": "invalid_url", "message": "Provide a valid http(s) URL or hostname."}
+        denied = check_action("skill:browser", ApprovalPreview(
+            "Open URL in the default browser", json.dumps({"url": url}, ensure_ascii=True)))
+        if denied is not None:
+            return denied
         try:
             accepted = webbrowser.open(url)
         except (OSError, ValueError) as exc:
@@ -87,6 +123,13 @@ def _run_browser_task(task_type: str, query: str) -> Dict[str, Any]:
     else:
         return {"success": False, "status": "unsupported", "message": "Unsupported browser task."}
 
+    details = {"url": url}
+    if task_type == "search":
+        details["query"] = query.strip()
+    denied = check_action("skill:browser", ApprovalPreview(
+        f"Start a temporary browser for {task_type}", json.dumps(details, ensure_ascii=True, indent=2)))
+    if denied is not None:
+        return denied
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -100,16 +143,28 @@ def _run_browser_task(task_type: str, query: str) -> Dict[str, Any]:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             try:
-                page = browser.new_page()
-                response = page.goto(url, wait_until="domcontentloaded", timeout=15000)
-                if response is None or response.status >= 400:
+                if command_cancelled():
+                    return cancelled_result()
+                if task_type == "read":
+                    page = browser.new_page(java_script_enabled=False, service_workers="block", accept_downloads=False)
+                    response = _read_page(page, url)
+                else:
+                    page = browser.new_page()
+                    response = page.goto(url, wait_until="domcontentloaded", timeout=15000)
+                if response is None or not 200 <= response.status < 300:
                     return {
                         "success": False,
                         "status": "fetch_failed",
                         "message": "No successful HTTP response was observed; no content was verified.",
                     }
                 if task_type == "read":
+                    if not _same_page(page.url, url):
+                        return {"success": False, "status": "destination_changed",
+                                "message": "The page location changed. No excerpt was attributed to the original URL."}
                     text = (page.inner_text("body") or "").strip()
+                    if not _same_page(page.url, url):
+                        return {"success": False, "status": "destination_changed",
+                                "message": "Page changed during extraction."}
                     if not text:
                         return {"success": False, "status": "empty_page", "message": "No readable page text was observed."}
                     excerpt = text[:_MAX_TEXT]

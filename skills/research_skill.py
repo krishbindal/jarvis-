@@ -28,6 +28,8 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         }
     researcher = DeepResearchAgent(event_bus=EventBus())
     report = researcher.perform_research(topic.strip())
+    if researcher.denial is not None:
+        return researcher.denial
     if researcher.source_count == 0:
         return {
             "success": False,

@@ -6,11 +6,13 @@ It never fabricates references or asks an LLM to pretend it accessed pages.
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
+from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -89,10 +91,12 @@ class DeepResearchAgent:
     def __init__(self, event_bus):
         self._events = event_bus
         self.source_count = 0
+        self.denial = None
 
     def perform_research(self, topic: str, max_steps: int = 3) -> str:
         """Return source-linked excerpts, not invented research findings."""
         self.source_count = 0
+        self.denial = None
         topic = topic.strip() if isinstance(topic, str) else ""
         if not topic or len(topic) > 300:
             return "No verified research performed. Provide a topic of 1–300 characters."
@@ -101,6 +105,11 @@ class DeepResearchAgent:
             limit = max(1, min(_MAX_RESULTS, int(max_steps)))
         except (TypeError, ValueError, OverflowError):
             limit = 3
+        preview = ApprovalPreview("Send research topic to English Wikipedia", json.dumps(
+            {"endpoint": _API, "topic": topic, "maximum_sources": limit}, indent=2, ensure_ascii=True))
+        self.denial = check_action("skill:deep_research", preview)
+        if self.denial is not None:
+            return self.denial["message"]
         try:
             sources = _article_sources(topic, limit)
         except (requests.RequestException, ValueError, TypeError) as exc:

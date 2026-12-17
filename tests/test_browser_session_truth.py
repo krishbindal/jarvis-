@@ -8,6 +8,9 @@ from skills import browser_agent as agent
 
 
 class BrowserReliabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.ask = self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_existing_tab_actions_never_launch_a_fake_blank_page(self):
         for operation in ("scroll", "click_first", "extract"):
             with self.subTest(operation=operation):

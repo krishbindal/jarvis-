@@ -93,6 +93,10 @@ def match_skill(text: str) -> Optional[Dict[str, Any]]:
 # These built-ins request context-specific approval at the point of use.
 # Any replacement callable goes through the normal plugin prompt.
 _GUARDED_MODULES = {
+    "deep_research": "skills.research_skill",
+    "browser": "skills.browser_agent",
+    "instagram": "skills.instagram_skill",
+    "reminder": "skills.reminder",
     "forge": "skills.forge_skill",
     "genesis": "skills.genesis_agent",
     "automation": "skills.automation_agent",
