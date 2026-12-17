@@ -4,9 +4,11 @@ from __future__ import annotations
 import os
 import re
 import webbrowser
+import json
 from typing import Any, Dict
 from urllib.parse import quote
 
+from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +34,7 @@ def _parse_username(value: str) -> str | None:
     text = text.removeprefix("@")
     if not text:
         return ""
-    if _USERNAME.fullmatch(text) is None:
+    if _USERNAME.fullmatch(text) is None or text in {".", ".."}:
         return None
     return text
 
@@ -50,6 +52,11 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         }
 
     uri = "instagram://" if not username else "instagram://user?username=" + quote(username, safe="")
+    url = "https://www.instagram.com/" + (quote(username, safe="") + "/" if username else "")
+    denied = check_action("skill:instagram", ApprovalPreview(
+        "Open Instagram with browser fallback", json.dumps({"app": uri, "browser": url}, indent=2)))
+    if denied is not None:
+        return denied
     if hasattr(os, "startfile"):
         try:
             os.startfile(uri)
@@ -61,7 +68,9 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         except (OSError, ValueError):
             logger.info("[INSTAGRAM] Native launch unavailable; using browser fallback")
 
-    url = "https://www.instagram.com/" + (quote(username, safe="") + "/" if username else "")
+    from core.command_control import command_cancelled, cancelled_result
+    if command_cancelled():
+        return cancelled_result()
     try:
         accepted = webbrowser.open(url)
     except (OSError, ValueError):

@@ -6,6 +6,9 @@ from skills import reminder
 
 
 class ReminderLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.ask = self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def tearDown(self):
         reminder.cancel_all_reminders()
 

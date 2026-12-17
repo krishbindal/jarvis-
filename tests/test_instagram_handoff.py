@@ -6,6 +6,9 @@ from skills import instagram_skill as skill
 
 
 class InstagramLaunchTests(unittest.TestCase):
+    def setUp(self):
+        self.ask = self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_command_prefix_is_not_part_of_username(self):
         self.assertEqual(skill._parse_username("open instagram for @example.user"), "example.user")
         self.assertEqual(skill._parse_username("instagram"), "")

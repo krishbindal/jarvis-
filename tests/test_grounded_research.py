@@ -7,6 +7,9 @@ from skills import research_skill
 
 
 class WikipediaSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.ask = self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_retrieved_excerpts_are_attributed_and_limited(self):
         reply = MagicMock(status_code=200)
         reply.json.return_value = {

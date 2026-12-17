@@ -148,6 +148,7 @@ class VoiceListener:
         self._audio_queue = queue.Queue(maxsize=32)
         self._audio_worker: Optional[threading.Thread] = None
         self._dropped_frames = 0
+        self._input_overflows = 0
         
         if self._event_bus:
             self._event_bus.subscribe("jarvis_wake", self._on_jarvis_wake)
@@ -341,6 +342,8 @@ class VoiceListener:
 
     def _callback(self, indata, frames, time_info, status):
         """Queue a short audio frame; ML and event handlers run on a worker."""
+        if status and getattr(status, "input_overflow", False):
+            self._input_overflows += 1
         try:
             self._audio_queue.put_nowait((self._generation, bytes(indata)))
         except queue.Full:

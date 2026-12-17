@@ -85,7 +85,7 @@ The UI opens immediately. To wait for a double clap, use `python main.py --wait-
 - Background screenshots, clipboard monitoring, file sorting, autonomy, and MCP subprocesses are disabled by default. Opt in only when you understand the data accessed.
 - Cloud audio STT is off by default even if an API key exists; it requires JARVIS_ALLOW_CLOUD_STT=1. Vision and clipboard cloud sharing also require separate opt-ins.
 - Model-generated code execution is disabled unless **both** `JARVIS_ALLOW_CODE_EXECUTION=1` and `JARVIS_ALLOW_MODEL_CODE_EXECUTION=1`. This is NOT a security sandbox; generated scripts still have your OS user permissions.
-- Generated skill proposals are disabled by default (`JARVIS_ENABLE_SKILL_GENERATION=0`). If enabled, proposed Python is written only to `data/generated_skills_pending` for human review; it is never loaded automatically.
+- Generated skill proposals are disabled by default (`JARVIS_ENABLE_SKILL_GENERATION=0`). If enabled, review the outbound model prompt and then approve the returned source separately. Drafts stay in `data/generated_skills_pending/*.py.pending` for manual review. JARVIS never imports them automatically.
 - Per-action UI confirmations are implemented for identified high-impact paths; more comprehensive capability enforcement and a proven emergency stop across subprocesses remain tracked in issue #17. Do not give Jarvis administrator privileges.
 
 ## What the automated tests actually check
@@ -258,7 +258,7 @@ The old `diagnostics/reports/setup_report.json` was removed because its machine-
 
 ### Browser skill limitations and verified outcomes
 
-The browser skill does **not** attach to your existing Chrome/Edge tabs. `scroll this page`, `open first result` and `extract from current page` now return an explicit **unavailable** status instead of opening a fresh blank tab and falsely claiming success. To read content, supply an explicit URL (for example, `read this page https://example.com/article`). Playwright opens a temporary headless browser, observes HTTP response and visible text, and closes the browser.
+The browser skill does **not** attach to your existing Chrome/Edge tabs. `scroll this page`, `open first result` and `extract from current page` now return an explicit **unavailable** status instead of opening a fresh blank tab and falsely claiming success. To read content, supply an explicit URL (for example, `read this page https://example.com/article`). Review the destination before navigation. For page reads, Playwright requests one approved document in a temporary browser with scripts, redirects and secondary requests blocked. Supply the final URL. JavaScript-only pages may have no readable content. Run `python -m scripts.evaluate_browser_consent` to check the behavior against a local server.
 
 `go to example.com` requests an operating-system/browser handoff only; it does not prove the page loaded. Google searching reports only the headings actually observed on the result page, URL-encodes the query and does **not** claim that headings verify the underlying links or facts. Playwright Chromium must be installed for content fetching. A full persisted-browser session controller remains an open feature, not a completed capability.
 
