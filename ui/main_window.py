@@ -206,6 +206,7 @@ class JarvisWindow(QMainWindow):
             ("Cloud speech output", config.ALLOW_CLOUD_TTS),
             ("Cloud screen", config.ALLOW_CLOUD_VISION),
             ("Cloud clipboard approval", config.ENABLE_CLIPBOARD_MONITOR and config.ALLOW_CLOUD_CLIPBOARD),
+            ("Local webcam photos", config.ALLOW_LOCAL_CAMERA),
             ("Local clipboard memory", config.ENABLE_CLIPBOARD_MONITOR and config.REMEMBER_CLIPBOARD),
         )
         self.privacy_label = QLabel(

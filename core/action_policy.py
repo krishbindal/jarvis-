@@ -25,7 +25,7 @@ CONFIRM_ACTIONS = frozenset({
     "delete_file", "move_file", "copy_file", "rename_file", "create_folder",
     "download_file", "download_video", "convert_to_mp3", "convert_to_pdf",
     "trigger_n8n", "power_state", "kill_process", "execute_python",
-    "open_executable", "share_clipboard",
+    "open_executable", "share_clipboard", "capture_photo",
     "get_ui_tree", "click_element", "capture_screen", "automation:click", "automation:type", "automation:press_key",
     "automation:download",
 })
@@ -105,7 +105,7 @@ class ActionApprovalManager:
             target = {"File": target}
         if isinstance(target, ApprovalPreview):
             summary, details = target.summary, target.details
-        elif (action in {"download_file", "download_video", "convert_to_mp3", "convert_to_pdf",
+        elif (action in {"capture_photo", "download_file", "download_video", "convert_to_mp3", "convert_to_pdf",
                          "open_executable", "copy_file", "move_file", "rename_file", "create_folder", "delete_file",
                        "automation:click", "automation:type", "automation:press_key", "share_clipboard", "click_element", "get_ui_tree"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):

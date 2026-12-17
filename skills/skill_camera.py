@@ -1,59 +1,77 @@
-"""
-JARVIS-X Phase 31: Physical Vision (Camera Skill)
-Local webcam capture powered by OpenCV.
-"""
-
+"""Optional local-only still capture with explicit permission and no overwrite."""
 from __future__ import annotations
 
+from pathlib import Path, PureWindowsPath
 import os
-import time
-from pathlib import Path
-from utils.logger import get_logger
+import re
+import tempfile
+from uuid import uuid4
 
-logger = get_logger("SKILL_CAMERA")
+import config
+from core.action_policy import check_action
+from core.command_control import cancelled_result, command_cancelled
 
-def capture_photo(filename: str = None) -> dict:
-    """Captures a photo from the primary webcam and saves it to memory."""
+
+def capture_photo(filename: str | None = None) -> dict:
+    if not config.ALLOW_LOCAL_CAMERA:
+        return {"success": False, "status": "disabled", "message": "Local webcam capture is disabled."}
+    if filename is None:
+        filename = f"capture_{uuid4().hex}.jpg"
+    if (not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}\.jpe?g", filename, re.I)
+            or PureWindowsPath(filename).is_reserved()):
+        return {"success": False, "status": "invalid_name", "message": "Use a plain JPEG filename."}
+
     try:
-        import cv2
-        
-        # Initialize camera
-        cap = cv2.VideoCapture(0)
-        if not cap.isOpened():
-             return {"success": False, "message": "Could not access the camera (0)"}
-        
-        # Allow settling time
-        time.sleep(1)
-        
-        ret, frame = cap.read()
-        if not ret:
-            cap.release()
-            return {"success": False, "message": "Failed to capture image from camera."}
-        
-        # Save logic
-        save_dir = Path("assets/memory/captures")
-        save_dir.mkdir(parents=True, exist_ok=True)
-        
-        if not filename:
-            filename = f"capture_{int(time.time())}.jpg"
-        
-        save_path = save_dir / filename
-        cv2.imwrite(str(save_path), frame)
-        
-        # Release resources
-        cap.release()
-        
-        logger.info(f"[CAMERA] Photo captured and saved: {save_path.name}")
-        return {
-            "success": True, 
-            "message": f"Photo saved to {save_path.name}",
-            "path": str(save_path)
-        }
-        
-    except Exception as e:
-        logger.error(f"[CAMERA] Failure: {e}")
-        return {"success": False, "message": str(e)}
+        # Keep private photos outside the working tree. Resolve and display the
+        # physical destination before opening the device or creating folders.
+        directory = (Path.home() / "Pictures" / "JARVIS").resolve()
+        target = directory / filename
+        if target.exists() or target.is_symlink():
+            return {"success": False, "status": "exists", "message": "Choose a new photo name."}
+        denied = check_action("capture_photo", {"Camera": "Default camera (0)", "Save as": str(target)})
+        if denied is not None:
+            return denied
+        if directory.resolve() != directory:
+            return {"success": False, "status": "target_changed", "message": "The photo directory changed."}
 
-if __name__ == "__main__":
-    # Test
-    print(capture_photo("test_capture.jpg"))
+        import cv2
+        if command_cancelled():
+            return cancelled_result()
+        camera = cv2.VideoCapture(0)
+        try:
+            if not camera.isOpened():
+                return {"success": False, "status": "unavailable", "message": "Default camera unavailable."}
+            if command_cancelled():
+                return cancelled_result()
+            ok, frame = camera.read()
+            if not ok or frame is None:
+                return {"success": False, "status": "no_frame", "message": "Camera returned no frame."}
+        finally:
+            camera.release()
+
+        if command_cancelled():
+            return cancelled_result()
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=directory, prefix=".jarvis-photo-") as temp:
+            staged = Path(temp) / "capture.jpg"
+            if not cv2.imwrite(str(staged), frame) or staged.is_symlink():
+                return {"success": False, "status": "write_failed", "message": "Could not encode photo."}
+            from PIL import Image
+            with Image.open(staged) as image:
+                if image.format != "JPEG":
+                    return {"success": False, "status": "invalid_image", "message": "Expected JPEG output."}
+                image.load()
+            staged.chmod(0o600)
+            if command_cancelled():
+                return cancelled_result()
+            if directory.resolve() != directory:
+                return {"success": False, "status": "target_changed", "message": "The photo directory changed."}
+            os.link(staged, target)
+        return {"success": True, "status": "file_created", "message": "Saved one local JPEG.", "path": str(target)}
+    except FileExistsError:
+        return {"success": False, "status": "exists", "message": "Choose a new photo name."}
+    except ImportError:
+        return {"success": False, "status": "dependency_missing", "message": "Install OpenCV and Pillow for local photos."}
+    except Exception:
+        # Driver-specific exceptions may contain local device or path details.
+        return {"success": False, "status": "capture_failed", "message": "Camera capture or file verification failed."}
