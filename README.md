@@ -183,6 +183,8 @@ The local n8n notification server remains disabled until `N8N_NOTIFY_TOKEN` is s
 
 The desktop UI asks for explicit **Yes/No confirmation** before sensitive filesystem changes, dynamic skills, MCP calls, code execution, webhook delivery, screen capture, process/power commands, and automation click/type/download steps. Each approval is tied to a single pending action; an LLM cannot authorize itself by putting `"approved": true` in a command's extra fields.
 
+The optional local camera helper requires `JARVIS_ALLOW_LOCAL_CAMERA=1`, OpenCV and a fresh approval for each image. It saves a single JPEG in the resolved `Pictures/JARVIS` folder under your home directory. Check whether your system syncs that folder to cloud storage. The optional Word helper needs Microsoft Word and `docx2pdf`. It checks the file allow-list, requests permission to open the DOCX in Word and refuses existing PDF destinations. These helpers are callable utilities. They do not add new voice commands.
+
 **Maintenance** only offers individual deletion of JARVIS partial downloads older than 24 hours. Use `run system cleanup` to review up to ten matching files in the configured, allowed download folder. The mechanic skips links and directories and stops on refusal. It no longer sweeps system temp folders or accepts process IDs. Use `close <app name>` for a separately confirmed close request.
 
 **Music** requests confirmation before sending the search to YouTube. Check the query, save folder and playback setting under **Show Details**. Downloads use a temporary folder, filtered subprocess environment and the configured size limit. Stop during transfer can take until the downloader returns or times out.
