@@ -85,7 +85,7 @@ The UI opens immediately. To wait for a double clap, use `python main.py --wait-
 - Background screenshots, clipboard monitoring, file sorting, autonomy, and MCP subprocesses are disabled by default. Opt in only when you understand the data accessed.
 - Cloud audio STT is off by default even if an API key exists; it requires JARVIS_ALLOW_CLOUD_STT=1. Vision and clipboard cloud sharing also require separate opt-ins.
 - Model-generated code execution is disabled unless **both** `JARVIS_ALLOW_CODE_EXECUTION=1` and `JARVIS_ALLOW_MODEL_CODE_EXECUTION=1`. This is NOT a security sandbox; generated scripts still have your OS user permissions.
-- Generated skill proposals are disabled by default (`JARVIS_ENABLE_SKILL_GENERATION=0`). If enabled, proposed Python is written only to `data/generated_skills_pending` for human review; it is never loaded automatically.
+- Generated skill proposals are disabled by default (`JARVIS_ENABLE_SKILL_GENERATION=0`). If enabled, review the outbound model prompt and then approve the returned source separately. Drafts stay in `data/generated_skills_pending/*.py.pending` for manual review. JARVIS never imports them automatically.
 - Per-action UI confirmations are implemented for identified high-impact paths; more comprehensive capability enforcement and a proven emergency stop across subprocesses remain tracked in issue #17. Do not give Jarvis administrator privileges.
 
 ## What the automated tests actually check
