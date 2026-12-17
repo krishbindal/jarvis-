@@ -430,3 +430,27 @@ python -m scripts.evaluate_desktop_lifecycle --cycles 10
 ```
 
 For native verification on Windows, use disposable fixtures and a local recording service. Test No, timeout, Stop and window close before accepting a request. Check that no rejected request reaches the recorder. Compare approved JSON with the recorded body and verify the resolved recipient in the dialog. Confirm that refusing the second Python prompt leaves the interpreter unstarted. Existing credential, audio and installation checks remain open.
+
+### Live service checks with disposable data
+
+[Linux results at 0e7d1da](evaluations/live-services-0e7d1da.json) cover actual loopback protocols with scripted approval decisions. The mail sink accepted one synthetic message over authenticated STARTTLS. The approved MCP read returned the generated file contents. The denied n8n request produced no executions, then the approved request produced exactly one successful execution in the isolated database. An HTTP acknowledgment alone would not establish that result. The fixture uses Webhook and Edit Fields. It does not need an n8n Python task runner.
+
+Run the harness as a **standalone process**. It temporarily replaces the approval subscriber, test service addresses and certificate trust in that process. It uses temporary directories for the local server state. The servers run with your OS permissions. Supply only trusted package directories. Do not run from a session with JARVIS already running.
+
+The tested setup used Linux, Python 3.12, the project dependencies including MCP, OpenSSL, Node 24, aiosmtpd 1.4.6, @modelcontextprotocol/server-filesystem 2.4.3 and n8n 2.50.15. These are optional test dependencies. The n8n npm installation alone can need several GiB of free space. In an isolated test environment, install the following and run from the repository root.
+
+```sh
+export PYGAME_HIDE_SUPPORT_PROMPT=1
+python -m pip install aiosmtpd==1.4.6
+services="$(mktemp -d)"
+npm install --prefix "$services" --legacy-peer-deps --ignore-scripts --no-audit --no-fund \
+  @modelcontextprotocol/server-filesystem@2.4.3 n8n@2.50.15
+npm rebuild --prefix "$services" sqlite3
+python -m scripts.evaluate_loopback_services live.json --smtp \
+  --filesystem "$services/node_modules/@modelcontextprotocol/server-filesystem" \
+  --n8n "$services/node_modules/n8n"
+```
+
+Select individual services by omitting flags. The harness fails if the observed behavior differs from the expected denial, acceptance, content or execution count. The separate public download check fetched Python.org's robots.txt in a temporary directory, then compared the new file with a separate curl fetch. This public file can change.
+
+These checks do not verify external mailbox delivery, a personal n8n installation, cloud AI accounts or production data. The local SMTP test uses a temporary self-signed certificate and an in-memory recipient with no forwarding.

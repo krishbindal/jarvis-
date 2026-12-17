@@ -1,0 +1,64 @@
+{
+    "id": "JarvisLocalCheck",
+    "name": "Jarvis isolated verification",
+    "active": false,
+    "nodes": [
+        {
+            "id": "12a93f10-24e5-45b2-8528-c294e2c2cf8e",
+            "name": "Receive",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "webhookId": "c33c04bb-4346-4913-a006-f602d1a0cef8",
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "jarvis-proof",
+                "responseMode": "lastNode",
+                "options": {}
+            },
+            "position": [
+                -250,
+                0
+            ]
+        },
+        {
+            "id": "443d10a4-fbf0-4a7b-84b4-f5cf05f85a52",
+            "name": "Inspect",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "1b97a943-c8e9-4d19-9656-8065a47d0f44",
+                            "name": "received",
+                            "value": "={{ $json.body.data.probe }}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "position": [
+                0,
+                0
+            ]
+        }
+    ],
+    "connections": {
+        "Receive": {
+            "main": [
+                [
+                    {
+                        "node": "Inspect",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "saveDataSuccessExecution": "all"
+    }
+}
