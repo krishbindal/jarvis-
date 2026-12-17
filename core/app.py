@@ -853,7 +853,7 @@ class JarvisApp:
 
     def _execute_step(self, step: dict, previous_result: Optional[dict] = None) -> dict:
         action = step.get("action", "")
-        target = step.get("target", "") or (previous_result or {}).get("output", "")
+        target = step.get("target", "")
         extra = step.get("extra", {})
         if not action:
             return {"success": False, "status": "error", "message": "Missing action"}

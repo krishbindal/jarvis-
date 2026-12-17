@@ -4,14 +4,16 @@ from __future__ import annotations
 import json
 from typing import Any, Dict
 
+from urllib.parse import urlsplit
+
 import requests
 
 import config
+from core.tool_consent import approved_json
 from core.webhook_safety import validate_webhook_url
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
-_MAX_REQUEST_BYTES = 16 * 1024
 _MAX_RESPONSE_BYTES = 16 * 1024
 _ACCEPTED = {200, 201, 202, 204}
 _REDIRECTS = {301, 302, 303, 307, 308}
@@ -19,28 +21,36 @@ _REDIRECTS = {301, 302, 303, 307, 308}
 
 def trigger_workflow(action: str, data: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """Submit to the configured endpoint; never claim the workflow finished."""
-    url = getattr(config, "N8N_WEBHOOK_URL", "")
-    problem = validate_webhook_url(url)
-    if problem:
-        return {"success": False, "status": "not_configured", "message": problem}
-
     if not isinstance(action, str) or not action.strip() or len(action) > 200 or any(c in action for c in "\x00\r\n"):
         return {"success": False, "status": "invalid_action", "message": "A valid workflow action of 1–200 characters is required."}
     if data is None:
         data = {}
     if not isinstance(data, dict):
         return {"success": False, "status": "invalid_payload", "message": "Workflow data must be an object."}
-    payload = {"action": action.strip(), "data": data}
+    return submit_webhook({"action": action.strip(), "data": data})
+
+
+def submit_webhook(payload: dict) -> Dict[str, Any]:
+    """Shared guarded transport for the command and workflow wire formats."""
+    url = getattr(config, "N8N_WEBHOOK_URL", "")
+    problem = validate_webhook_url(url)
+    if problem:
+        return {"success": False, "status": "not_configured", "message": problem}
+
     try:
-        encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
-    except (TypeError, ValueError):
-        return {"success": False, "status": "invalid_payload", "message": "Workflow data could not be encoded as JSON."}
-    if len(encoded.encode("utf-8")) > _MAX_REQUEST_BYTES:
-        return {"success": False, "status": "too_large", "message": "Workflow payload exceeds the allowed request size."}
+        # Display the origin requests will contact. Webhook paths and query
+        # strings often contain bearer secrets and stay out of the dialog.
+        endpoint = requests.Request("POST", url).prepare().url
+        parts = urlsplit(endpoint)
+    except (requests.RequestException, ValueError):
+        return {"success": False, "status": "not_configured", "message": "Invalid webhook URL."}
+    body = approved_json("trigger_n8n", f"{parts.scheme}://{parts.netloc}", payload)
+    if isinstance(body, dict):
+        return body
 
     try:
         with requests.post(
-            url, json=payload, timeout=(3, 10),
+            endpoint, data=body, headers={"Content-Type": "application/json"}, timeout=(3, 10),
             allow_redirects=False, stream=True,
         ) as response:
             status_code = response.status_code
@@ -81,8 +91,9 @@ def trigger_workflow(action: str, data: Dict[str, Any] | None = None) -> Dict[st
             if raw and "application/json" in response.headers.get("Content-Type", "").lower():
                 try:
                     body = json.loads(raw.decode("utf-8"))
-                except (ValueError, UnicodeDecodeError):
-                    body = None
+                except (ValueError, RecursionError):
+                    return {"success": False, "status": "invalid_response",
+                            "message": "Webhook returned unreadable JSON. Workflow status is unknown."}
                 if isinstance(body, dict):
                     flag = body.get("status", "")
                     if body.get("success") is False or (

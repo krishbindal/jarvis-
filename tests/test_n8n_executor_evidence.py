@@ -32,6 +32,9 @@ class FakeResponse:
 
 
 class N8nExecutorTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_no_configured_webhook_never_calls_network(self):
         with (
             patch.object(n8n.config, "N8N_WEBHOOK_URL", ""),

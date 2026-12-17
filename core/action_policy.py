@@ -39,6 +39,13 @@ def needs_approval(action: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class ApprovalPreview:
+    """Local dialog text prepared by a trusted executor."""
+    summary: str
+    details: str
+
+
 @dataclass
 class _Pending:
     deadline: float
@@ -96,7 +103,9 @@ class ActionApprovalManager:
         details = ""
         if action == "open_executable" and isinstance(target, str):
             target = {"File": target}
-        if (action in {"open_executable", "copy_file", "move_file", "rename_file", "create_folder", "delete_file",
+        if isinstance(target, ApprovalPreview):
+            summary, details = target.summary, target.details
+        elif (action in {"open_executable", "copy_file", "move_file", "rename_file", "create_folder", "delete_file",
                        "automation:click", "automation:type", "automation:press_key", "share_clipboard", "click_element", "get_ui_tree"}
                 and isinstance(target, dict) and all(isinstance(value, str) for value in target.values())):
             previews = []

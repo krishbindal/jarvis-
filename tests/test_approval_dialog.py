@@ -56,6 +56,28 @@ class ApprovalDialogTests(unittest.TestCase):
         self.wait_for(lambda: bool(self.window._approval_boxes))
         return next(iter(self.window._approval_boxes.values()))
 
+    def test_webhook_dialog_shows_exact_outgoing_data_and_hides_url_secrets(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+        from executor import n8n_executor
+        from tests.test_n8n_executor_evidence import FakeResponse
+
+        text = "untrusted\n" + "x" * 400 + "end"
+        with patch.object(n8n_executor.config, "N8N_WEBHOOK_URL", "https://example.org/private-path"), patch.object(
+            n8n_executor.requests, "post", return_value=FakeResponse(202)
+        ) as post:
+            for index, choice in enumerate((QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes), 1):
+                box = self.request(lambda: execute_action("trigger_n8n", "news", {"query": text}))
+                self.assertIn("https://example.org", box.text())
+                self.assertNotIn("private-path", box.text() + box.detailedText())
+                self.assertIn(json.dumps(text), box.detailedText())
+                post.assert_not_called()
+                box.button(choice).click()
+                self.wait_for(lambda: len(self.decisions) == index)
+            self.assertEqual([r["success"] for r in self.decisions], [False, True])
+            post.assert_called_once()
+            self.assertEqual(json.loads(post.call_args.kwargs["data"])["data"], {"query": text})
+
     def test_clipboard_dialog_previews_exact_excerpt_before_upload(self):
         from PySide6.QtWidgets import QMessageBox
         from triggers import clipboard_monitor as clipboard
