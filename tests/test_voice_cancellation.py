@@ -47,6 +47,25 @@ class VoiceCancellationTests(unittest.TestCase):
         self.assertEqual([c["text"] for c in self.commands],
                          ["stop", "cancel", "abort", "stop", "stop everything", "kill task"])
 
+    def test_close_single_word_stop_bypasses_cloud_and_interrupts_once(self):
+        self.speak({"alternatives": [{"text": "stock", "confidence": 101},
+                                    {"text": "stop", "confidence": 99}]})
+        self.upload.assert_not_called()
+        self.assertEqual(self.commands, [{"text": "stop", "source": "voice"}])
+        self.assertEqual(self.interrupts, [True])
+
+    def test_wider_stop_margin_does_not_rewrite_actions_replies_or_weak_matches(self):
+        for best, alternate, gap, answering in (
+            ("stock", "stop", 2.01, False), ("stock", "stop", 2, True),
+            ("stock", "cancel", 2, False), ("stock", "open calculator", 1, False),
+            ("stop music", "stop", 2, False), ("stock here", "stop", 2, False),
+            ("stock", "stop everything", 2, False), ("stock", "stop", -1, False),
+        ):
+            with self.subTest(best=best, alternate=alternate, gap=gap, answering=answering):
+                result = {"alternatives": [{"text": best, "confidence": 9},
+                                           {"text": alternate, "confidence": 9 - gap}]}
+                self.assertEqual(voice._offline_result(result, answering=answering), best)
+
     def test_late_provider_ignored_after_wake_stop_shutdown_or_new_local_control(self):
         for event in ("new wake", "interrupt_autonomy", "cancel", "system_shutdown"):
             with self.subTest(event=event):

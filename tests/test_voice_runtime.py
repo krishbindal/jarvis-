@@ -31,6 +31,33 @@ class VoiceRuntimeTests(unittest.TestCase):
         listener.rec.AcceptWaveform.return_value = False
         return listener
 
+    def test_decoder_recycled_only_between_captures_with_same_model(self):
+        listener = self._listener()
+        old = listener.rec
+        listener.model = object()
+        with patch("voice.voice_input.KaldiRecognizer") as factory:
+            for _ in range(64):
+                listener._reset_recognizer()
+            factory.assert_not_called()
+            listener._on_jarvis_wake({"source": "app_internal"})
+            factory.assert_called_once_with(listener.model, 16000)
+            self.assertIs(listener.rec, factory.return_value)
+            listener.rec.SetMaxAlternatives.assert_called_once_with(4)
+            listener.rec.Reset.assert_called_once()
+            self.assertEqual(old.Reset.call_count, 64)
+            self.assertEqual(listener._captures_since_refresh, 1)
+
+    def test_failed_refresh_keeps_previous_decoder_usable(self):
+        listener = self._listener()
+        old = listener.rec
+        listener.model = object()
+        listener._captures_since_refresh = 64
+        with patch("voice.voice_input.KaldiRecognizer", side_effect=RuntimeError):
+            listener._on_jarvis_wake({"source": "app_internal"})
+        self.assertIs(listener.rec, old)
+        old.Reset.assert_called_once()
+        self.assertTrue(listener._listening_for_command)
+
     def test_talk_resets_timeout_after_long_idle(self):
         listener = self._listener()
         with patch("voice.voice_input.time.time", return_value=200.0):

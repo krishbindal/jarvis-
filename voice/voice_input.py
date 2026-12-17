@@ -81,15 +81,15 @@ def _command_like(text):
     return len(words) > 2 or any(word.strip(".,!?") in COMMAND_KEYWORDS for word in words)
 
 
-def _close_alternatives(options):
+def _close_alternatives(options, max_gap=1):
     score = options[0].get("confidence")
     for option in options[1:4]:
         other = option.get("confidence")
-        if type(score) in (float, int) and type(other) in (float, int) and 0 <= score - other <= 1:
+        if type(score) in (float, int) and type(other) in (float, int) and 0 <= score - other <= max_gap:
             yield option.get("text", "")
 
 
-def _offline_result(result):
+def _offline_result(result, *, answering=False):
     """Only a close, standalone control can override a short non-command.
 
     Vosk n-best confidence values are ranking scores, not probabilities.
@@ -106,6 +106,12 @@ def _offline_result(result):
         word = _control(candidate)
         if word in ("cancel", "abort", "stop", "quiet"):
             return word
+    # A single unbound non-command may be a clipped Stop. Only the exact
+    # interrupt can be rescued here, never an action or an answer to a prompt.
+    if not answering and len(text.split()) == 1:
+        for candidate in _close_alternatives(options, max_gap=2):
+            if candidate.strip().casefold() == "stop":
+                return "stop"
     return text
 
 
@@ -152,7 +158,8 @@ class VoiceListener:
         # Load Vosk Model once
         self.model = None
         self.rec = None
-        
+        self._captures_since_refresh = 0
+
         if Model is None:
             logger.error("Vosk dependency missing; cannot initialize VoiceListener.")
             return
@@ -282,6 +289,19 @@ class VoiceListener:
             self._audio_buffer = io.BytesIO()
             self._publish_state()
 
+    def _reset_recognizer(self):
+        """Recycle decoder state between utterances while keeping the model loaded."""
+        if self.model is not None and self._captures_since_refresh >= 64:
+            try:
+                fresh = KaldiRecognizer(self.model, 16000)
+                fresh.SetMaxAlternatives(4)
+                self.rec = fresh
+            except Exception as exc:
+                logger.warning("[VOICE] Decoder refresh unavailable (%s)", type(exc).__name__)
+            self._captures_since_refresh = 0
+        self.rec.Reset()
+        self._captures_since_refresh += 1
+
     def _on_jarvis_wake(self, payload: Optional[dict] = None):
         """Start one capture. A second wake cannot replace a pending answer."""
         payload = payload or {}
@@ -300,8 +320,7 @@ class VoiceListener:
             self._voice_reply_to = self._pending_question() if self._pending_question else None
             self._silence_start_ts = now
             self._audio_buffer = io.BytesIO()
-            if self.rec:
-                self.rec.Reset()
+            self._reset_recognizer()
             self._listening_for_command = True
             self._publish_state()
 
@@ -428,7 +447,7 @@ class VoiceListener:
         note_terms = []
         try:
             result = json.loads(raw)
-            offline_text = _offline_result(result)
+            offline_text = _offline_result(result, answering=reply_number is not None)
             if notes_query(offline_text) and result.get("alternatives"):
                 note_terms = [term for option in _close_alternatives(result["alternatives"])
                               if (term := notes_query(option))]
