@@ -370,7 +370,8 @@ class JarvisApp:
                 (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
                 or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element", "download_file", "download_video",
-                                   "convert_to_mp3", "convert_to_pdf", "trigger_n8n", "skill:system_agent"}
+                                   "convert_to_mp3", "convert_to_pdf", "trigger_n8n", "skill:system_agent",
+                                   "skill:system_mechanic", "skill:music"}
                 for step in routed
             )
             is_quick = not is_conversational_cmd and (

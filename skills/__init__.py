@@ -94,6 +94,8 @@ def match_skill(text: str) -> Optional[Dict[str, Any]]:
 _GUARDED_MODULES = {
     "automation": "skills.automation_agent",
     "system_agent": "skills.system_agent",
+    "system_mechanic": "skills.system_mechanic",
+    "music": "skills.music_player",
     "communication": "skills.communication_skill",
 }
 
