@@ -15,6 +15,7 @@ from typing import Dict, List, NamedTuple, Optional
 
 from core.app_names import resolve_app
 from core.conversation import is_information_request
+from core.command_patterns import COMMAND_PREFIX, FILLER_PHRASES, transfer_request
 
 
 # --------------------------------------------------------─
@@ -22,14 +23,6 @@ from core.conversation import is_information_request
 # --------------------------------------------------------─
 
 _STOP_WORDS = ("please", "jarvis", "hey jarvis", "okay jarvis", "ok jarvis")
-
-_FILLER_PHRASES = (
-    "can you ", "could you ", "would you ", "will you ",
-    "i want you to ", "i need you to ", "i'd like you to ",
-    "please ", "now ", "just ", "go ahead and ",
-    "for me ", "kindly ", "try to ", "i want to ",
-    "let's ", "let me ", "help me ",
-)
 
 def normalize(text: str) -> str:
     """Normalize a raw command string: lowercase, strip fillers, collapse whitespace."""
@@ -44,7 +37,7 @@ def normalize(text: str) -> str:
     while changed:
         changed = False
         cleaned = re.sub(r"\s+", " ", cleaned).strip()  # collapse between iterations
-        for filler in _FILLER_PHRASES:
+        for filler in FILLER_PHRASES:
             if cleaned.startswith(filler):
                 cleaned = cleaned[len(filler):]
                 changed = True
@@ -55,9 +48,8 @@ def normalize(text: str) -> str:
 
 
 _COMMAND_TOKEN = re.compile(r"""["']|\s+(?:and then|and also|after that|then|also|and|next)\s+""", re.I)
-_LEADING_FILLERS = "|".join(re.escape(phrase.strip()) for phrase in _FILLER_PHRASES)
 _OPERAND_PREFIX = re.compile(
-    rf"^(?:(?:(?:hey |ok |okay )?jarvis[,!]?|{_LEADING_FILLERS})\s+)*"
+    COMMAND_PREFIX +
     r"(?P<verb>click|press|type|paste|enter|insert|open|launch|start|visit|navigate to|go to|take me to)\s+(?P<value>.+)$", re.I | re.S
 )
 
@@ -174,7 +166,7 @@ def split_multi_step(text: str, *, preserve_case: bool = False) -> List[str]:
     result = []
     for part in parts:
         part = part.strip()
-        cleaned = part if literal_operand(part) or is_information_request(part) else normalize(part)
+        cleaned = part if literal_operand(part) or transfer_request(part) or is_information_request(part) else normalize(part)
         if cleaned:
             result.append(part if preserve_case else cleaned)
     return result

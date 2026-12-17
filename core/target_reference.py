@@ -8,6 +8,8 @@ from core.target_safety import inspect_open_target
 
 
 TARGET_QUESTIONS = {
+    "download_file": "Which full HTTP or HTTPS file address should I download?",
+    "download_video": "Which full YouTube URL should I download?",
     "close": "Which application should I close?",
     "open": "Which application, file or URL should I open?",
     "type": "What exact text should I type (in quotes to preserve punctuation)?",

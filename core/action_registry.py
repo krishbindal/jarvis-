@@ -296,6 +296,8 @@ _GUARDED_HANDLERS = {
     "create_folder": create_folder, "delete_file": delete_file, "copy_file": copy_file,
     "move_file": move_file, "rename_file": rename_file, "kill_process": kill_process,
     "power_state": power_state, "execute_python": run_python_code,
+    "download_file": download_file, "download_video": download_video,
+    "convert_to_mp3": convert_to_mp3, "convert_to_pdf": convert_to_pdf,
 }
 
 

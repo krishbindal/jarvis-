@@ -28,6 +28,9 @@ class FakeResponse:
 
 
 class DownloadSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_redirect_to_loopback_is_blocked(self):
         redirect = FakeResponse(status_code=302, headers={"Location": "http://127.0.0.1:1234/secrets"})
         with (
