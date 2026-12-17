@@ -454,3 +454,23 @@ python -m scripts.evaluate_loopback_services live.json --smtp \
 Select individual services by omitting flags. The harness fails if the observed behavior differs from the expected denial, acceptance, content or execution count. The separate public download check fetched Python.org's robots.txt in a temporary directory, then compared the new file with a separate curl fetch. This public file can change.
 
 These checks do not verify external mailbox delivery, a personal n8n installation, cloud AI accounts or production data. The local SMTP test uses a temporary self-signed certificate and an in-memory recipient with no forwarding.
+
+### Supervised TALK measurements
+
+With JARVIS closed, use a new filename for each test. First run
+`python -m scripts.evaluate_microphone --check-only device.json`. This checks default
+input support at mono PCM16, 16 kHz. Exit 2 indicates unavailable input or an
+incomplete test. A supported format alone establishes no recognition score.
+
+On the physical test PC, run `python -m scripts.evaluate_microphone --rounds 5 quiet.json`.
+After local consent the microphone stays open until the test ends. Press Enter for
+each trial and speak the displayed phrase after the cue. Repeat with a new output
+file in typical background noise. Record hardware, distance and room conditions
+separately. The six fixed prompts per round use the real TALK listener with a private
+event bus, cloud STT disabled and no tool handlers. The JSON contains counts by
+prompt, missed and unexpected interruptions, missing completions, duplicate events,
+queue drops, PortAudio overflow events and thread shutdown. Audio and recognized
+text are excluded. Exit 1 flags a mismatch, overflow or shutdown problem. Exit 0
+for a completed session requires every expected command and interruption exactly
+once, including silence of the command channel for “quiet”. This measures those
+prompts only. Wake detection, speaker output and hands-free operation need separate tests.
