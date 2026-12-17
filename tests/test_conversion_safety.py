@@ -10,6 +10,9 @@ from executor import conversion_executor as conversion
 
 
 class ConversionSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
+
     def test_ffmpeg_creates_unique_file_while_preserving_existing_output(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

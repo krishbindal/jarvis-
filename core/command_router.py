@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC
-from core.network_spec import NETWORK_SPEC
+from core.command_patterns import transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
 from core.app_names import is_known_app, resolve_app
 from core.command_cache import route_cache
@@ -197,20 +197,6 @@ def _match_file_command(normalized: str) -> Dict | None:
     return None
 
 
-def _match_network_command(normalized: str) -> Dict | None:
-    for spec in NETWORK_SPEC:
-        action = spec.get("action", "")
-        cmd_type = spec.get("type", "network")
-        for phrase in spec.get("phrases", []):
-            m = _phrase_to_regex(phrase).match(normalized)
-            if m:
-                cleaned = {k: _clean(v) for k, v in m.groupdict().items()}
-                target = cleaned.get("url") or cleaned.get("path") or ""
-                return {"action": action, "target": target, "extra": cleaned,
-                        "type": cmd_type, "message": "Processing network request"}
-    return None
-
-
 # -------------------------------------------------
 # SINGLE-STEP ROUTER (internal)
 # -------------------------------------------------
@@ -229,7 +215,10 @@ def target_reply(operation: str, reply: str, *, answer_only: bool = False) -> di
         ):
             return None
         return _build("explain_topic", value, "Explaining the supplied topic")
-    if operation == "type":
+    if operation in {"download_file", "download_video"}:
+        if re.fullmatch(r"https?://\S+", value, re.I):
+            return _build(operation, value, "Checking the supplied download address")
+    elif operation == "type":
         # Quoting distinguishes literal data (including commands and punctuation)
         # from cancellation or a new instruction. A declarative reply is also explicit.
         if len(value) > 2 and value[0] in {'"', "'"} and value[-1] == value[0]:
@@ -274,6 +263,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
 
     if current_app:
         current_app = resolve_app(current_app)
+    transfer = transfer_request(normalized)
+    if transfer:
+        action, target = transfer
+        if not target:
+            return _clarify_target(action)
+        return _build(action, target, "Checking the supplied file or address")
     operand = literal_operand(normalized)
     if operand:
         if operand.action == "click_element":
@@ -360,11 +355,6 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
     file_cmd = _match_file_command(normalized)
     if file_cmd:
         return file_cmd
-
-    # -- 3. Network-spec (JSON patterns) -----------------------
-    net_cmd = _match_network_command(normalized)
-    if net_cmd:
-        return net_cmd
 
     # -- 4. n8n workflows --------------------------------------
     if normalized.startswith("send to telegram"):

@@ -7,11 +7,10 @@ from typing import Any, Dict, List, Optional
 
 from automation.plan import AutomationPlan, AutomationStep
 from executor import agent_tools
-from executor.download_executor import download_file, download_video
+from executor.download_executor import is_video_url
 from utils.logger import get_logger
 from core.action_registry import execute_action
 from core.execution_evidence import normalize_executor_result, summarize_execution_results
-from core.action_policy import check_action
 from core.command_control import command_cancelled, cancelled_result
 
 logger = get_logger(__name__)
@@ -64,11 +63,6 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
         res.setdefault("app_used", app_choice)
         return res
 
-    if action == "download":
-        denied = check_action("automation:" + action, target or step.reason)
-        if denied is not None:
-            return denied
-
     if action == "click_element":
         return agent_tools.click_element(target)
 
@@ -89,10 +83,7 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
         return _scroll(amount)
 
     if action == "download":
-        url = target
-        if "youtube.com" in url or "youtu.be" in url:
-            return download_video(url)
-        return download_file(url)
+        return execute_action("download_video" if is_video_url(target) else "download_file", target)
 
     return {"success": False, "status": "error", "message": f"Unsupported action {action}"}
 
