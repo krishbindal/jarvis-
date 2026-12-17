@@ -89,6 +89,11 @@ def match_skill(text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+# These built-ins request context-specific approval at the point of use.
+# Any replacement callable goes through the normal plugin prompt.
+_GUARDED_MODULES = {"automation": "skills.automation_agent", "system_agent": "skills.system_agent"}
+
+
 def execute_skill(skill_name: str, target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:
     """Execute a loaded skill by name."""
     skill = _loaded_skills.get(skill_name)
@@ -99,8 +104,8 @@ def execute_skill(skill_name: str, target: str, extra: Optional[Dict] = None) ->
     # one-time user confirmation; model-provided extras cannot grant approval.
     from core.action_policy import check_action
     handler = skill["execute"]
-    from skills.automation_agent import execute as submit_automation
-    if skill_name != "automation" or handler is not submit_automation:
+    module = sys.modules.get(_GUARDED_MODULES.get(skill_name, ""))
+    if module is None or handler is not getattr(module, "execute", None):
         denied = check_action(f"skill:{skill_name}", target)
         if denied is not None:
             return denied

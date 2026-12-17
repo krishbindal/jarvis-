@@ -56,6 +56,42 @@ class ApprovalDialogTests(unittest.TestCase):
         self.wait_for(lambda: bool(self.window._approval_boxes))
         return next(iter(self.window._approval_boxes.values()))
 
+    def test_generated_python_needs_fresh_source_approval(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+        from skills import system_agent
+
+        source = "# <b>untrusted</b>\n" + "# comment\n" * 30 + "print(42)"
+        with (
+            patch.multiple(system_agent, ALLOW_CODE_EXECUTION=True, ALLOW_MODEL_CODE_EXECUTION=True),
+            patch("config.ALLOW_CODE_EXECUTION", True),
+            patch.object(system_agent, "_generate_code", return_value=source) as provider,
+            patch("subprocess.Popen") as launch,
+        ):
+            first = self.request(lambda: execute_action("skill:system_agent", "calculate"))
+            self.assertIn("calculate", first.detailedText())
+            provider.assert_not_called()
+            first.button(QMessageBox.StandardButton.Yes).click()
+            self.wait_for(lambda: bool(self.window._approval_boxes))
+            second = next(iter(self.window._approval_boxes.values()))
+            self.assertIn("execute_python", second.text())
+            self.assertEqual(second.detailedText(), source)
+            second.button(QMessageBox.StandardButton.No).click()
+            self.wait_for(lambda: self.decisions)
+            self.assertEqual(self.decisions[0]["status"], "approval_required")
+            launch.assert_not_called()
+
+    def test_approved_python_runs_once_with_displayed_text(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+
+        with patch("config.ALLOW_CODE_EXECUTION", True):
+            box = self.request(lambda: execute_action("execute_python", "n = 21\r\nprint(n*2)"))
+            self.assertEqual(box.detailedText(), "n = 21\nprint(n*2)")
+            box.button(QMessageBox.StandardButton.Yes).click()
+            self.wait_for(lambda: self.decisions)
+            self.assertEqual(self.decisions[0]["output"], "42")
+
     def test_webhook_dialog_shows_exact_outgoing_data_and_hides_url_secrets(self):
         from PySide6.QtWidgets import QMessageBox
         from core.action_registry import execute_action

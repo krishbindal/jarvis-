@@ -821,7 +821,7 @@ class JarvisApp:
             interaction_steps = [
                 {
                     "action": step.get("action", ""),
-                    "target": step.get("target", ""),
+                    "target": "" if step.get("action") == "execute_python" else step.get("target", ""),
                     "status": execution.get("status"),
                     "message": execution.get("message"),
                     "success": execution.get("success") is True,
@@ -872,7 +872,7 @@ class JarvisApp:
             steps,
             registered_actions=ACTION_REGISTRY,
             loaded_skills=skill_names,
-            allow_model_code=config.ALLOW_MODEL_CODE_EXECUTION,
+            allow_model_code=config.ALLOW_CODE_EXECUTION and config.ALLOW_MODEL_CODE_EXECUTION,
         )
 
     # --─ Agent Loop (Context-Aware) --------------------------

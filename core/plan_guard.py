@@ -55,7 +55,7 @@ def validate_ai_action_plan(
             return {"error": f"AI step {index} contains an invalid or oversized target."}
         if not target.strip() and action not in NO_TARGET_ACTIONS:
             return {"error": f"AI step {index} is missing a target for {action}."}
-        if action == "execute_python" and not allow_model_code:
+        if action in {"execute_python", "skill:system_agent"} and not allow_model_code:
             return {"error": "AI-generated code execution is not enabled."}
 
         if not isinstance(extra, dict) or any(not isinstance(k, str) for k in extra):
