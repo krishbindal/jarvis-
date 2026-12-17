@@ -4,17 +4,19 @@ from __future__ import annotations
 import itertools
 import re
 import threading
+import json
 from typing import Any, Dict
 
+from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
 SKILL_NAME = "reminder"
 SKILL_DESCRIPTION = "Set reminders such as 'remind me in 5 minutes to check the build'."
 SKILL_PATTERNS = [
-    r"remind\s+me\s+in\s+(\d+)\s*(min|minute|minutes|sec|second|seconds|hour|hours)\s+(?:to\s+)?(.+)",
-    r"set\s+(?:a\s+)?(?:timer|reminder)\s+(?:for\s+)?(\d+)\s*(min|minute|minutes|sec|second|seconds|hour|hours)\s+(?:to\s+)?(.+)",
-    r"(?:timer|alarm)\s+(\d+)\s*(min|minute|minutes|sec|second|seconds|hour|hours)\s*(?:for\s+)?(.+)?",
+    r"remind\s+me\s+in\s+(\d+)\s*(minutes|minute|min|seconds|second|sec|hours|hour)\s+(?:to\s+)?(.+)",
+    r"set\s+(?:a\s+)?(?:timer|reminder)\s+(?:for\s+)?(\d+)\s*(minutes|minute|min|seconds|second|sec|hours|hour)\s+(?:to\s+)?(.+)",
+    r"(?:timer|alarm)\s+(\d+)\s*(minutes|minute|min|seconds|second|sec|hours|hour)\b(?:\s+(?:for\s+)?(.+))?",
 ]
 _MAX_ACTIVE = 128
 _MAX_DELAY_SECONDS = 7 * 24 * 3600
@@ -63,7 +65,10 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     if match is None:
         return {"success": False, "status": "error", "message": "Could not parse the reminder."}
 
-    amount, unit = int(match.group(1)), match.group(2)
+    digits = match.group(1)
+    if len(digits) > 9:
+        return {"success": False, "status": "invalid_reminder", "message": "Timer duration is too large."}
+    amount, unit = int(digits), match.group(2)
     message = (match.group(3) or "Time's up!").strip()
     seconds = _parse_seconds(amount, unit)
     if not (1 <= seconds <= _MAX_DELAY_SECONDS) or len(message) > 500:
@@ -73,6 +78,11 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
             "message": "Reminders must be 1 second to 7 days, with a message up to 500 characters.",
         }
 
+    preview = ApprovalPreview(f"Schedule a spoken and on-screen reminder in {seconds} seconds",
+                              json.dumps({"message": message, "seconds": seconds}, ensure_ascii=True))
+    denied = check_action("skill:reminder", preview)
+    if denied is not None:
+        return denied
     with _LOCK:
         if len(_active_reminders) >= _MAX_ACTIVE:
             return {"success": False, "status": "capacity_reached", "message": "Too many active reminders."}
