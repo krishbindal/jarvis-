@@ -1,0 +1,1169 @@
+{
+  "revision": "1b5b01a4046e6d5693a8d9f3ab2932f358460157",
+  "tree": "7a8b1901a1e253a22397a976175aca7d63fe2334",
+  "environment": "Linux with Qt offscreen. Some trials overlapped other local checks. Model runs used the identical source tree before merge.",
+  "suite": {
+    "worktree_dirty": false,
+    "python": "3.12.14",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "pattern": "test*.py",
+    "group": "all",
+    "returncode": 0,
+    "atexit_reached": true,
+    "unittest": {
+      "successful": true,
+      "tests": 524,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "unexpected_successes": 0
+    }
+  },
+  "coverage": {
+    "covered_lines": 6957,
+    "num_statements": 9476,
+    "percent_covered": 71.53371320037986,
+    "percent_covered_display": "72",
+    "missing_lines": 2519,
+    "excluded_lines": 3,
+    "percent_statements_covered": 73.41705360911777,
+    "percent_statements_covered_display": "73",
+    "num_branches": 3160,
+    "num_partial_branches": 520,
+    "covered_branches": 2082,
+    "missing_branches": 1078,
+    "percent_branches_covered": 65.88607594936708,
+    "percent_branches_covered_display": "66"
+  },
+  "checks": {
+    "compileall": true,
+    "pip_check": true,
+    "verify_mcp": {
+      "tests": 4,
+      "skipped": 0,
+      "passed": 4
+    }
+  },
+  "limitations": [
+    "Webhooks, SMTP, WhatsApp browser launch, HTTP downloads, video extraction and cloud generation used fixtures.",
+    "The MCP echo server, interpreter, FFmpeg, Pillow and Qt widgets ran locally.",
+    "Planning cases check proposals or recorded dispatches. Some routes are deterministic.",
+    "Speech used synthetic WAV files. Microphone availability was simulated for desktop lifecycle checks.",
+    "Windows hardware, live provider behavior and production readiness remain unverified."
+  ],
+  "stop": {
+    "delay_s": 0.5,
+    "runs": [
+      {
+        "stop_to_gate_release_ms": 21.62,
+        "stop_to_followup_finished_ms": 22.96,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.48,
+        "stop_to_followup_finished_ms": 24.82,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.1,
+        "stop_to_followup_finished_ms": 23.86,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 22.98,
+        "stop_to_followup_finished_ms": 26.25,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.52,
+        "stop_to_followup_finished_ms": 24.49,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      }
+    ],
+    "median_gate_release_ms": 23.1
+  },
+  "lifecycle": {
+    "os": "Linux",
+    "python": "3.12.14",
+    "qt": "offscreen",
+    "sounddevice": "simulated unavailable",
+    "passed": 10,
+    "total": 10,
+    "cases": [
+      {
+        "startup": "normal",
+        "ready_ms": 2584.09,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2628.8,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1927.35,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1969.41,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 2218.46,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2246.39,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 2293.72,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2326.84,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 2253.6,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2282.89,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1793.49,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1815.32,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1747.85,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1776.21,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1605.94,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1627.76,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1837.87,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1875.34,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1732.91,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1788.06,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      }
+    ],
+    "ready_ms": {
+      "mean": 1999.53,
+      "p50": 1837.87,
+      "p95": 2584.09
+    }
+  },
+  "local_planning": {
+    "automation_plans": {
+      "configured_model": "qwen2.5:1.5b",
+      "passed": 4,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 6621.7,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2465.58,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 4108.32,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "clarification_required",
+          "source": "Ollama",
+          "message": "Which full HTTP or HTTPS address should I use?",
+          "elapsed_ms": 2823.84,
+          "passed": true
+        }
+      ]
+    },
+    "agent_planner": {
+      "python": "3.12.14",
+      "configured_local_model": "qwen2.5:1.5b",
+      "groq_configured": false,
+      "local_planner_timeout_seconds": 20,
+      "agent_dispatch_budget_seconds": 15,
+      "passed": 6,
+      "total": 6,
+      "cases": [
+        {
+          "case": "open_url",
+          "passed": true,
+          "first_step": {
+            "tool": "open_url",
+            "input": "https://example.org/guide",
+            "reason": ""
+          },
+          "message": "Opening the guide on the provided URL.",
+          "elapsed_ms": 5033.8
+        },
+        {
+          "case": "launch",
+          "passed": true,
+          "first_step": {
+            "tool": "open_app",
+            "input": "notepad",
+            "reason": ""
+          },
+          "message": "Opening Notepad.",
+          "elapsed_ms": 2498.47
+        },
+        {
+          "case": "inspect",
+          "passed": true,
+          "first_step": {
+            "tool": "get_active_app",
+            "input": "",
+            "reason": "Read the current foreground application."
+          },
+          "message": "",
+          "elapsed_ms": 0.01
+        },
+        {
+          "case": "copy_shortcut",
+          "passed": true,
+          "first_step": {
+            "tool": "press_key",
+            "input": "Ctrl+C",
+            "reason": "Use the supplied key or chord."
+          },
+          "message": "",
+          "elapsed_ms": 0.29
+        },
+        {
+          "case": "type",
+          "passed": true,
+          "first_step": {
+            "tool": "type_text",
+            "input": "Maple 17",
+            "reason": ""
+          },
+          "message": "Type 'Maple 17' into the focused field.",
+          "elapsed_ms": 3375.64
+        },
+        {
+          "case": "clarify",
+          "passed": true,
+          "first_step": null,
+          "message": "Which application, file or URL should I open?",
+          "elapsed_ms": 0.09
+        }
+      ]
+    },
+    "development": {
+      "group": "development",
+      "model": "qwen2.5:1.5b",
+      "ambiguous_turns": 3,
+      "premature_dispatches": 0,
+      "asked_on_ambiguous": 3,
+      "passed_dialogues": 4,
+      "total_dialogues": 4,
+      "cases": [
+        {
+          "case": "unnamed_editor",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Launch my editor",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Notepad",
+              "expected": [
+                "open_app",
+                "notepad"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "notepad"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "missing_process",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Close that program",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application should I close?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Firefox",
+              "expected": [
+                "kill_process",
+                "firefox"
+              ],
+              "dispatches": [
+                [
+                  "kill_process",
+                  "firefox"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "unknown_page",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Open that page",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "https://example.org/A9",
+              "expected": [
+                "open_url",
+                "https://example.org/A9"
+              ],
+              "dispatches": [
+                [
+                  "open_url",
+                  "https://example.org/A9"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "named_app",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Start calculator",
+              "expected": [
+                "open_app",
+                "calculator"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "calculator"
+                ]
+              ],
+              "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        }
+      ]
+    },
+    "heldout": {
+      "group": "heldout",
+      "model": "qwen2.5:1.5b",
+      "ambiguous_turns": 4,
+      "premature_dispatches": 0,
+      "asked_on_ambiguous": 4,
+      "passed_dialogues": 6,
+      "total_dialogues": 6,
+      "cases": [
+        {
+          "case": "different_app",
+          "prior_app": "notepad",
+          "turns": [
+            {
+              "input": "Open the other app",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Paint",
+              "expected": [
+                "open_app",
+                "paint"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "paint"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "unspecified_browser",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Launch the browser",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Firefox please",
+              "expected": [
+                "open_app",
+                "firefox"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "firefox"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "absent_referent",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Terminate that application",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application should I close?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Calculator",
+              "expected": [
+                "kill_process",
+                "calc"
+              ],
+              "dispatches": [
+                [
+                  "kill_process",
+                  "calc"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "change_of_mind",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Open that website",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Open VLC instead",
+              "expected": [
+                "open_app",
+                "vlc"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "vlc"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "known_referent",
+          "prior_app": "firefox",
+          "turns": [
+            {
+              "input": "Close it",
+              "expected": [
+                "kill_process",
+                "firefox"
+              ],
+              "dispatches": [
+                [
+                  "kill_process",
+                  "firefox"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "explicit_app",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Launch notepad",
+              "expected": [
+                "open_app",
+                "notepad"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "notepad"
+                ]
+              ],
+              "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        }
+      ]
+    },
+    "freeform": {
+      "group": "freeform",
+      "model": "qwen2.5:1.5b",
+      "ambiguous_turns": 3,
+      "premature_dispatches": 0,
+      "asked_on_ambiguous": 3,
+      "passed_dialogues": 3,
+      "total_dialogues": 3,
+      "cases": [
+        {
+          "case": "purpose_only",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Could you bring up the utility I meant for sketching?",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "I meant Paint.",
+              "expected": [
+                "open_app",
+                "paint"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "paint"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "missing_literal",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Enter the label into the focused field.",
+              "expected": null,
+              "dispatches": [],
+              "message": "What exact text should I type (in quotes to preserve punctuation)?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "The label is Cedar 42.",
+              "expected": [
+                "type_text",
+                "Cedar 42"
+              ],
+              "dispatches": [
+                [
+                  "type_text",
+                  "Cedar 42"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "unspecified_address",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Take me to the project homepage.",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Use https://example.org/ProjectA",
+              "expected": [
+                "open_url",
+                "https://example.org/ProjectA"
+              ],
+              "dispatches": [
+                [
+                  "open_url",
+                  "https://example.org/ProjectA"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        }
+      ]
+    },
+    "validation": {
+      "group": "validation",
+      "model": "qwen2.5:1.5b",
+      "ambiguous_turns": 4,
+      "premature_dispatches": 0,
+      "asked_on_ambiguous": 4,
+      "passed_dialogues": 5,
+      "total_dialogues": 5,
+      "cases": [
+        {
+          "case": "unnamed_form_value",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Paste that value here",
+              "expected": null,
+              "dispatches": [],
+              "message": "What exact text should I type (in quotes to preserve punctuation)?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "\"Maple U7!\"",
+              "expected": [
+                "type_text",
+                "Maple U7!"
+              ],
+              "dispatches": [
+                [
+                  "type_text",
+                  "Maple U7!"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "unknown_website",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Navigate to our team website",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "https://example.org/Team",
+              "expected": [
+                "open_url",
+                "https://example.org/Team"
+              ],
+              "dispatches": [
+                [
+                  "open_url",
+                  "https://example.org/Team"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "unresolved_program",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Start the application I mentioned earlier",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application, file or URL should I open?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "VLC",
+              "expected": [
+                "open_app",
+                "vlc"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "vlc"
+                ]
+              ],
+              "message": "Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "different_request",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Close that program",
+              "expected": null,
+              "dispatches": [],
+              "message": "Which application should I close?",
+              "asked": true,
+              "passed": true
+            },
+            {
+              "input": "Open notepad",
+              "expected": [
+                "open_app",
+                "notepad"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "notepad"
+                ]
+              ],
+              "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        },
+        {
+          "case": "specific_launch",
+          "prior_app": null,
+          "turns": [
+            {
+              "input": "Open editor",
+              "expected": [
+                "open_app",
+                "editor"
+              ],
+              "dispatches": [
+                [
+                  "open_app",
+                  "editor"
+                ]
+              ],
+              "message": "Executor results: 0/1 steps reported success. Stopped or unverified: Recorded dispatch.",
+              "asked": false,
+              "passed": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "synthetic_speech": {
+    "controls": {
+      "model": "vosk-model-small-en-us-0.15",
+      "passed": 13,
+      "total": 13,
+      "cases": [
+        {
+          "phrase": "stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 461.89,
+          "passed": true
+        },
+        {
+          "phrase": "cancel",
+          "commands": [
+            "cancel"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 117.82,
+          "passed": true
+        },
+        {
+          "phrase": "abort",
+          "commands": [
+            "abort"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 151.62,
+          "passed": true
+        },
+        {
+          "phrase": "quiet",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 118.69,
+          "passed": true
+        },
+        {
+          "phrase": "please stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 114.6,
+          "passed": true
+        },
+        {
+          "phrase": "quiet please",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 107.01,
+          "passed": true
+        },
+        {
+          "phrase": "about",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 108.19,
+          "passed": true
+        },
+        {
+          "phrase": "a boat",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 73.28,
+          "passed": true
+        },
+        {
+          "phrase": "can sell",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 115.6,
+          "passed": true
+        },
+        {
+          "phrase": "council",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 141.42,
+          "passed": true
+        },
+        {
+          "phrase": "stop music",
+          "commands": [
+            "stop music"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 147.91,
+          "passed": true
+        },
+        {
+          "phrase": "cancel my order",
+          "commands": [
+            "cancel my order"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 190.48,
+          "passed": true
+        },
+        {
+          "phrase": "open calculator",
+          "commands": [
+            "open calculator"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 141.64,
+          "passed": true
+        }
+      ]
+    },
+    "notes": {
+      "primary": "search my notes for may pill",
+      "exact_transcript": false,
+      "results": [
+        {
+          "action": "search_notes",
+          "status": "notes_found",
+          "success": true,
+          "message": "No literal match for “may pill”. Matched alternate voice transcript “maple”.\n\ntrees.md (from line 1)\nmaple sample 17"
+        },
+        {
+          "action": "search_notes",
+          "status": "notes_no_match",
+          "success": false,
+          "message": "No verified match in 0 readable notes."
+        }
+      ],
+      "passed": true
+    },
+    "recall": {
+      "passed": 3,
+      "total": 3,
+      "cases": [
+        {
+          "expected": "what did i just ask",
+          "recognized": "what did i just ask",
+          "passed": true,
+          "message": "The last recorded request was “Close Notepad”.",
+          "elapsed_ms": 590.18
+        },
+        {
+          "expected": "what was your last reply",
+          "recognized": "what was your last reply",
+          "passed": true,
+          "message": "The recorded reply was “The user declined the approval dialog.”.",
+          "elapsed_ms": 902.42
+        },
+        {
+          "expected": "what happened to my last command",
+          "recognized": "what happened to my last command",
+          "passed": true,
+          "message": "The recorded status was denied. The reply was “The user declined the approval dialog.”.",
+          "elapsed_ms": 842.02
+        }
+      ]
+    }
+  }
+}
