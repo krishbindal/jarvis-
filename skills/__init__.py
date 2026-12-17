@@ -12,6 +12,7 @@ Each skill is a .py file that exposes:
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import re
 import sys
@@ -92,6 +93,8 @@ def match_skill(text: str) -> Optional[Dict[str, Any]]:
 # These built-ins request context-specific approval at the point of use.
 # Any replacement callable goes through the normal plugin prompt.
 _GUARDED_MODULES = {
+    "forge": "skills.forge_skill",
+    "genesis": "skills.genesis_agent",
     "automation": "skills.automation_agent",
     "system_agent": "skills.system_agent",
     "system_mechanic": "skills.system_mechanic",
@@ -108,19 +111,22 @@ def execute_skill(skill_name: str, target: str, extra: Optional[Dict] = None) ->
 
     # Every dynamic skill is a potentially consequential plugin. Require a
     # one-time user confirmation; model-provided extras cannot grant approval.
-    from core.action_policy import check_action
+    from core.tool_consent import approved_json
     handler = skill["execute"]
     module = sys.modules.get(_GUARDED_MODULES.get(skill_name, ""))
     if module is None or handler is not getattr(module, "execute", None):
-        denied = check_action(f"skill:{skill_name}", target)
-        if denied is not None:
-            return denied
+        snapshot = approved_json(f"skill:{skill_name}", f"plugin {skill_name}",
+                                 {"target": target, "extra": {} if extra is None else extra})
+        if isinstance(snapshot, dict):
+            return snapshot
+        payload = json.loads(snapshot)
+        target, extra = payload["target"], payload["extra"]
 
     try:
         return handler(target, {} if extra is None else extra)
     except Exception as e:
-        logger.error("[SKILLS] Execution failed for %s: %s", skill_name, e)
-        return {"success": False, "status": "error", "message": f"Skill error: {e}"}
+        logger.error("[SKILLS] Execution failed for %s (%s)", skill_name, type(e).__name__)
+        return {"success": False, "status": "error", "message": "Skill execution failed."}
 
 
 def list_skills() -> List[Dict[str, str]]:
