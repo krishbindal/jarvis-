@@ -76,7 +76,7 @@ class QtLifecycleTests(unittest.TestCase):
             app.processEvents()
             self.assertFalse(window.isVisible())
             self.assertFalse(any(bus._handlers.values()))
-            self.assertFalse(window._typing_timer.isActive())
+            self.assertNotIn("late", window.console.toPlainText())
             self.assertFalse(overlay._status_reset_timer.isActive())
             self.assertFalse(overlay._proactive_timer.isActive())
         finally:
@@ -85,6 +85,41 @@ class QtLifecycleTests(unittest.TestCase):
             overlay.deleteLater()
             window.deleteLater()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    def test_opaque_dashboard_shows_complete_lines_and_hud_only_when_minimized(self):
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        from ui.application import launch_ui
+        app = QApplication.instance() or QApplication([])
+        bus = EventBus()
+        window, overlay = launch_ui(bus)
+        try:
+            self.assertFalse(window.testAttribute(Qt.WA_TranslucentBackground))
+            self.assertIn("HeroPanel", window.styleSheet())
+            self.assertFalse(overlay.isVisible())
+            window.showMinimized()
+            app.processEvents()
+            self.assertTrue(overlay.isVisible())
+            window.showNormal()
+            app.processEvents()
+            self.assertFalse(overlay.isVisible())
+            self.assertFalse(overlay._timer.isActive())
+            window.command_input.setText("OPEN INSTAGRAM")
+            window._emit_command()
+            bus.emit("cinematic_log", {"text": "[USER] OPEN INSTAGRAM"})
+            bus.emit("command_progress", {"text": "Starting"})
+            bus.emit("command_result", {"success": True, "status": "browser_open_requested",
+                                        "message": "Check the tab."})
+            self.assertEqual(window.status_label.text(), "BROWSER REQUEST SENT")
+            self.assertEqual(window.console.toPlainText().splitlines(), [
+                "USR > OPEN INSTAGRAM", "[STATUS] Starting",
+                "JARVIS [BROWSER_OPEN_REQUESTED] > Check the tab."])
+        finally:
+            overlay.close()
+            window.close()
+            overlay.deleteLater()
+            window.deleteLater()
 
     def test_windows_unregister_handlers_and_stop_all_timers(self):
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -115,7 +150,6 @@ class QtLifecycleTests(unittest.TestCase):
         self.assertFalse(overlay._timer.isActive())
         self.assertFalse(overlay._status_reset_timer.isActive())
         self.assertFalse(overlay._proactive_timer.isActive())
-        self.assertFalse(window._typing_timer.isActive())
         self.assertFalse(window.hud._timer.isActive())
         self.assertFalse(window.hud._stats_timer.isActive())
         self.assertEqual(len(bus._handlers.get("command_result", [])), 0)

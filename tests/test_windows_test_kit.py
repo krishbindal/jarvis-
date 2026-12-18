@@ -39,6 +39,7 @@ class TestHardwareKit(unittest.TestCase):
         self.assertNotIn("private", env.values())
         self.assertEqual(env["JARVIS_ALLOW_CLOUD_STT"], "0")
         self.assertEqual(env["PYTHON_DOTENV_DISABLED"], "1")
+        self.assertEqual(env["WAKE_MODEL_NAME"], "")
         self.assertNotIn("JARVIS_ENABLE_AUTONOMY", env)
 
     def test_sources_are_present_and_exclude_state(self):
@@ -46,7 +47,8 @@ class TestHardwareKit(unittest.TestCase):
         paths = list(kit.sources(root))
         self.assertIn(Path("core/app.py"), paths)
         self.assertIn(Path("scripts/evaluate_microphone.py"), paths)
-        self.assertTrue(all((root / p).is_file() and p.suffix == ".py" for p in paths))
+        self.assertEqual([p for p in paths if p.suffix != ".py"], [Path("ui/styles.qss")])
+        self.assertTrue(all((root / p).is_file() for p in paths))
         self.assertFalse(any(p.parts[0] == "data" for p in paths))
 
     def test_corrupt_model_blocked_before_extraction(self):
@@ -106,3 +108,65 @@ class TestHardwareKit(unittest.TestCase):
             result = json.loads(output.read_text())
             self.assertTrue(result["threads_joined"])
             self.assertEqual(result["passed"], passed)
+
+    def test_confirm_accepts_explicit_answers_only(self):
+        for reply, expected in (("yes", True), (" Yes ", True), ("YES", True), ("y", True),
+                                ("no", False), ("N", False), ("", None)):
+            with self.subTest(reply=reply), patch("builtins.input", return_value=reply):
+                self.assertIs(kit.confirm("Start?"), expected)
+        with patch("builtins.input", side_effect=["yes please", "yesterday", "no"]) as ask:
+            self.assertFalse(kit.confirm("Start?"))
+            self.assertEqual(ask.call_count, 3)
+
+    def test_decline_never_launches_or_writes_files(self):
+        for reply in ("no", ""):
+            with patch("builtins.input", return_value=reply), patch.object(kit.subprocess, "Popen") as start:
+                self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results"), 0)
+                start.assert_not_called()
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_lowercase_yes_starts_real_child_and_detects_clean_close(self):
+        (self.root / "main.py").write_text(
+            "from pathlib import Path\nPath('started').touch()\nprint('Entering UI loop...')\n")
+        with patch("builtins.input", return_value="yes"):
+            self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results"), 0)
+        self.assertTrue((self.root / "started").exists())
+        self.assertFalse((self.root / "Results").exists())
+
+    def test_update_executes_new_code_in_existing_working_directory(self):
+        source = self.root / "Update folder"
+        source.mkdir()
+        (self.root / "main.py").write_text("raise SystemExit(5)")
+        (source / "main.py").write_text(
+            "from pathlib import Path\nPath('updated').touch()\nprint('Entering UI loop...')\n")
+        with patch("builtins.input", return_value="yes"):
+            self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results", source=source), 0)
+        self.assertTrue((self.root / "updated").exists())
+
+    def test_windows_uses_visible_platform_and_installed_voice_model(self):
+        with (patch.object(kit.sys, "platform", "win32"),
+              patch.dict(os.environ, {"QT_QPA_PLATFORM": "offscreen", "QT_PLUGIN_PATH": "other"}),
+              patch.object(kit.subprocess, "Popen") as start,
+              patch("builtins.input", return_value="yes")):
+            child = start.return_value.__enter__.return_value
+            child.stdout = ["Entering UI loop..."]
+            child.wait.return_value = 0
+            self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results"), 0)
+        env = start.call_args.kwargs["env"]
+        self.assertEqual(env["QT_QPA_PLATFORM"], "windows")
+        self.assertNotIn("QT_PLUGIN_PATH", env)
+        self.assertEqual(env["VOICE_MODEL_PATH"], str(self.root / "voice/model"))
+
+    def test_failed_dashboard_produces_redacted_report_even_on_silent_exit(self):
+        results = self.root / "Results"
+        for text, code, issue in (("port 9999 is in use", 1, "port_busy"),
+                                  ("QApplication created.", 2, "unexpected_exit"),
+                                  ("", 0, "startup_unconfirmed")):
+            (self.root / "main.py").write_text(f"print('private value {text}')\nraise SystemExit({code})\n")
+            with patch("builtins.input", return_value="Yes"):
+                self.assertEqual(kit.launch_dashboard(self.root, results), 1)
+            saved = sorted(results.glob("startup-*.json"))[-1].read_text()
+            self.assertNotIn("private", saved)
+            self.assertEqual(json.loads(saved)["issue"], issue)
+            self.assertEqual(json.loads(saved)["exit_code"], code)
+        self.assertEqual(len(list(results.glob("startup-*.json"))), 3)

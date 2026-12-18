@@ -536,6 +536,11 @@ def open_app(target: str) -> Dict:
                 "message": "System handler accepted the launch request.", "output": target}
     target_lower = target.lower()
 
+    # Windows may accept instagram: and show a Store prompt even without a handler.
+    if target_lower.partition(" ")[0] in {"instagram", "insta"}:
+        from skills.instagram_skill import execute as open_instagram
+        return open_instagram(target)
+
     # Phase 16: Native Start Menu trigger
     if target_lower == "start" or target_lower == "start menu":
         logger.info("[SYSTEM] Triggering native Start Menu (Win key)")
@@ -565,7 +570,6 @@ def open_app(target: str) -> Dict:
     # Special Case: Native Store Apps / URIs
     uri_map = {
         "whatsapp": "whatsapp:",
-        "instagram": "instagram:",
         "spotify": "spotify:",
         "netflix": "netflix:",
         "messenger": "ms-messenger:"

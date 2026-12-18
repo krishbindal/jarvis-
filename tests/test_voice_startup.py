@@ -121,6 +121,70 @@ class VoiceDashboardTests(unittest.TestCase):
         self.window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
+    def test_failed_default_offers_inputs_and_only_opens_selected_wasapi_on_retry(self):
+        class PortAudioError(Exception):
+            pass
+
+        with patch.object(voice, "sd") as audio:
+            audio.query_hostapis.return_value = [{"name": "Windows WASAPI"}]
+            audio.query_devices.return_value = [
+                {"name": "Speaker", "max_input_channels": 0, "hostapi": 0},
+                {"name": "Headset", "max_input_channels": 1, "hostapi": 0},
+            ]
+            self.listener.model = Mock()
+            audio.RawInputStream.side_effect = PortAudioError("private detail", -9985)
+            self.listener._run()
+            self.assertIn("-9985", self.window.voice_label.text())
+            self.assertNotIn("private", self.window.voice_label.text())
+            self.assertEqual(self.window.mic_input.count(), 2)
+            self.assertIn("Headset", self.window.mic_input.itemText(1))
+            self.assertTrue(self.window.mic_input.isVisible())
+            self.bus.emit("voice_retry", 0)
+            self.bus.emit("voice_retry", True)
+            audio.RawInputStream.assert_called_once()
+            audio.RawInputStream.side_effect = None
+            ready = threading.Event()
+            audio.sleep.side_effect = lambda ms: (ready.set(), time.sleep(.01))
+            self.window.mic_input.setCurrentIndex(1)
+            self.window.retry_mic.click()
+            self.assertTrue(ready.wait(2))
+            self.app.processEvents()
+            self.assertTrue(self.window.talk_button.isEnabled())
+            self.assertFalse(self.window.mic_input.isVisible())
+            audio.WasapiSettings.assert_called_once_with(auto_convert=True)
+            self.assertEqual(audio.RawInputStream.call_args.kwargs["device"], 1)
+            self.assertEqual(audio.RawInputStream.call_count, 2)
+            self.listener.stop()
+
+    def test_device_change_requires_new_selection(self):
+        with patch.object(voice, "sd") as audio:
+            self.listener._input_devices = {1: ("Original", "Windows WASAPI")}
+            self.listener._input_device = 1
+            with patch.object(voice, "_input_devices", return_value={1: ("Other", "Windows WASAPI")}):
+                self.listener._run()
+            audio.RawInputStream.assert_not_called()
+            self.assertIn("Other", self.window.mic_input.itemText(1))
+
+    def test_retry_mic_reopens_default_stream_once_and_never_after_shutdown(self):
+        with patch.object(voice, "sd") as audio:
+            self.listener.model = Mock()
+            self.listener._mic_status = "device"
+            self.listener._publish_state()
+            self.assertTrue(self.window.retry_mic.isVisible())
+            self.assertFalse(self.window.talk_button.isEnabled())
+            ready = threading.Event()
+            audio.sleep.side_effect = lambda ms: (ready.set(), time.sleep(.01))
+            self.window.retry_mic.click()
+            self.assertTrue(ready.wait(2))
+            self.app.processEvents()
+            self.assertTrue(self.window.talk_button.isEnabled())
+            self.assertFalse(self.window.retry_mic.isVisible())
+            self.bus.emit("voice_retry")
+            self.listener.stop()
+            self.bus.emit("voice_retry")
+            audio.RawInputStream.assert_called_once()
+            self.assertFalse(self.listener._running)
+
     def test_startup_and_manual_capture_indicator(self):
         self.assertFalse(self.window.talk_button.isEnabled())
         self.listener._mic_status = "ready"

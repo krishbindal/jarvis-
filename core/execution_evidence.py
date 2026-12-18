@@ -69,6 +69,15 @@ def summarize_execution_results(
             "attempted_steps": 0,
         }
 
+    if passed == count == total == 1 and collected[0]["status"] == "browser_open_requested":
+        return {
+            "success": True,
+            "status": "browser_open_requested",
+            "message": "Browser request sent. Check the tab to confirm the page loaded.",
+            "reported_successes": 1,
+            "attempted_steps": 1,
+        }
+
     if passed == count and count == total:
         return {
             "success": True,

@@ -3,10 +3,10 @@ from __future__ import annotations
 """Jarvis-themed UI with command emission and logging."""
 
 import os
-import sys
 from PySide6.QtCore import Qt, QTimer, QPoint, Signal, Slot, QObject
 from PySide6.QtGui import QColor, QFont, QPalette, QPainter, QPen, QLinearGradient, QTextCursor
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -53,9 +53,7 @@ class JarvisWindow(QMainWindow):
         self.setMinimumSize(980, 700)
         self.resize(1180, 800)
         
-        # Frameless and Transparent
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
-        self.setAttribute(Qt.WA_TranslucentBackground)
         
         # Signals Bridge (more robust for experimental PySide6/Python environments)
         self.signals = SignalBridge(self)
@@ -70,7 +68,6 @@ class JarvisWindow(QMainWindow):
         self.signals.approval_signal.connect(self._on_action_approval)
         self.signals.approval_closed_signal.connect(self._dismiss_approval)
 
-        self._setup_glass_effect()
         self._build_layout()
         self._load_styles()
 
@@ -90,31 +87,18 @@ class JarvisWindow(QMainWindow):
                 self._bus_handlers.append((event_name, callback))
         self._drag_pos = QPoint()
         self._streaming = False
-        self._typing_timer = QTimer(self)
-        self._typing_timer.timeout.connect(self._type_tick)
-        self._type_queue = []
-        self._current_line = ""
-        self._type_index = 0
         from core.action_policy import get_action_approvals
         get_action_approvals().set_ui_ready(True)
 
-    def _setup_glass_effect(self) -> None:
-        """Enable Windows 11 Acrylic effect if available."""
-        try:
-            from winmica import ApplyMica
-            # Apply Mica/Acrylic to the HWND
-            # We use try/except block to handle potential winId() or winmica issues
-            hwnd = int(self.winId())
-            ApplyMica(hwnd, dark_mode=True)
-            logger.info("[UI] Windows 11 Mica effect applied.")
-        except Exception as e:
-            logger.debug("[UI] Failed to apply Mica effect (likely non-Win11 or missing lib): %s", e)
-
     def _load_styles(self) -> None:
         qss_path = os.path.join(os.path.dirname(__file__), "styles.qss")
-        if os.path.exists(qss_path):
-            with open(qss_path, "r") as f:
+        try:
+            with open(qss_path, encoding="utf-8") as f:
                 self.setStyleSheet(f.read())
+        except (OSError, UnicodeError):
+            logger.warning("Dashboard stylesheet unavailable. Using basic colors.")
+            self.setStyleSheet("QMainWindow, QWidget#CentralWidget {background-color: #08111E;} "
+                               "QLabel {color: #E8F4F8;}")
 
     def _build_layout(self) -> None:
         """Build a readable dashboard, without inventing connection/readiness data."""
@@ -176,6 +160,7 @@ class JarvisWindow(QMainWindow):
         self.status_label = QLabel("READY FOR COMMANDS")
         self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setObjectName("Status")
+        self.status_label.setWordWrap(True)
         self.status_label.setProperty("resultState", "ready")
         hero_layout.addWidget(self.status_label)
 
@@ -193,7 +178,7 @@ class JarvisWindow(QMainWindow):
         insights.setObjectName("InfoPanel")
         insights_layout = QVBoxLayout(insights)
         insights_layout.setContentsMargins(20, 18, 20, 18)
-        insights_layout.setSpacing(11)
+        insights_layout.setSpacing(7)
         meta = QLabel("02  /  TRUST & CONTROL")
         meta.setObjectName("Eyebrow")
         insights_layout.addWidget(meta)
@@ -223,6 +208,7 @@ class JarvisWindow(QMainWindow):
         self.execution_label.setTextFormat(Qt.TextFormat.PlainText)
         self.execution_label.setWordWrap(True)
         self.execution_label.setObjectName("ExecutionSummary")
+        self.execution_label.setMinimumHeight(60)
         insights_layout.addWidget(self.execution_label)
 
         self.validation_label = QLabel(
@@ -267,6 +253,17 @@ class JarvisWindow(QMainWindow):
         self.voice_label.setTextFormat(Qt.TextFormat.PlainText)
         self.voice_label.setObjectName("InfoHeading")
         composer_header.addWidget(self.voice_label)
+        self.mic_input = QComboBox()
+        self.mic_input.setAccessibleName("Microphone input")
+        self.mic_input.setFixedWidth(245)
+        self.mic_input.hide()
+        composer_header.addWidget(self.mic_input)
+        self.retry_mic = QPushButton("Retry mic")
+        self.retry_mic.setObjectName("Suggestion")
+        self.retry_mic.setToolTip("Check your default sound input and allow desktop microphone access, then retry.")
+        self.retry_mic.hide()
+        self.retry_mic.clicked.connect(lambda: self._events.emit("voice_retry", self.mic_input.currentData()))
+        composer_header.addWidget(self.retry_mic)
         composer_layout.addLayout(composer_header)
 
         input_row = QHBoxLayout()
@@ -347,6 +344,15 @@ class JarvisWindow(QMainWindow):
             self._voice_revision = state["revision"]
             self.voice_label.setText(state["label"])
             self.talk_button.setEnabled(state["available"])
+            retry = state.get("retry", False)
+            inputs = state.get("inputs", {})
+            self.retry_mic.setVisible(retry)
+            self.mic_input.setVisible(retry and bool(inputs))
+            if retry:
+                self.mic_input.clear()
+                self.mic_input.addItem("System default", None)
+                for index, (name, host) in inputs.items():
+                    self.mic_input.addItem(f"{host} • {name} [{index}]", index)
             if notice and self.voice_label.isVisible() and not self.isMinimized():
                 # The worker uses the local transcript if this window is
                 # hidden, closed or unable to render before the deadline.
@@ -390,8 +396,8 @@ class JarvisWindow(QMainWindow):
         manager = get_action_approvals()
         if not isinstance(request_id, str) or request_id in self._approval_boxes or not manager.is_pending(request_id):
             return
-        if not self.isVisible():
-            self.show()
+        if self.isMinimized() or not self.isVisible():
+            self.showNormal()
             self.raise_()
             self.activateWindow()
 
@@ -456,7 +462,6 @@ class JarvisWindow(QMainWindow):
             for event_name, callback in self._bus_handlers:
                 self._events.unsubscribe(event_name, callback)
         self._bus_handlers.clear()
-        self._typing_timer.stop()
         self.hud._timer.stop()
         self.hud._stats_timer.stop()
         super().closeEvent(event)
@@ -474,6 +479,8 @@ class JarvisWindow(QMainWindow):
     @Slot(dict)
     def _on_command_result(self, payload: dict) -> None:
         """Render the executor's status, not an unverified AI completion claim."""
+        if self._closed:
+            return
         message = str(payload.get("message") or "No execution result details.")
         status = str(payload.get("status") or "unverified").lower()
         reported_success = payload.get("success") is True
@@ -481,6 +488,8 @@ class JarvisWindow(QMainWindow):
             label = "LOCAL CONVERSATION HISTORY"
         elif status == "notes_found":
             label = "LOCAL NOTE EXCERPTS"
+        elif status == "browser_open_requested" and reported_success:
+            label = "BROWSER REQUEST SENT"
         elif reported_success:
             label = "EXECUTOR REPORTED SUCCESS"
         elif status == "ai_answer_unverified":
@@ -493,8 +502,9 @@ class JarvisWindow(QMainWindow):
             label = "ATTENTION REQUIRED • NOT COMPLETED"
         self.status_label.setText(label)
         summary = message if len(message) <= 500 else message[:499] + "…"
-        self.execution_label.setText(f"{status.upper()}: {summary}")
-        self._append_log(f"JARVIS [{status.upper()}] > {message if status in ('memory_recalled', 'notes_found') else summary}")
+        detail = summary if status == "browser_open_requested" else f"{status.upper()}: {summary}"
+        self.execution_label.setText(detail if len(detail) <= 105 else detail[:102] + "…")
+        self._append_log(f"JARVIS [{status.upper()}] > {message}")
         self._streaming = False
 
     def _append_log(self, line: str) -> None:
@@ -510,6 +520,8 @@ class JarvisWindow(QMainWindow):
 
     @Slot(dict)
     def _on_stream_output(self, payload: dict) -> None:
+        if self._closed:
+            return
         token = payload.get("token", "")
         reset = payload.get("reset", False)
         if reset or not self._streaming:
@@ -523,48 +535,21 @@ class JarvisWindow(QMainWindow):
     @Slot(dict)
     def _on_cinematic_log(self, payload: dict) -> None:
         text = payload.get("text", "")
-        if not text:
+        if self._closed or not isinstance(text, str) or not text:
             return
-        self._queue_type_line(text)
+        if text.startswith("[USER] ") and self.console.document().lastBlock().text() == "USR > " + text[7:]:
+            return
+        self._append_log(text[:500])
 
     @Slot(dict)
     def _on_command_progress(self, payload: dict) -> None:
-        if payload.get("stage") == "done":
+        if self._closed or payload.get("stage") == "done":
             return  # The structured command_result owns the final status.
         text = payload.get("text", "")
         if isinstance(text, str) and text:
             self.status_label.setText("RUNNING / " + text[:56].upper())
             self.execution_label.setText("Progress reported; final task status not yet confirmed.")
-            self._queue_type_line(f"[STATUS] {text[:500]}")
-
-    def _queue_type_line(self, text: str) -> None:
-        if self._closed:
-            return
-        text = str(text)[:500]
-        if self._typing_timer.isActive():
-            self._type_queue.append(text)
-            return
-        self._append_log("")
-        self._current_line = text
-        self._type_index = 0
-        self._typing_timer.start(12)
-
-    def _type_tick(self) -> None:
-        if self._type_index >= len(self._current_line):
-            self._typing_timer.stop()
-            if self._type_queue:
-                next_line = self._type_queue.pop(0)
-                self._append_log("")
-                self._current_line = next_line
-                self._type_index = 0
-                self._typing_timer.start(12)
-            return
-
-        cursor = self.console.textCursor()
-        cursor.movePosition(QTextCursor.End)
-        cursor.insertText(self._current_line[self._type_index])
-        self.console.setTextCursor(cursor)
-        self._type_index += 1
+            self._append_log(f"[STATUS] {text[:500]}")
 
 
 class HUDWidget(QWidget):
@@ -654,9 +639,9 @@ class HUDWidget(QWidget):
         painter.drawText(center.x() - radius, center.y() + radius + 15, f"CTX: {win_text.upper()}")
         
         # Top Right: CPU/RAM
-        painter.drawText(center.x() + radius - 60, center.y() - radius - 5, f"CPU: {int(self._stats['cpu_percent'])}%")
-        painter.drawText(center.x() + radius - 60, center.y() - radius + 10, f"RAM: {int(self._stats['memory_percent'])}%")
+        painter.drawText(center.x() + radius + 16, center.y() - radius - 5, f"CPU: {int(self._stats['cpu_percent'])}%")
+        painter.drawText(center.x() + radius + 16, center.y() - radius + 10, f"RAM: {int(self._stats['memory_percent'])}%")
         
         # Bottom Right: Battery
         if self._stats["battery_percent"] is not None:
-            painter.drawText(center.x() + radius - 60, center.y() + radius + 15, f"PWR: {int(self._stats['battery_percent'])}%")
+            painter.drawText(center.x() + radius + 16, center.y() + radius + 15, f"PWR: {int(self._stats['battery_percent'])}%")

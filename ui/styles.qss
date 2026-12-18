@@ -1,6 +1,6 @@
 /* JARVIS-X desktop dashboard — Qt-supported stylesheet properties only. */
 QMainWindow {
-    background: transparent;
+    background-color: #08111E;
     color: #E8F4F8;
     font-family: "Segoe UI", "Arial", sans-serif;
 }
@@ -62,7 +62,7 @@ QLabel#PrivacySummary {
     background: #0B2030;
     border-left: 3px solid #2D9EA9;
     border-radius: 5px;
-    padding: 12px;
+    padding: 7px 10px;
     font-size: 12px;
 }
 QLabel#ExecutionSummary {
@@ -70,7 +70,7 @@ QLabel#ExecutionSummary {
     background: #10243B;
     border: 1px solid #23445A;
     border-radius: 7px;
-    padding: 10px;
+    padding: 5px 10px;
     font-size: 12px;
 }
 QFrame#HeroPanel, QFrame#InfoPanel {
@@ -165,4 +165,16 @@ QPushButton#WindowClose:hover {
 }
 QPushButton#WindowControl:hover {
     background: #254357;
+}
+QPushButton#SecondaryAction:disabled {
+    background: #132638;
+    border-color: #294356;
+    color: #7894A8;
+}
+QComboBox, QComboBox QAbstractItemView {
+    background-color: #112737;
+    color: #DAEEF6;
+    border: 1px solid #32566B;
+    padding: 5px;
+    selection-background-color: #246A7C;
 }

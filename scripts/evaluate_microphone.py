@@ -7,6 +7,8 @@ from pathlib import Path
 import platform
 from threading import Event
 
+from scripts.windows_test_kit import confirm
+
 # Prompt, expected command, expected interruption of speech
 CASES = (("stop", "stop", True), ("open calculator", "open calculator", False),
          ("cancel", "cancel", True), ("stop music", "stop music", False),
@@ -66,7 +68,7 @@ def capture(report, rounds):
     rows = report["cases"] = {phrase: Counter() for phrase, _, _ in CASES}
     report["status"] = "incomplete"
     try:
-        if input("Open the default microphone until the test ends? Type YES to begin: ").strip() != "YES":
+        if not confirm("Open the default microphone until the test ends?"):
             report["status"] = "declined"
             return
         listener.start()
