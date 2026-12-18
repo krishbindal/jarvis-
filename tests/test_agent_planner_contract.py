@@ -34,7 +34,7 @@ class PlannerContractTests(unittest.TestCase):
     def test_old_ollama_retries_json_mode_for_unsupported_format(self):
         rejected = MagicMock(status_code=400, text="unsupported format")
         accepted = MagicMock(status_code=200)
-        accepted.json.return_value = {"response": VALID}
+        accepted.json.return_value = {"response": VALID, "done": True}
         with patch.object(agent_planner.requests, "post", side_effect=[rejected, accepted]) as post:
             self.assertEqual(agent_planner._call_ollama("test"), VALID)
         schema = post.call_args_list[0].kwargs["json"]["format"]

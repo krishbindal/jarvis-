@@ -3,7 +3,7 @@ import time
 import requests
 from utils.logger import get_logger
 from core.command_control import check_provider_stop
-from config import MODEL_NAME
+from config import LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 from brain.providers.base import (
     AIProvider, check_text_completion,
     _safe_json_extract, _validate_steps, _valid_command_response,
@@ -19,10 +19,19 @@ _available_cache: dict = {"value": None, "ts": 0.0}
 _CACHE_TTL = 30.0  # seconds
 
 
+def local_request_options():
+    """Local prompts must not follow redirects or use environment proxy settings."""
+    return {"allow_redirects": False, "proxies": {"http": "", "all": ""}}
+
+
 def completed_response(resp):
+    if resp.status_code != 200:
+        raise ValueError("Unexpected Ollama response status.")
     data = resp.json()
+    if not isinstance(data, dict) or "error" in data:
+        raise ValueError("Invalid Ollama response.")
     check_text_completion(data.get("done_reason"))
-    if data.get("done") is False:
+    if data.get("done") is not True:
         raise ValueError("Ollama returned an incomplete response.")
     return data
 
@@ -37,7 +46,7 @@ class OllamaProvider(AIProvider):
         if _available_cache["value"] is not None and (now - _available_cache["ts"]) < _CACHE_TTL:
             return _available_cache["value"]
         try:
-            resp = requests.get(f"{OLLAMA_BASE}/api/tags", timeout=1.5)
+            resp = requests.get(f"{OLLAMA_BASE}/api/tags", timeout=1.5, **local_request_options())
             ok = resp.status_code == 200
         except Exception:
             ok = False
@@ -63,7 +72,8 @@ class OllamaProvider(AIProvider):
         }
         
         try:
-            resp = requests.post(OLLAMA_URL, json=payload, timeout=NORMAL_TIMEOUT)
+            resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT,
+                                 **local_request_options())
             resp.raise_for_status()
             output = completed_response(resp).get("message", {}).get("content", "").strip()
             parsed = _safe_json_extract(output)
@@ -96,10 +106,12 @@ class OllamaProvider(AIProvider):
         }
         if schema is not None:
             payload.update(format=schema, options={"temperature": PLANNING_TEMP, "num_predict": 384})
-        resp = requests.post(OLLAMA_URL, json=payload, timeout=NORMAL_TIMEOUT + 2)
+        timeout = LOCAL_PLANNER_TIMEOUT if schema is not None else NORMAL_TIMEOUT + 2
+        resp = requests.post(OLLAMA_URL, json=payload, timeout=timeout, **local_request_options())
         if schema is not None and resp.status_code == 400 and "format" in resp.text.lower():
             check_provider_stop()
-            resp = requests.post(OLLAMA_URL, json={**payload, "format": "json"}, timeout=NORMAL_TIMEOUT + 2)
+            resp = requests.post(OLLAMA_URL, json={**payload, "format": "json"}, timeout=timeout,
+                                 **local_request_options())
         if resp.status_code == 200:
             return completed_response(resp).get("message", {}).get("content", "").strip()
         raise ValueError(f"{self.name} local request failed.")

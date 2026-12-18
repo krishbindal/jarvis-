@@ -131,7 +131,7 @@ class CommandCompletionTests(unittest.TestCase):
             "brain.providers.gemini.generate_content", return_value=reply
         ), self.assertRaises(ProviderWithheldAnswer):
             GeminiProvider().generate_command("rules", "", "command")
-        response = Mock()
+        response = Mock(status_code=200)
         with patch.object(OllamaProvider, "is_available", return_value=True), patch(
             "brain.providers.ollama.requests.post", return_value=response
         ):
@@ -164,5 +164,6 @@ class CommandCompletionTests(unittest.TestCase):
             self.assertIn("withheld", message)
             local.assert_not_called()
         with patch("brain.agent_planner.GROQ_API_KEY", ""), patch("brain.agent_planner.requests.post") as local:
+            local.return_value.status_code = 200
             local.return_value.json.return_value = {"response": valid, "done": False}
             self.assertEqual(plan_steps("Bring my editor forward", {})[0], [])

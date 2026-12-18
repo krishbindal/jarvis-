@@ -12,7 +12,7 @@ from config import GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 from brain.provider_config import PLANNING_TEMP, PRIMARY_MODEL
 from brain.providers.base import ProviderWithheldAnswer
 from brain.providers.groq import completed_text as groq_text
-from brain.providers.ollama import completed_response as ollama_response
+from brain.providers.ollama import completed_response as ollama_response, local_request_options
 from brain.structured_output import (
     MAX_STEPS,
     clean_message,
@@ -82,12 +82,12 @@ def _call_ollama(prompt: str) -> str:
         "stream": False,
         "options": {"temperature": PLANNING_TEMP, "num_predict": 192},
     }
-    resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT)
+    resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT, **local_request_options())
     if resp.status_code == 400 and "format" in resp.text.lower():
         # Older Ollama servers accept JSON mode but cannot constrain a JSON schema.
         check_provider_stop()
         payload = {**payload, "format": "json"}
-        resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT)
+        resp = requests.post(OLLAMA_URL, json=payload, timeout=LOCAL_PLANNER_TIMEOUT, **local_request_options())
     resp.raise_for_status()
     return ollama_response(resp).get("response", "")
 

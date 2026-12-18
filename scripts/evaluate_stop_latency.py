@@ -36,7 +36,7 @@ def trial(delay):
             request_started.set()
             time.sleep(delay)
             plan = {"steps": [{"action": "open_app", "app": "notepad"}]}
-            body = json.dumps({"message": {"content": json.dumps(plan)}}).encode()
+            body = json.dumps({"done": True, "message": {"content": json.dumps(plan)}}).encode()
             response_started.put(time.perf_counter())
             self.send_response(200)
             self.end_headers()
