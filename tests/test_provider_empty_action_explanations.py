@@ -58,8 +58,8 @@ class ResponseContractTests(unittest.TestCase):
         self.assertEqual(result["message"], EXPLANATION["message"])
 
     def test_ollama_accepts_empty_plan_without_any_tool(self):
-        response = Mock()
-        response.json.return_value = {"message": {"content": json.dumps(EXPLANATION)}}
+        response = Mock(status_code=200)
+        response.json.return_value = {"done": True, "message": {"content": json.dumps(EXPLANATION)}}
         with (
             patch.object(OllamaProvider, "is_available", return_value=True),
             patch("brain.providers.ollama.requests.post", return_value=response),

@@ -12,6 +12,7 @@ try:
 except Exception:  # noqa: BLE001
     Groq = None
 
+from brain.providers.ollama import local_request_options
 from config import MODEL_NAME, GROQ_API_KEY
 from utils.logger import get_logger
 
@@ -28,23 +29,25 @@ def _stream_ollama(messages: List[dict]) -> Generator[str, None, None]:
             json={"model": MODEL_NAME, "messages": messages, "stream": True},
             stream=True,
             timeout=10,
+            **local_request_options(),
         )
-        resp.raise_for_status()
-
-        for raw in resp.iter_lines():
-            if not raw:
-                continue
-            try:
-                data = json.loads(raw.decode("utf-8"))
-            except Exception:
-                continue
-            token = data.get("message", {}).get("content") or data.get("response")
-            if token:
-                yield token
-            if data.get("done"):
-                break
+        with resp:
+            if resp.status_code != 200:
+                return
+            for raw in resp.iter_lines():
+                if not raw:
+                    continue
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    continue
+                token = data.get("message", {}).get("content") or data.get("response")
+                if token:
+                    yield token
+                if data.get("done"):
+                    break
     except Exception as exc:  # noqa: BLE001
-        logger.warning("[STREAM] Ollama stream failed: %s", exc)
+        logger.warning("[STREAM] Ollama stream failed (%s)", type(exc).__name__)
 
 
 def _stream_groq(messages: List[dict]) -> Generator[str, None, None]:

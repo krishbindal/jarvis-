@@ -121,7 +121,7 @@ AI answers require a running Ollama instance with the `MODEL_NAME` model (defaul
 For local agent planning, start Ollama, run `ollama pull llama3`, then run
 `python -m scripts.evaluate_agent_planner` from the repository root. To use a
 smaller model, pull it and set `MODEL_NAME` to its tag in `.env`. On a slow
-CPU, `JARVIS_LOCAL_PLANNER_TIMEOUT` controls the model request timeout
+CPU, `JARVIS_LOCAL_PLANNER_TIMEOUT` controls each local planning request, including structured automation and the JSON compatibility retry
 (default 8 seconds) and `JARVIS_AGENT_DISPATCH_BUDGET` controls the deadline
 for starting tools (default 15 seconds). Restart JARVIS after changing them.
 The release checklist includes measured results for 45 and 60 seconds,

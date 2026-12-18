@@ -3,7 +3,7 @@ import json
 from time import perf_counter
 
 from automation.planner import build_automation_plan
-from config import GEMINI_API_KEY, GROQ_API_KEY, MODEL_NAME
+from config import GEMINI_API_KEY, GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 
 
 # A missing expected sequence requires a question with no tool proposals.
@@ -33,7 +33,8 @@ def main():
                       "elapsed_ms": round((perf_counter() - start) * 1000, 2), "passed": passed})
     total = len(cases)
     passed = sum(c["passed"] for c in cases)
-    print(json.dumps({"configured_model": MODEL_NAME, "passed": passed, "total": total, "cases": cases}, indent=2))
+    print(json.dumps({"configured_model": MODEL_NAME, "local_planner_timeout_seconds": LOCAL_PLANNER_TIMEOUT,
+                      "passed": passed, "total": total, "cases": cases}, indent=2))
     return int(passed != total)
 
 
