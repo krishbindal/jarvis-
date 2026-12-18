@@ -2,7 +2,7 @@
 
 A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline Vosk speech recognition, optional cloud AI, local Ollama, desktop tools, persistent SQLite memory, and opt-in background services.
 
-**Status:** Automated tests cover selected components; this is not a certified production release. Full microphone, speaker, model, and Windows automation behavior still needs local hardware testing.
+[Measured acceptance results](docs/ACCEPTANCE-f86a597.md) cover offline speech, local planning, permissions, desktop startup and live service fixtures. Physical Windows, microphone and speaker acceptance remains open.
 
 ## Universal Desktop Automation
 - Natural-language → structured intent planner that emits `{goal, steps[]}` without hardcoded app/site flows.

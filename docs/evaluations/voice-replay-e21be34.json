@@ -1,0 +1,1423 @@
+{
+  "scope": "Offline forced TALK activations. No microphone, cloud, wake-word detector, TTS playback or tool execution.",
+  "versions": {
+    "vosk": "0.3.45",
+    "model_zip_sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+    "ffmpeg": "7.1.5-0+deb13u1",
+    "harness": "35da39fc4d6cf25cdbb74d9242b3afdcfac20c4e"
+  },
+  "voice_input_blobs": {
+    "baseline": "acdd403fe7d6ce2f179d2fda039ce54c8aaf6c93",
+    "candidate": "74866aac17ae4986c29044f1c9020e44306a0c6b"
+  },
+  "baseline": {
+    "mini_speech_commands": {
+      "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/mini_speech_commands.zip",
+      "sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+      "model": "vosk-model-small-en-us-0.15",
+      "python": "3.12.14",
+      "os": "Linux",
+      "mode": "One forced TALK activation per recorded word, 1.5 seconds of silence appended",
+      "per_label": 1000,
+      "labels": {
+        "stop": {
+          "clips": 1000,
+          "exact_stop": 905,
+          "any_interrupt": 905,
+          "any_command": 918,
+          "missing_endpoint": 25,
+          "duplicates": 0
+        },
+        "down": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 3,
+          "missing_endpoint": 28,
+          "duplicates": 0
+        },
+        "go": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 32,
+          "duplicates": 0
+        },
+        "left": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 3,
+          "missing_endpoint": 21,
+          "duplicates": 0
+        },
+        "no": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 20,
+          "duplicates": 0
+        },
+        "right": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 30,
+          "duplicates": 0
+        },
+        "up": {
+          "clips": 1000,
+          "exact_stop": 2,
+          "any_interrupt": 2,
+          "any_command": 4,
+          "missing_endpoint": 166,
+          "duplicates": 0
+        },
+        "yes": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 21,
+          "duplicates": 0
+        }
+      },
+      "elapsed_s": 581.14,
+      "stop_recall": 0.905,
+      "false_interrupt_rate": 0.00028571428571428574,
+      "other_speech": {
+        "clips": 7000,
+        "exact_stop": 2,
+        "any_interrupt": 2,
+        "any_command": 13,
+        "missing_endpoint": 318,
+        "duplicates": 0
+      }
+    },
+    "additional_speakers": {
+      "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz",
+      "sha256": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+      "exclude_speakers_from_sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+      "included_speakers": 73,
+      "model": "vosk-model-small-en-us-0.15",
+      "python": "3.12.14",
+      "os": "Linux",
+      "labels": {
+        "yes": {
+          "clips": 186,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 3,
+          "duplicates": 0
+        },
+        "no": {
+          "clips": 182,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 3,
+          "duplicates": 0
+        },
+        "_silence_": {
+          "clips": 408,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 408,
+          "duplicates": 0
+        },
+        "left": {
+          "clips": 164,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 3,
+          "duplicates": 0
+        },
+        "go": {
+          "clips": 182,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 6,
+          "duplicates": 0
+        },
+        "_unknown_": {
+          "clips": 186,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 6,
+          "duplicates": 0
+        },
+        "down": {
+          "clips": 174,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 2,
+          "duplicates": 0
+        },
+        "off": {
+          "clips": 171,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "right": {
+          "clips": 170,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "stop": {
+          "clips": 176,
+          "exact_stop": 162,
+          "any_interrupt": 162,
+          "any_command": 165,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "up": {
+          "clips": 188,
+          "exact_stop": 1,
+          "any_interrupt": 1,
+          "any_command": 2,
+          "missing_endpoint": 33,
+          "duplicates": 0
+        },
+        "on": {
+          "clips": 167,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 11,
+          "duplicates": 0
+        }
+      },
+      "elapsed_s": 293.84,
+      "other_speech": {
+        "clips": 1770,
+        "exact_stop": 1,
+        "any_interrupt": 1,
+        "any_command": 4,
+        "missing_endpoint": 77,
+        "duplicates": 0
+      }
+    },
+    "paced": {
+      "os": "Linux",
+      "python": "3.12.14",
+      "model": "vosk-model-small-en-us-0.15",
+      "input": "Flite slt synthetic 16 kHz PCM, TALK activations",
+      "minutes_requested": 30,
+      "duration_s": 1800.02,
+      "trials": 450,
+      "exact_trials": 450,
+      "frames": 22500,
+      "queue_high_water": 2,
+      "queue_capacity": 32,
+      "dropped_frames": 0,
+      "worker_joined": true,
+      "median_activation_to_completion_ms": 2003.99,
+      "samples": [
+        {
+          "elapsed_s": 0.0,
+          "rss_mib": 186.01,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 60.0,
+          "rss_mib": 214.48,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 15,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 120.0,
+          "rss_mib": 216.93,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 30,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 180.0,
+          "rss_mib": 218.86,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 45,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 240.0,
+          "rss_mib": 220.73,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 60,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 300.0,
+          "rss_mib": 222.8,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 75,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 360.0,
+          "rss_mib": 224.96,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 90,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 420.0,
+          "rss_mib": 225.48,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 105,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 480.0,
+          "rss_mib": 227.12,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 120,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 540.0,
+          "rss_mib": 229.06,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 135,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 600.0,
+          "rss_mib": 231.42,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 150,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 660.0,
+          "rss_mib": 233.58,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 165,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 720.0,
+          "rss_mib": 235.11,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 180,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 780.0,
+          "rss_mib": 237.37,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 195,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 840.0,
+          "rss_mib": 239.7,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 210,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 900.0,
+          "rss_mib": 241.78,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 225,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 960.0,
+          "rss_mib": 243.29,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 240,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1020.0,
+          "rss_mib": 245.36,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 255,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1080.03,
+          "rss_mib": 247.71,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 270,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1140.03,
+          "rss_mib": 249.56,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 285,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1200.03,
+          "rss_mib": 251.26,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 300,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1260.03,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 315,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1320.03,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 330,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1380.0,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 345,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1440.03,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 360,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1500.03,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 375,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1560.03,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 390,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1620.0,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 405,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1680.0,
+          "rss_mib": 251.27,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 420,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1740.0,
+          "rss_mib": 251.25,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 435,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 1800.0,
+          "rss_mib": 251.23,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 450,
+          "failed": 0
+        }
+      ],
+      "failures": [],
+      "passed": true
+    }
+  },
+  "candidate": {
+    "mini_speech_commands": {
+      "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/mini_speech_commands.zip",
+      "sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+      "model": "vosk-model-small-en-us-0.15",
+      "python": "3.12.14",
+      "os": "Linux",
+      "mode": "One forced TALK activation per recorded word, 1.5 seconds of silence appended",
+      "per_label": 1000,
+      "labels": {
+        "stop": {
+          "clips": 1000,
+          "exact_stop": 918,
+          "any_interrupt": 918,
+          "any_command": 930,
+          "missing_endpoint": 27,
+          "duplicates": 0
+        },
+        "down": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 4,
+          "missing_endpoint": 32,
+          "duplicates": 0
+        },
+        "go": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 36,
+          "duplicates": 0
+        },
+        "left": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 21,
+          "duplicates": 0
+        },
+        "no": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 21,
+          "duplicates": 0
+        },
+        "right": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 30,
+          "duplicates": 0
+        },
+        "up": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 3,
+          "missing_endpoint": 193,
+          "duplicates": 0
+        },
+        "yes": {
+          "clips": 1000,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 23,
+          "duplicates": 0
+        }
+      },
+      "elapsed_s": 700.67,
+      "stop_recall": 0.918,
+      "false_interrupt_rate": 0.0,
+      "other_speech": {
+        "clips": 7000,
+        "exact_stop": 0,
+        "any_interrupt": 0,
+        "any_command": 9,
+        "missing_endpoint": 356,
+        "duplicates": 0
+      }
+    },
+    "additional_speakers": {
+      "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz",
+      "sha256": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+      "exclude_speakers_from_sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+      "included_speakers": 73,
+      "model": "vosk-model-small-en-us-0.15",
+      "python": "3.12.14",
+      "os": "Linux",
+      "labels": {
+        "yes": {
+          "clips": 186,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 4,
+          "duplicates": 0
+        },
+        "no": {
+          "clips": 182,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 2,
+          "duplicates": 0
+        },
+        "_silence_": {
+          "clips": 408,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 408,
+          "duplicates": 0
+        },
+        "left": {
+          "clips": 164,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 3,
+          "duplicates": 0
+        },
+        "go": {
+          "clips": 182,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 6,
+          "duplicates": 0
+        },
+        "_unknown_": {
+          "clips": 186,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 6,
+          "duplicates": 0
+        },
+        "down": {
+          "clips": 174,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 3,
+          "duplicates": 0
+        },
+        "off": {
+          "clips": 171,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "right": {
+          "clips": 170,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 1,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "stop": {
+          "clips": 176,
+          "exact_stop": 161,
+          "any_interrupt": 161,
+          "any_command": 164,
+          "missing_endpoint": 5,
+          "duplicates": 0
+        },
+        "up": {
+          "clips": 188,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 2,
+          "missing_endpoint": 35,
+          "duplicates": 0
+        },
+        "on": {
+          "clips": 167,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 0,
+          "missing_endpoint": 8,
+          "duplicates": 0
+        }
+      },
+      "elapsed_s": 286.61,
+      "other_speech": {
+        "clips": 1770,
+        "exact_stop": 0,
+        "any_interrupt": 0,
+        "any_command": 4,
+        "missing_endpoint": 77,
+        "duplicates": 0
+      }
+    },
+    "paced": {
+      "os": "Linux",
+      "python": "3.12.14",
+      "model": "vosk-model-small-en-us-0.15",
+      "input": "Flite slt synthetic 16 kHz PCM, TALK activations",
+      "minutes_requested": 15,
+      "duration_s": 900.02,
+      "trials": 225,
+      "exact_trials": 225,
+      "frames": 11250,
+      "queue_high_water": 11,
+      "queue_capacity": 32,
+      "dropped_frames": 0,
+      "worker_joined": true,
+      "median_activation_to_completion_ms": 1867.86,
+      "samples": [
+        {
+          "elapsed_s": 0.0,
+          "rss_mib": 186.45,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 0,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 60.0,
+          "rss_mib": 214.91,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 15,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 120.0,
+          "rss_mib": 217.36,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 30,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 180.0,
+          "rss_mib": 219.28,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 45,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 240.0,
+          "rss_mib": 221.17,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 60,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 300.0,
+          "rss_mib": 227.64,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 75,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 360.01,
+          "rss_mib": 227.68,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 90,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 420.0,
+          "rss_mib": 227.02,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 105,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 480.0,
+          "rss_mib": 226.93,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 120,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 540.0,
+          "rss_mib": 230.59,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 135,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 600.0,
+          "rss_mib": 230.61,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 150,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 660.0,
+          "rss_mib": 230.61,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 165,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 720.0,
+          "rss_mib": 230.61,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 180,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 780.0,
+          "rss_mib": 224.99,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 195,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 840.0,
+          "rss_mib": 230.03,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 210,
+          "failed": 0
+        },
+        {
+          "elapsed_s": 900.0,
+          "rss_mib": 229.98,
+          "threads": 4,
+          "dropped_frames": 0,
+          "completed": 225,
+          "failed": 0
+        }
+      ],
+      "failures": [],
+      "passed": true
+    },
+    "synthetic_controls": {
+      "model": "vosk-model-small-en-us-0.15",
+      "passed": 13,
+      "total": 13,
+      "cases": [
+        {
+          "phrase": "stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 395.66,
+          "passed": true
+        },
+        {
+          "phrase": "cancel",
+          "commands": [
+            "cancel"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 115.93,
+          "passed": true
+        },
+        {
+          "phrase": "abort",
+          "commands": [
+            "abort"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 124.87,
+          "passed": true
+        },
+        {
+          "phrase": "quiet",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 99.19,
+          "passed": true
+        },
+        {
+          "phrase": "please stop",
+          "commands": [
+            "stop"
+          ],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 99.13,
+          "passed": true
+        },
+        {
+          "phrase": "quiet please",
+          "commands": [],
+          "interrupts": 1,
+          "completions": 1,
+          "processing_ms": 84.3,
+          "passed": true
+        },
+        {
+          "phrase": "about",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 86.05,
+          "passed": true
+        },
+        {
+          "phrase": "a boat",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 58.7,
+          "passed": true
+        },
+        {
+          "phrase": "can sell",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 72.64,
+          "passed": true
+        },
+        {
+          "phrase": "council",
+          "commands": [],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 85.56,
+          "passed": true
+        },
+        {
+          "phrase": "stop music",
+          "commands": [
+            "stop music"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 112.3,
+          "passed": true
+        },
+        {
+          "phrase": "cancel my order",
+          "commands": [
+            "cancel my order"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 165.1,
+          "passed": true
+        },
+        {
+          "phrase": "open calculator",
+          "commands": [
+            "open calculator"
+          ],
+          "interrupts": 0,
+          "completions": 1,
+          "processing_ms": 109.44,
+          "passed": true
+        }
+      ]
+    },
+    "synthetic_recall": {
+      "passed": 3,
+      "total": 3,
+      "cases": [
+        {
+          "expected": "what did i just ask",
+          "recognized": "what did i just ask",
+          "passed": true,
+          "message": "The last recorded request was “Close Notepad”.",
+          "elapsed_ms": 554.48
+        },
+        {
+          "expected": "what was your last reply",
+          "recognized": "what was your last reply",
+          "passed": true,
+          "message": "The recorded reply was “The user declined the approval dialog.”.",
+          "elapsed_ms": 625.15
+        },
+        {
+          "expected": "what happened to my last command",
+          "recognized": "what happened to my last command",
+          "passed": true,
+          "message": "The recorded status was denied. The reply was “The user declined the approval dialog.”.",
+          "elapsed_ms": 771.04
+        }
+      ]
+    },
+    "synthetic_notes": {
+      "primary": "search my notes for may pill",
+      "exact_transcript": false,
+      "results": [
+        {
+          "action": "search_notes",
+          "status": "notes_found",
+          "success": true,
+          "message": "No literal match for “may pill”. Matched alternate voice transcript “maple”.\n\ntrees.md (from line 1)\nmaple sample 17"
+        },
+        {
+          "action": "search_notes",
+          "status": "notes_no_match",
+          "success": false,
+          "message": "No verified match in 0 readable notes."
+        }
+      ],
+      "passed": true
+    }
+  },
+  "additional_speaker_diagnostics": {
+    "refresh_only": {
+      "modification": "e21be34 with max_gap=2 replaced by max_gap=1",
+      "results": {
+        "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz",
+        "sha256": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+        "exclude_speakers_from_sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+        "included_speakers": 73,
+        "model": "vosk-model-small-en-us-0.15",
+        "python": "3.12.14",
+        "os": "Linux",
+        "labels": {
+          "yes": {
+            "clips": 186,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 4,
+            "duplicates": 0
+          },
+          "no": {
+            "clips": 182,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 2,
+            "duplicates": 0
+          },
+          "_silence_": {
+            "clips": 408,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 408,
+            "duplicates": 0
+          },
+          "left": {
+            "clips": 164,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 3,
+            "duplicates": 0
+          },
+          "go": {
+            "clips": 182,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 6,
+            "duplicates": 0
+          },
+          "_unknown_": {
+            "clips": 186,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 6,
+            "duplicates": 0
+          },
+          "down": {
+            "clips": 174,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 3,
+            "duplicates": 0
+          },
+          "off": {
+            "clips": 171,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 1,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "right": {
+            "clips": 170,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 1,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "stop": {
+            "clips": 176,
+            "exact_stop": 158,
+            "any_interrupt": 158,
+            "any_command": 161,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "up": {
+            "clips": 188,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 2,
+            "missing_endpoint": 35,
+            "duplicates": 0
+          },
+          "on": {
+            "clips": 167,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 8,
+            "duplicates": 0
+          }
+        },
+        "elapsed_s": 283.06,
+        "other_speech": {
+          "clips": 1770,
+          "exact_stop": 0,
+          "any_interrupt": 0,
+          "any_command": 4,
+          "missing_endpoint": 77,
+          "duplicates": 0
+        }
+      }
+    },
+    "margin_only": {
+      "modification": "e21be34 with refresh threshold set to 9999999",
+      "results": {
+        "dataset": "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz",
+        "sha256": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+        "exclude_speakers_from_sha256": "49650f2341b26d886b46b3f4fb8fed59e30300b17550f1ee4a768b3106cf93a0",
+        "included_speakers": 73,
+        "model": "vosk-model-small-en-us-0.15",
+        "python": "3.12.14",
+        "os": "Linux",
+        "labels": {
+          "yes": {
+            "clips": 186,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 3,
+            "duplicates": 0
+          },
+          "no": {
+            "clips": 182,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 3,
+            "duplicates": 0
+          },
+          "_silence_": {
+            "clips": 408,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 408,
+            "duplicates": 0
+          },
+          "left": {
+            "clips": 164,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 3,
+            "duplicates": 0
+          },
+          "go": {
+            "clips": 182,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 6,
+            "duplicates": 0
+          },
+          "_unknown_": {
+            "clips": 186,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 1,
+            "missing_endpoint": 6,
+            "duplicates": 0
+          },
+          "down": {
+            "clips": 174,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 2,
+            "duplicates": 0
+          },
+          "off": {
+            "clips": 171,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "right": {
+            "clips": 170,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 1,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "stop": {
+            "clips": 176,
+            "exact_stop": 162,
+            "any_interrupt": 162,
+            "any_command": 165,
+            "missing_endpoint": 5,
+            "duplicates": 0
+          },
+          "up": {
+            "clips": 188,
+            "exact_stop": 1,
+            "any_interrupt": 1,
+            "any_command": 2,
+            "missing_endpoint": 33,
+            "duplicates": 0
+          },
+          "on": {
+            "clips": 167,
+            "exact_stop": 0,
+            "any_interrupt": 0,
+            "any_command": 0,
+            "missing_endpoint": 11,
+            "duplicates": 0
+          }
+        },
+        "elapsed_s": 276.75,
+        "other_speech": {
+          "clips": 1770,
+          "exact_stop": 1,
+          "any_interrupt": 1,
+          "any_command": 4,
+          "missing_endpoint": 77,
+          "duplicates": 0
+        }
+      }
+    }
+  },
+  "accelerated_pilot": {
+    "scope": "Synthetic commands via direct process_audio with no pacing, 1200 activations per run. On the baseline code the pilot manually replaced the decoder with the same model every 64 activations in the second run. Concurrent workloads differed.",
+    "without_refresh": [
+      {
+        "trials": 100,
+        "rss_mib": 226.66,
+        "uss_mib": 201.88,
+        "errors": 0,
+        "elapsed_s": 6.6
+      },
+      {
+        "trials": 200,
+        "rss_mib": 240.25,
+        "uss_mib": 215.47,
+        "errors": 0,
+        "elapsed_s": 13.9
+      },
+      {
+        "trials": 300,
+        "rss_mib": 253.44,
+        "uss_mib": 228.65,
+        "errors": 0,
+        "elapsed_s": 22.6
+      },
+      {
+        "trials": 400,
+        "rss_mib": 254.02,
+        "uss_mib": 229.23,
+        "errors": 0,
+        "elapsed_s": 29.1
+      },
+      {
+        "trials": 500,
+        "rss_mib": 254.1,
+        "uss_mib": 229.31,
+        "errors": 0,
+        "elapsed_s": 36.0
+      },
+      {
+        "trials": 600,
+        "rss_mib": 254.18,
+        "uss_mib": 229.39,
+        "errors": 0,
+        "elapsed_s": 43.2
+      },
+      {
+        "trials": 700,
+        "rss_mib": 254.64,
+        "uss_mib": 229.85,
+        "errors": 0,
+        "elapsed_s": 52.5
+      },
+      {
+        "trials": 800,
+        "rss_mib": 254.64,
+        "uss_mib": 229.85,
+        "errors": 0,
+        "elapsed_s": 63.7
+      },
+      {
+        "trials": 900,
+        "rss_mib": 254.64,
+        "uss_mib": 229.85,
+        "errors": 0,
+        "elapsed_s": 71.2
+      },
+      {
+        "trials": 1000,
+        "rss_mib": 255.91,
+        "uss_mib": 231.12,
+        "errors": 0,
+        "elapsed_s": 77.1
+      },
+      {
+        "trials": 1100,
+        "rss_mib": 255.91,
+        "uss_mib": 231.21,
+        "errors": 0,
+        "elapsed_s": 83.6
+      },
+      {
+        "trials": 1200,
+        "rss_mib": 255.91,
+        "uss_mib": 231.21,
+        "errors": 0,
+        "elapsed_s": 91.1
+      }
+    ],
+    "manual_refresh": [
+      {
+        "trials": 100,
+        "rss_mib": 225.48,
+        "uss_mib": 200.8,
+        "errors": 0,
+        "elapsed_s": 6.6
+      },
+      {
+        "trials": 200,
+        "rss_mib": 228.66,
+        "uss_mib": 203.97,
+        "errors": 0,
+        "elapsed_s": 13.1
+      },
+      {
+        "trials": 300,
+        "rss_mib": 229.44,
+        "uss_mib": 204.75,
+        "errors": 0,
+        "elapsed_s": 18.9
+      },
+      {
+        "trials": 400,
+        "rss_mib": 230.72,
+        "uss_mib": 206.04,
+        "errors": 0,
+        "elapsed_s": 25.1
+      },
+      {
+        "trials": 500,
+        "rss_mib": 231.07,
+        "uss_mib": 206.38,
+        "errors": 0,
+        "elapsed_s": 31.0
+      },
+      {
+        "trials": 600,
+        "rss_mib": 231.75,
+        "uss_mib": 205.09,
+        "errors": 0,
+        "elapsed_s": 37.6
+      },
+      {
+        "trials": 700,
+        "rss_mib": 231.75,
+        "uss_mib": 205.05,
+        "errors": 0,
+        "elapsed_s": 43.4
+      },
+      {
+        "trials": 800,
+        "rss_mib": 231.75,
+        "uss_mib": 207.07,
+        "errors": 0,
+        "elapsed_s": 50.4
+      },
+      {
+        "trials": 900,
+        "rss_mib": 231.75,
+        "uss_mib": 207.07,
+        "errors": 0,
+        "elapsed_s": 57.0
+      },
+      {
+        "trials": 1000,
+        "rss_mib": 231.75,
+        "uss_mib": 205.16,
+        "errors": 0,
+        "elapsed_s": 63.1
+      },
+      {
+        "trials": 1100,
+        "rss_mib": 231.75,
+        "uss_mib": 205.16,
+        "errors": 0,
+        "elapsed_s": 70.0
+      },
+      {
+        "trials": 1200,
+        "rss_mib": 231.75,
+        "uss_mib": 205.16,
+        "errors": 0,
+        "elapsed_s": 76.1
+      }
+    ]
+  }
+}
