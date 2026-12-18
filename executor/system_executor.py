@@ -20,6 +20,7 @@ from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite
 from utils.logger import get_logger
 
 from executor.desktop_input import get_desktop_input
+from executor.windows_apps import open_registered_app
 
 logger = get_logger(__name__)
 
@@ -479,6 +480,26 @@ def _find_shortcuts(name):
     return matches
 
 
+def _desktop_shortcuts(key):
+    """Check direct desktop links, including redirected Windows desktops."""
+    from win32com.shell import shell, shellcon
+    from pywintypes import com_error
+    found = set()
+    for folder in (shellcon.CSIDL_DESKTOPDIRECTORY, shellcon.CSIDL_COMMON_DESKTOPDIRECTORY):
+        try:
+            desktop = Path(shell.SHGetFolderPath(0, folder, 0, 0))
+        except com_error:
+            continue
+        if not desktop.is_absolute() or desktop.as_posix().startswith("//") or not desktop.is_dir():
+            continue
+        root = desktop.resolve(strict=True)
+        for path in root.glob("*.lnk"):
+            if (_shortcut_key(path.stem) == key and not path.is_symlink() and path.is_file()
+                    and path.resolve(strict=True).parent == root):
+                found.add(path)
+    return found
+
+
 def _open_windows_app(target):
     key = _shortcut_key(target)
     try:
@@ -492,7 +513,22 @@ def _open_windows_app(target):
                 return {"success": True, "status": "submitted", "app_used": key,
                         "message": f"Windows accepted the {target} launch request. Check the window."}
 
+        # Prefer the registered package for Store apps, including Instagram.
+        prefer_package = key in {"instagram", "whatsapp", "spotify", "netflix", "messenger"}
+        if prefer_package:
+            registered = open_registered_app(target)
+            if registered is not None:
+                return registered
         matches = _find_shortcuts(key)
+        if not matches and not prefer_package:
+            registered = open_registered_app(target)
+            if registered is not None:
+                return registered
+        if not matches and key == "instagram" and not command_cancelled():
+            try:
+                matches = _desktop_shortcuts(key)
+            except (ImportError, OSError, RuntimeError, AttributeError):
+                matches = set()
         if command_cancelled():
             return cancelled_result()
         if len(matches) != 1:
@@ -567,7 +603,10 @@ def open_app(target: str) -> Dict:
             logger.debug("Chrome browser controller unavailable: %s", exc)
         # Continue through the Start Menu scanner / OS fallback.
 
-    # Special Case: Native Store Apps / URIs
+    if IS_WINDOWS:
+        return _open_windows_app(target)
+
+    # Non-Windows URI handlers
     uri_map = {
         "whatsapp": "whatsapp:",
         "spotify": "spotify:",
@@ -585,9 +624,6 @@ def open_app(target: str) -> Dict:
                     "output": requested_uri}
         except Exception as e:
             logger.warning(f"URI launch failed for {requested_uri}, falling back to shortcut scan: {e}")
-
-    if IS_WINDOWS:
-        return _open_windows_app(target)
 
     # Generic fallback: hand target to the OS default handler (no shell).
     try:

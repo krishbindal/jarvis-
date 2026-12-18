@@ -25,6 +25,8 @@ def sources(root):
     yield Path("config.py")
     yield Path("main.py")
     yield Path("ui/styles.qss")
+    yield Path("diagnostics/evidence.py")
+    yield Path("diagnostics/jarvis_master_check.py")
     for name in PACKAGES:
         for path in sorted((root / name).rglob("*.py")):
             if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):

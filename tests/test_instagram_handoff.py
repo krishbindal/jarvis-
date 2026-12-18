@@ -19,7 +19,8 @@ class InstagramLaunchTests(unittest.TestCase):
         from automation.executor import execute_automation_plan
         from core.context_state import ContextState
         context = ContextState()
-        with (patch("executor.system_executor._native_open") as native,
+        with (patch("executor.system_executor.IS_WINDOWS", False),
+              patch("executor.system_executor._native_open") as native,
               patch("os.startfile", create=True) as shell,
               patch("webbrowser.open", return_value=True) as browser):
             result = execute_automation_plan(build_automation_plan("OPEN INSTAGRAM", {}), context)
@@ -33,7 +34,7 @@ class InstagramLaunchTests(unittest.TestCase):
 
     def test_browser_error_is_a_failure(self):
         with patch("webbrowser.open", side_effect=skill.webbrowser.Error("unavailable")):
-            self.assertEqual(skill.execute("instagram")["status"], "open_failed")
+            self.assertEqual(skill.execute("instagram website")["status"], "open_failed")
 
     def test_browser_false_is_a_failure(self):
         with (

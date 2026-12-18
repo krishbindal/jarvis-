@@ -11,6 +11,7 @@ from executor import conversion_executor as conversion
 
 class ConversionSafetyTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("shutil.which", return_value="ffmpeg"))
         self.enterContext(patch("core.action_policy.ActionApprovalManager.request", return_value=True))
 
     def test_ffmpeg_creates_unique_file_while_preserving_existing_output(self):
@@ -83,7 +84,7 @@ class ConversionSafetyTests(unittest.TestCase):
 
     def test_pdf_conversion_rejects_invalid_input_without_overwriting(self):
         with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / "photo.txt"
+            source = Path(folder) / "photo.png"
             source.write_text("not a picture")
             target = source.with_suffix(".pdf")
             target.write_bytes(b"existing")

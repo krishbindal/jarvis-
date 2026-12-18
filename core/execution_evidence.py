@@ -69,6 +69,11 @@ def summarize_execution_results(
             "attempted_steps": 0,
         }
 
+    if passed == count == total == 1 and collected[0]["status"] == "app_launch_requested":
+        return {"success": True, "status": "app_launch_requested",
+                "message": "Launch requested. Check the app window.",
+                "reported_successes": 1, "attempted_steps": 1}
+
     if passed == count == total == 1 and collected[0]["status"] == "browser_open_requested":
         return {
             "success": True,

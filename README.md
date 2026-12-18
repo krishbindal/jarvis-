@@ -46,6 +46,19 @@ binaries and external service credentials are separate from the hardware tests.
 To uninstall, close the app and remove the two folders listed in the Desktop
 folder's `Read me.txt`.
 
+## Convert local files
+
+Select **Convert file** in the dashboard, choose the source and output format, then review the filled command and select **Run Task**. Confirm the file and destination. JARVIS saves a new file beside the original with a numbered suffix when necessary. Type `file conversions` to see examples and missing local dependencies.
+
+| Source | Available outputs |
+| --- | --- |
+| Single PNG, JPEG, BMP, TIFF, WebP or GIF image up to 30 megapixels | PNG, JPG, BMP, WebP or PDF |
+| UTF-8 plain text up to 1 MB | PDF |
+| Unencrypted PDF with selectable text | TXT, up to 300 pages and 2 million characters |
+| WAV, FLAC, OGG, Opus, M4A, AAC, MP4, MOV, MKV, WebM or AVI | MP3 when FFmpeg is installed |
+
+Try `Convert "C:\Photos\Trip and Family.png" to JPG`. Image and document inputs are limited to 64 MB. White replaces transparency in JPG, BMP and PDF. PDF extraction returns plain text and can lose layout. Scans need OCR. Office documents and animated images are unsupported. Text conversions use the existing Qt installation in a separate process with a 45-second timeout. File publication uses hard links, so use a local drive that supports them, such as NTFS.
+
 ## Universal Desktop Automation
 - Natural-language → structured intent planner that emits `{goal, steps[]}` without hardcoded app/site flows.
 - Task planner maps steps to generic actions (`open_app`, `open_url`, `search`, `click`, `type`, `scroll`, `download`) and reuses current app/browser context.
@@ -284,7 +297,7 @@ See the [deep audit findings](docs/DEEP_AUDIT.md) and the [release-readiness che
 
 The `deep_research` skill currently retrieves **up to three real English Wikipedia article introductions** through the Wikimedia API. It includes the retrieved article URLs, labels those excerpts as a *limited encyclopedia overview*, and fails if it cannot retrieve any attributable sources. **This is not a comprehensive web search, real-time news research, independent fact-check, or guarantee that article content is accurate.** Jarvis no longer prompts an AI to pretend it searched the web or invent citations. An internet connection is required.
 
-“Open Instagram” requests approval to open https://www.instagram.com/ in the default browser. It reports the browser handoff separately from page loading. Only valid Instagram usernames are accepted. Parsed commands in the LRU cache are now deep-copied on storage and lookup, so downstream execution cannot alter another command's cached target.
+On Windows, `Open Instagram` and `Open Insta app` check registered apps, then exact Start menu and Desktop shortcuts. Review the Windows app ID or shortcut path before approving. A denied, ambiguous or failed launch never switches to the browser. A packaged web app can still use Edge internally. Use `Open Instagram website` for the default browser, `Open Instagram in Chrome` for a standard Chrome installation or `Instagram for @example` for a profile. Launch requests do not verify that a window appeared. Parsed commands in the LRU cache are now deep-copied on storage and lookup, so downstream execution cannot alter another command's cached target.
 
 ### Honest routing-only diagnostic statistics
 
