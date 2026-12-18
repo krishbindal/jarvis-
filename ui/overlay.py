@@ -73,7 +73,7 @@ class JarvisOverlay(QWidget):
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
-        self._timer.start(40) # 25 FPS – Better for low-end PCs
+        self._timer.setInterval(40)
 
         # Timers belong to this widget, so they cannot fire after Qt deletes it.
         self._status_reset_timer = QTimer(self)
@@ -100,6 +100,15 @@ class JarvisOverlay(QWidget):
             ):
                 self._events.subscribe(event_name, callback)
                 self._bus_handlers.append((event_name, callback))
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._closed:
+            self._timer.start()
+
+    def hideEvent(self, event) -> None:
+        self._timer.stop()
+        super().hideEvent(event)
 
     def closeEvent(self, event) -> None:
         """Release subscriptions and QTimers before the widget is destroyed."""

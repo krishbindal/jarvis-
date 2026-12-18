@@ -25,7 +25,7 @@ class SkillConsentTests(unittest.TestCase):
             (browser_agent, "go to example.org", "https://example.org"),
             (browser_agent, "read page example.org", "https://example.org"),
             (browser_agent, "search tea & coffee", "tea+%26+coffee"),
-            (instagram_skill, "instagram for sample", "instagram://user?username=sample"),
+            (instagram_skill, "instagram for sample", "https://www.instagram.com/sample/"),
             (research_skill, "Ada Lovelace", "Ada Lovelace"),
             (reminder, "timer 2 minutes for read later", "read later"),
         ):

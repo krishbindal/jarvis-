@@ -24,6 +24,7 @@ def sources(root):
     """Copy application modules only. Exclude personal settings, databases and logs."""
     yield Path("config.py")
     yield Path("main.py")
+    yield Path("ui/styles.qss")
     for name in PACKAGES:
         for path in sorted((root / name).rglob("*.py")):
             if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
@@ -54,7 +55,7 @@ def safe_env(app):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
         ("JARVIS_", "PYTHON", "N8N_", "GROQ_", "GEMINI_", "EMAIL_", "SMTP_", "JH_"))}
     env.update(PYTHON_DOTENV_DISABLED="1", PYTHONNOUSERSITE="1", PYTHONUTF8="1",
-               VOICE_MODEL_PATH=str(app / "voice" / "model"), PYGAME_HIDE_SUPPORT_PROMPT="1",
+               WAKE_MODEL_NAME="", VOICE_MODEL_PATH=str(app / "voice" / "model"), PYGAME_HIDE_SUPPORT_PROMPT="1",
                N8N_WEBHOOK_URL="", JARVIS_ALLOW_CLOUD_STT="0", JARVIS_ALLOW_CLOUD_TTS="0",
                JARVIS_LOG_COMMAND_TEXT="0")
     return env
@@ -78,7 +79,7 @@ def confirm(question):
         print("Unrecognized reply. Nothing has started. Please type yes or no.")
 
 
-def launch_dashboard(app, results):
+def launch_dashboard(app, results, *, source=None):
     print("The full assistant uses your microphone, stores local history and can run desktop actions.")
     if not confirm("Launch JARVIS?"):
         print("Launch cancelled. The dashboard did not start.")
@@ -109,7 +110,7 @@ def launch_dashboard(app, results):
     }
     try:
         with subprocess.Popen(
-            [sys.executable, "-s", "-X", "utf8", "-X", "faulthandler", "-u", "main.py"],
+            [sys.executable, "-s", "-X", "utf8", "-X", "faulthandler", "-u", str((source or app).resolve() / "main.py")],
             cwd=app, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace",
         ) as child:
@@ -278,8 +279,11 @@ def main():
         expected = (Path(os.environ["LOCALAPPDATA"]) / "JarvisTest").resolve()
         if sys.prefix == sys.base_prefix or base.parent != expected:
             raise SystemExit("Unable to verify the JARVIS installation folder.")
-        app = base / "app"
-    if mode in {"app", "installed"}:
+        if not (app / "main.py").is_file() or not (app / "ui/styles.qss").is_file():
+            raise SystemExit("Extract the entire JARVIS update folder before starting.")
+        # Use updated code and assets with the existing local model and working data.
+        raise SystemExit(launch_dashboard(base / "app", Path(sys.argv[2]), source=app))
+    if mode == "app":
         raise SystemExit(launch_dashboard(app, Path(sys.argv[2])))
     elif mode == "test":
         menu(app, Path(sys.argv[2]))

@@ -1,7 +1,6 @@
 """Instagram launcher with validated usernames and truthful open results."""
 from __future__ import annotations
 
-import os
 import re
 import webbrowser
 import json
@@ -9,11 +8,9 @@ from typing import Any, Dict
 from urllib.parse import quote
 
 from core.action_policy import ApprovalPreview, check_action
-from utils.logger import get_logger
 
-logger = get_logger(__name__)
 SKILL_NAME = "instagram"
-SKILL_DESCRIPTION = "Request Instagram app/profile launch without claiming profile loaded."
+SKILL_DESCRIPTION = "Request Instagram in the browser without claiming profile loaded."
 SKILL_PATTERNS = [
     r"(?:open\s+)?instagram\s*(?:for\s+)?(.*)?$",
     r"insta\s*(.*)?$",
@@ -51,38 +48,28 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
             "message": "Instagram usernames may contain only letters, digits, periods and underscores (up to 30 characters).",
         }
 
-    uri = "instagram://" if not username else "instagram://user?username=" + quote(username, safe="")
     url = "https://www.instagram.com/" + (quote(username, safe="") + "/" if username else "")
     denied = check_action("skill:instagram", ApprovalPreview(
-        "Open Instagram with browser fallback", json.dumps({"app": uri, "browser": url}, indent=2)))
+        f"Open {url} in the default browser", json.dumps({"browser": url}, indent=2)))
     if denied is not None:
         return denied
-    if hasattr(os, "startfile"):
-        try:
-            os.startfile(uri)
-            return {
-                "success": True,
-                "status": "launch_requested",
-                "message": "Instagram launch was handed to Windows. Page loading was not verified.",
-            }
-        except (OSError, ValueError):
-            logger.info("[INSTAGRAM] Native launch unavailable; using browser fallback")
-
     from core.command_control import command_cancelled, cancelled_result
     if command_cancelled():
         return cancelled_result()
     try:
         accepted = webbrowser.open(url)
-    except (OSError, ValueError):
+    except (OSError, ValueError, webbrowser.Error):
         accepted = False
     if not accepted:
         return {
             "success": False,
             "status": "open_failed",
-            "message": "Neither Instagram nor a browser confirmed accepting the launch request.",
+            "message": "Could not send Instagram to the default browser. Check your HTTPS browser settings.",
         }
     return {
         "success": True,
         "status": "browser_open_requested",
+        "app_used": None,
+        "resolved_target": url,
         "message": "Browser accepted the Instagram URL. Profile loading was not verified.",
     }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from ui.main_window import JarvisWindow
@@ -28,8 +29,10 @@ def launch_ui(event_bus: EventBus) -> tuple[JarvisWindow, JarvisOverlay]:
 
         # Floating Overlay HUD (Phase 17)
         overlay = JarvisOverlay(event_bus=event_bus)
-        overlay.show()
-        ui_logger.info("Overlay HUD displayed.")
+        # The always-on-top HUD would otherwise cover controls on smaller screens.
+        window.windowHandle().windowStateChanged.connect(
+            lambda state: overlay.setVisible(state == Qt.WindowMinimized)
+        )
 
         return window, overlay
 

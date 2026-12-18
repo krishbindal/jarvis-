@@ -27,10 +27,18 @@ and save no recordings. Review reports before sharing. If input fails, enable
 microphone access for desktop apps and select your default devices in Windows Sound settings.
 
 **Open JARVIS.cmd** launches the real app separately. Use TALK for voice input.
+If the input stream fails, check microphone privacy and the default input,
+then pick your microphone from the list and select **Retry mic**. Try the
+Windows WASAPI entry for your own microphone if the system default fails.
+The list includes alternative drivers for the same hardware. JARVIS opens only
+the selected input. Restart after connecting a new device. This kit uses
+manual TALK activation and skips loading optional wake-word models.
 If an older Desktop launcher silently closes after lowercase `yes`, type `YES`
 or use **Start JARVIS.cmd** from the latest extracted project. That launcher
-reuses an existing hardware kit without replacing its files. Keep its
-`scripts` folder beside it. It accepts `yes`, `YES` or `y`. Blank input cancels.
+runs the updated dashboard from the extracted folder using the installed
+Python, model and working directory. Keep the entire folder together and
+use this launcher each time. The old shortcut still runs the original code.
+Close the old app first. It accepts `yes`, `YES` or `y`. Blank input cancels.
 If startup fails, check the adjacent `Results` folder for a `startup-*.json`
 report containing the last startup stage, error category and process exit code.
 The app can perform actions and keep local history. Automatic wake models, browser
@@ -276,7 +284,7 @@ See the [deep audit findings](docs/DEEP_AUDIT.md) and the [release-readiness che
 
 The `deep_research` skill currently retrieves **up to three real English Wikipedia article introductions** through the Wikimedia API. It includes the retrieved article URLs, labels those excerpts as a *limited encyclopedia overview*, and fails if it cannot retrieve any attributable sources. **This is not a comprehensive web search, real-time news research, independent fact-check, or guarantee that article content is accurate.** Jarvis no longer prompts an AI to pretend it searched the web or invent citations. An internet connection is required.
 
-The Instagram skill synchronously requests an app or browser launch and reports whether the operating system/browser accepted that request; it does **not** claim the profile loaded. Only valid Instagram usernames are accepted. Parsed commands in the LRU cache are now deep-copied on storage and lookup, so downstream execution cannot alter another command's cached target.
+“Open Instagram” requests approval to open https://www.instagram.com/ in the default browser. It reports the browser handoff separately from page loading. Only valid Instagram usernames are accepted. Parsed commands in the LRU cache are now deep-copied on storage and lookup, so downstream execution cannot alter another command's cached target.
 
 ### Honest routing-only diagnostic statistics
 

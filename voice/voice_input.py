@@ -115,6 +115,29 @@ def _offline_result(result, *, answering=False):
     return text
 
 
+def _input_devices():
+    """Enumerate inputs for local selection without opening any of them."""
+    try:
+        hosts = sd.query_hostapis()
+        return {
+            index: (device["name"], hosts[device["hostapi"]]["name"])
+            for index, device in enumerate(sd.query_devices())
+            if device["max_input_channels"] > 0
+        }
+    except Exception:
+        return {}
+
+
+def _audio_error_code(exc):
+    # PortAudioError also carries a device description and host error text.
+    # Keep only the bounded numeric code for display and diagnostics.
+    if type(exc).__name__ == "PortAudioError" and len(exc.args) >= 2:
+        code = exc.args[1]
+        if type(code) is int and -10000 <= code < -9000:
+            return code
+    return None
+
+
 class VoiceListener:
     def __init__(self, event_bus, *, pending_question: Callable[[], int | None] | None = None):
         self._event_bus = event_bus
@@ -130,6 +153,9 @@ class VoiceListener:
         self._closed = False
         self._cloud_slot = threading.BoundedSemaphore(1)
         self._mic_status = "idle"
+        self._mic_error = None
+        self._input_devices = {}
+        self._input_device = None
         self._oww_model = None
         self._upload_active = False
         self._state_revision = 0
@@ -154,6 +180,7 @@ class VoiceListener:
             self._event_bus.subscribe("jarvis_wake", self._on_jarvis_wake)
             self._event_bus.subscribe("overlay_state", self._on_overlay_state)
             self._event_bus.subscribe("system_shutdown", self.stop)
+            self._event_bus.subscribe("voice_retry", self._retry_microphone)
             self._event_bus.subscribe("interrupt_autonomy", self._cancel_capture)
         
         # Load Vosk Model once
@@ -189,6 +216,10 @@ class VoiceListener:
         except Exception as exc:  # noqa: BLE001
             logger.error("Failed to load Vosk model: %s", exc)
 
+        if not config.WAKE_MODEL_NAME:
+            logger.info("[VOICE] Manual activation enabled. Use TALK for voice commands.")
+            return
+
         # Load OpenWakeWord directly into VoiceListener to avoid sounddevice conflicts
         try:
             import openwakeword
@@ -208,9 +239,12 @@ class VoiceListener:
             label = {
                 "idle": "Mic inactive", "starting": "Starting microphone…",
                 "model": "Voice unavailable • check the Vosk model",
-                "device": "Microphone unavailable • text commands ready",
+                "device": ("Microphone unavailable • check input and privacy settings" if sd is not None
+                           else "Microphone unavailable • audio backend missing"),
                 "stopped": "Mic off",
             }.get(self._mic_status, "Mic active • " + ("wake word or TALK" if self._oww_model else "TALK only"))
+            if self._mic_status == "device" and self._mic_error is not None:
+                label = f"Mic unavailable (PortAudio {self._mic_error}) • choose input"
             if self._listening_for_command:
                 label = "Listening • " + ("cloud enabled" if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY else "local only")
             if self._upload_active:
@@ -219,6 +253,8 @@ class VoiceListener:
             self._event_bus.emit("voice_state", {
                 "label": label, "available": ready and not self._listening_for_command,
                 "revision": self._state_revision, "notice": notice,
+                "retry": self._mic_status == "device" and sd is not None and not self._closed,
+                "inputs": self._input_devices.copy() if self._mic_status == "device" else {},
             })
 
     def _transcribe_online(self, audio_data: bytes, *, generation=None) -> Optional[str]:
@@ -524,12 +560,22 @@ class VoiceListener:
     def _run(self):
         logger.info("[VOICE] Starting background hybrid voice listener.")
         try:
+            settings = {}
+            if self._input_device is not None:
+                selected = self._input_devices[self._input_device]
+                if _input_devices().get(self._input_device) != selected:
+                    raise RuntimeError("Input changed. Select the device again.")
+                settings["device"] = self._input_device
+                if selected[1] == "Windows WASAPI":
+                    # Request shared-mode conversion for e.g. a 48 kHz Windows mixer.
+                    settings["extra_settings"] = sd.WasapiSettings(auto_convert=True)
             with sd.RawInputStream(
                 samplerate=16000,
                 dtype='int16',
                 channels=1,
                 blocksize=1280, # Match OpenWakeWord's preference
-                callback=self._callback
+                callback=self._callback,
+                **settings,
             ) as stream:
                 with self._buffer_lock:
                     if not self._running:
@@ -539,12 +585,27 @@ class VoiceListener:
                 while self._running and stream.active:
                     sd.sleep(100)
         except Exception as exc:
-            logger.error("[VOICE] Microphone failed (%s)", type(exc).__name__)
+            self._mic_error = _audio_error_code(exc)
+            logger.error("[VOICE] Microphone failed (%s, code=%s)", type(exc).__name__, self._mic_error)
         finally:
+            inputs = _input_devices() if not self._closed else {}
             with self._buffer_lock:
+                self._input_devices = inputs
                 self._running = False
                 self._mic_status = "stopped" if self._closed else "device"
                 self._cancel_capture()
+
+    def _retry_microphone(self, device=None):
+        """Only open the requested input after an explicit retry and worker shutdown."""
+        with self._buffer_lock:
+            if self._closed or self._running or self._mic_status != "device" or sd is None:
+                return
+            if any(worker and worker.is_alive() for worker in (self._thread, self._audio_worker)):
+                return
+            if device is not None and (type(device) is not int or device not in self._input_devices):
+                return
+            self._input_device = device
+            self.start()
 
     def start(self):
         if self._running:
@@ -555,6 +616,7 @@ class VoiceListener:
             return
         self._closed = False
         self._running = True
+        self._mic_error = None
         self._mic_status = "starting"
         self._publish_state()
         try:

@@ -43,7 +43,7 @@ def _play_blocking(path: Path) -> None:
 def play_startup_sound() -> None:
     """Play the cinematic startup sound before launching UI."""
     if not STARTUP_SOUND.exists():
-        print(f"Startup sound not found at {STARTUP_SOUND}; continuing without audio.")
+        # A custom startup track is optional. Avoid logging the local user path.
         return
 
     if not _init_mixer():
