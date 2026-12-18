@@ -4,6 +4,34 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 
 [Measured acceptance results](docs/ACCEPTANCE-f86a597.md) cover offline speech, local planning, permissions, desktop startup and live service fixtures. Physical Windows, microphone and speaker acceptance remains open.
 
+## Guided Windows hardware test
+
+On Windows 10 or 11 x64, extract the full project ZIP and double-click
+`Install Windows Test.cmd`. Use a fresh copy. The installer uses a verified uv
+0.14.0 archive to install private Python 3.11, then installs the constrained
+project requirements and verifies the small English Vosk model. Internet is
+required. It creates a new folder under `%LOCALAPPDATA%\JarvisTest` and a
+**JARVIS Hardware Test** folder on the Windows Desktop. Existing folders stay intact.
+No administrator access, startup task or API key is needed.
+
+Close the full assistant before testing. In **Start tests.cmd**, choose **1** to
+check the default input, **2** for six prompted phrases and **5** to check speaker
+playback. For a full session use **3** in quiet surroundings and **4** with
+background noise. Type YES for capture, then press Enter before each phrase
+and wait for the cue. The microphone stays open until that session ends.
+Option **7** monitors idle input for 30 minutes with wake detection disabled.
+It requires at least 95% of nominal frames, no gap over two seconds, no queue
+drops or reported input overflows, and clean shutdown. It does not score speech.
+Use **6** to open the timestamped JSON reports. The tests have no tool dispatcher
+and save no recordings. Review reports before sharing. If input fails, enable
+microphone access for desktop apps and select your default devices in Windows Sound settings.
+
+**Open JARVIS.cmd** launches the real app separately. Use TALK for voice input.
+The app can perform actions and keep local history. Automatic wake models, browser
+binaries and external service credentials are separate from the hardware tests.
+To uninstall, close the app and remove the two folders listed in the Desktop
+folder's `Read me.txt`.
+
 ## Universal Desktop Automation
 - Natural-language → structured intent planner that emits `{goal, steps[]}` without hardcoded app/site flows.
 - Task planner maps steps to generic actions (`open_app`, `open_url`, `search`, `click`, `type`, `scroll`, `download`) and reuses current app/browser context.
