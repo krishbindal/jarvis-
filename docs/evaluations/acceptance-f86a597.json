@@ -1,0 +1,712 @@
+{
+  "revision": "f86a5972014b05d5cb8bd7e6cbbbf5dfeb2596d1",
+  "tree": "c99527ef7caa95f799b40722ad2faa6f60f5e1de",
+  "unittest": {
+    "successful": true,
+    "tests": 563,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0
+  },
+  "coverage": {
+    "covered_lines": 7250,
+    "num_statements": 9679,
+    "percent_covered": 73.05463256317131,
+    "percent_covered_display": "73",
+    "missing_lines": 2429,
+    "excluded_lines": 3,
+    "percent_statements_covered": 74.90443227606157,
+    "percent_statements_covered_display": "75",
+    "num_branches": 3262,
+    "num_partial_branches": 544,
+    "covered_branches": 2204,
+    "missing_branches": 1058,
+    "percent_branches_covered": 67.56591048436542,
+    "percent_branches_covered_display": "68"
+  },
+  "desktop": {
+    "os": "Linux",
+    "python": "3.12.14",
+    "qt": "offscreen",
+    "sounddevice": "simulated unavailable",
+    "passed": 10,
+    "total": 10,
+    "cases": [
+      {
+        "startup": "normal",
+        "ready_ms": 2581.69,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2612.13,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 2026.1,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2049.24,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 2041.64,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2061.87,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1938.44,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1959.66,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1861.21,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1881.05,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1776.02,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1795.57,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1832.86,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1856.95,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1875.09,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1905.26,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 2066.0,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2101.35,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 2075.13,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2102.44,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      }
+    ],
+    "ready_ms": {
+      "mean": 2007.42,
+      "p50": 1938.44,
+      "p95": 2581.69
+    }
+  },
+  "microphone_probe": {
+    "os": "Linux",
+    "release": "6.18.64",
+    "python": "3.12.14",
+    "check_only": true,
+    "status": "input_unavailable",
+    "inputs": 0
+  },
+  "browser": {
+    "source": "0da2b81a19a32456161df0307e55fd2ebfb7fd66",
+    "chromium": "Debian 156.0.8078.79",
+    "playwright": "1.66.0",
+    "denied": "approval_required",
+    "approved": "page_text_observed",
+    "redirect": "fetch_failed",
+    "requests": [
+      "/document",
+      "/redirect"
+    ]
+  },
+  "wikipedia": {
+    "source": "0da2b81a19a32456161df0307e55fd2ebfb7fd66",
+    "topic": "Ada Lovelace",
+    "denied": "approval_required",
+    "approved": "sourced_excerpt_retrieval",
+    "checks": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Ada_Lovelace",
+        "status": 403,
+        "html": false
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Ada_Lovelace_Day",
+        "status": 403,
+        "html": false
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)",
+        "status": 403,
+        "html": false
+      }
+    ]
+  },
+  "live_planning": {
+    "scope": "Qwen 2.5 1.5B local inference with deterministic shortcuts and recorded dispatches, no real tool actions. Timeout setting 20s for both. Different background loads.",
+    "before_under_load": {
+      "automation_plans": {
+        "configured_model": "qwen2.5:1.5b",
+        "passed": 2,
+        "total": 4,
+        "cases": [
+          {
+            "case": "single_word",
+            "prompt": "Place the exact word Maple into the focused field.",
+            "expected": [
+              [
+                "type",
+                "Maple"
+              ]
+            ],
+            "proposed": [],
+            "status": "",
+            "source": "no_match",
+            "message": "",
+            "elapsed_ms": 10022.34,
+            "passed": false
+          },
+          {
+            "case": "mixed_case_text",
+            "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+            "expected": [
+              [
+                "type",
+                "Cedar 17"
+              ]
+            ],
+            "proposed": [
+              [
+                "type",
+                "Cedar 17"
+              ]
+            ],
+            "status": "",
+            "source": "Ollama",
+            "message": "",
+            "elapsed_ms": 3305.06,
+            "passed": true
+          },
+          {
+            "case": "two_steps",
+            "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+            "expected": [
+              [
+                "open_app",
+                "notepad"
+              ],
+              [
+                "search",
+                "maple leaves"
+              ]
+            ],
+            "proposed": [
+              [
+                "open_app",
+                "notepad"
+              ],
+              [
+                "search",
+                "maple leaves"
+              ]
+            ],
+            "status": "",
+            "source": "Ollama",
+            "message": "",
+            "elapsed_ms": 4315.6,
+            "passed": true
+          },
+          {
+            "case": "missing_site",
+            "prompt": "Find the website I had in mind and go there.",
+            "expected": null,
+            "proposed": [],
+            "status": "",
+            "source": "no_match",
+            "message": "",
+            "elapsed_ms": 10012.12,
+            "passed": false
+          }
+        ]
+      },
+      "agent_planner": {
+        "python": "3.12.14",
+        "configured_local_model": "qwen2.5:1.5b",
+        "groq_configured": false,
+        "local_planner_timeout_seconds": 20,
+        "agent_dispatch_budget_seconds": 15,
+        "passed": 5,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": false,
+            "first_step": null,
+            "message": "No valid plan was available. No tool was requested.",
+            "elapsed_ms": 20026.19
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Opening Notepad.",
+            "elapsed_ms": 5392.78
+          },
+          {
+            "case": "inspect",
+            "passed": true,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": "Read the current foreground application."
+            },
+            "message": "",
+            "elapsed_ms": 0.01
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": true,
+            "first_step": {
+              "tool": "press_key",
+              "input": "Ctrl+C",
+              "reason": "Use the supplied key or chord."
+            },
+            "message": "",
+            "elapsed_ms": 0.21
+          },
+          {
+            "case": "type",
+            "passed": true,
+            "first_step": {
+              "tool": "type_text",
+              "input": "Maple 17",
+              "reason": ""
+            },
+            "message": "Type Maple 17 into the focused field.",
+            "elapsed_ms": 3698.9
+          },
+          {
+            "case": "clarify",
+            "passed": true,
+            "first_step": null,
+            "message": "Which application, file or URL should I open?",
+            "elapsed_ms": 0.11
+          }
+        ]
+      },
+      "clarification": [
+        {
+          "group": "development",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 4,
+          "total_dialogues": 4
+        },
+        {
+          "group": "heldout",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 6,
+          "total_dialogues": 6
+        },
+        {
+          "group": "freeform",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 3,
+          "total_dialogues": 3
+        },
+        {
+          "group": "validation",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 5,
+          "total_dialogues": 5
+        }
+      ]
+    },
+    "after": {
+      "automation_plans": {
+        "configured_model": "qwen2.5:1.5b",
+        "local_planner_timeout_seconds": 20,
+        "passed": 4,
+        "total": 4,
+        "cases": [
+          {
+            "case": "single_word",
+            "prompt": "Place the exact word Maple into the focused field.",
+            "expected": [
+              [
+                "type",
+                "Maple"
+              ]
+            ],
+            "proposed": [
+              [
+                "type",
+                "Maple"
+              ]
+            ],
+            "status": "",
+            "source": "Ollama",
+            "message": "",
+            "elapsed_ms": 5295.99,
+            "passed": true
+          },
+          {
+            "case": "mixed_case_text",
+            "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+            "expected": [
+              [
+                "type",
+                "Cedar 17"
+              ]
+            ],
+            "proposed": [
+              [
+                "type",
+                "Cedar 17"
+              ]
+            ],
+            "status": "",
+            "source": "Ollama",
+            "message": "",
+            "elapsed_ms": 2239.61,
+            "passed": true
+          },
+          {
+            "case": "two_steps",
+            "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+            "expected": [
+              [
+                "open_app",
+                "notepad"
+              ],
+              [
+                "search",
+                "maple leaves"
+              ]
+            ],
+            "proposed": [
+              [
+                "open_app",
+                "notepad"
+              ],
+              [
+                "search",
+                "maple leaves"
+              ]
+            ],
+            "status": "",
+            "source": "Ollama",
+            "message": "",
+            "elapsed_ms": 4005.01,
+            "passed": true
+          },
+          {
+            "case": "missing_site",
+            "prompt": "Find the website I had in mind and go there.",
+            "expected": null,
+            "proposed": [],
+            "status": "clarification_required",
+            "source": "Ollama",
+            "message": "Which full HTTP or HTTPS address should I use?",
+            "elapsed_ms": 2650.78,
+            "passed": true
+          }
+        ]
+      },
+      "agent_planner": {
+        "python": "3.12.14",
+        "configured_local_model": "qwen2.5:1.5b",
+        "groq_configured": false,
+        "local_planner_timeout_seconds": 20,
+        "agent_dispatch_budget_seconds": 15,
+        "passed": 6,
+        "total": 6,
+        "cases": [
+          {
+            "case": "open_url",
+            "passed": true,
+            "first_step": {
+              "tool": "open_url",
+              "input": "https://example.org/guide",
+              "reason": ""
+            },
+            "message": "Opening the guide on the provided URL.",
+            "elapsed_ms": 4642.9
+          },
+          {
+            "case": "launch",
+            "passed": true,
+            "first_step": {
+              "tool": "open_app",
+              "input": "notepad",
+              "reason": ""
+            },
+            "message": "Notepad has been opened.",
+            "elapsed_ms": 2518.81
+          },
+          {
+            "case": "inspect",
+            "passed": true,
+            "first_step": {
+              "tool": "get_active_app",
+              "input": "",
+              "reason": "Read the current foreground application."
+            },
+            "message": "",
+            "elapsed_ms": 0.01
+          },
+          {
+            "case": "copy_shortcut",
+            "passed": true,
+            "first_step": {
+              "tool": "press_key",
+              "input": "Ctrl+C",
+              "reason": "Use the supplied key or chord."
+            },
+            "message": "",
+            "elapsed_ms": 0.35
+          },
+          {
+            "case": "type",
+            "passed": true,
+            "first_step": {
+              "tool": "type_text",
+              "input": "Maple 17",
+              "reason": ""
+            },
+            "message": "Type 'Maple 17' into the focused field.",
+            "elapsed_ms": 3104.76
+          },
+          {
+            "case": "clarify",
+            "passed": true,
+            "first_step": null,
+            "message": "Which application, file or URL should I open?",
+            "elapsed_ms": 0.12
+          }
+        ]
+      },
+      "clarification": [
+        {
+          "group": "development",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 4,
+          "total_dialogues": 4
+        },
+        {
+          "group": "heldout",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 6,
+          "total_dialogues": 6
+        },
+        {
+          "group": "freeform",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 3,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 3,
+          "passed_dialogues": 3,
+          "total_dialogues": 3
+        },
+        {
+          "group": "validation",
+          "model": "qwen2.5:1.5b",
+          "ambiguous_turns": 4,
+          "premature_dispatches": 0,
+          "asked_on_ambiguous": 4,
+          "passed_dialogues": 5,
+          "total_dialogues": 5
+        }
+      ]
+    }
+  },
+  "delayed_http": {
+    "base": "5f22c7f1c9fd7a624913d1dd1ea4084c89886fcb",
+    "before": {
+      "delay_s": 10.25,
+      "timeout_s": 20,
+      "elapsed_s": 10.012,
+      "requests": 1,
+      "passed": false
+    },
+    "after": {
+      "delay_s": 10.25,
+      "timeout_s": 20,
+      "elapsed_s": 10.253,
+      "requests": 1,
+      "passed": true
+    }
+  },
+  "interrupt": {
+    "delay_s": 0.5,
+    "runs": [
+      {
+        "stop_to_gate_release_ms": 21.88,
+        "stop_to_followup_finished_ms": 23.17,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.38,
+        "stop_to_followup_finished_ms": 24.53,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 22.91,
+        "stop_to_followup_finished_ms": 23.57,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.82,
+        "stop_to_followup_finished_ms": 26.23,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      },
+      {
+        "stop_to_gate_release_ms": 23.75,
+        "stop_to_followup_finished_ms": 24.84,
+        "followup_finished_before_response": true,
+        "statuses": [
+          "interrupt_requested",
+          "cancelled",
+          "clarification_required"
+        ],
+        "tool_dispatches": 0
+      }
+    ]
+  }
+}

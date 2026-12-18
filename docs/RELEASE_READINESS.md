@@ -1,5 +1,7 @@
 # JARVIS-X release evidence checklist
 
+[Local acceptance results through f86a597](ACCEPTANCE-f86a597.md) include speech replay, desktop lifecycle, local model requests and service checks.
+
 ## What counts as verified
 
 - **CI compilation and unit tests:** Read the latest GitHub Actions run for the exact commit. Report the actual `Ran N tests`, failures and skips from job logs.
