@@ -28,6 +28,7 @@ from core.command_control import CommandGate, ProviderStopped, cancelled_result,
 from core.conversation import is_explanation_followup, is_information_request
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
+from core.conversion_catalog import CONVERSION_ACTIONS
 from core.command_router import route_command, route_step, target_reply
 from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
@@ -370,7 +371,8 @@ class JarvisApp:
                 (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
                 or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element", "download_file", "download_video",
-                                   "convert_to_mp3", "convert_to_pdf", "trigger_n8n", "skill:system_agent",
+                                   *CONVERSION_ACTIONS, "conversion_help", "unsupported_conversion", "system_check",
+                                   "skill:instagram", "trigger_n8n", "skill:system_agent",
                                    "skill:system_mechanic", "skill:music"}
                 for step in routed
             )

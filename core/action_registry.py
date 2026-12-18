@@ -28,7 +28,8 @@ from core.app_names import app_operand
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
 
-from executor.conversion_executor import convert_to_mp3, convert_to_pdf
+from executor.conversion_executor import CONVERSION_HANDLERS
+from core.conversion_catalog import conversion_help
 from executor.download_executor import download_file, download_video
 from executor.n8n_executor import trigger_workflow
 from executor.python_runner import run_python_code
@@ -258,8 +259,10 @@ ACTION_REGISTRY = {
     "download_file": download_file,
     "download_video": download_video,
     # Conversions
-    "convert_to_mp3": convert_to_mp3,
-    "convert_to_pdf": convert_to_pdf,
+    **CONVERSION_HANDLERS,
+    "conversion_help": conversion_help,
+    "unsupported_conversion": lambda _: {"success": False, "status": "unsupported",
+                                          "message": "Unsupported output format. Ask for file conversions."},
     # Automation
     "trigger_n8n": trigger_workflow,
     # Apps & URLs
@@ -297,7 +300,7 @@ _GUARDED_HANDLERS = {
     "move_file": move_file, "rename_file": rename_file, "kill_process": kill_process,
     "power_state": power_state, "execute_python": run_python_code,
     "download_file": download_file, "download_video": download_video,
-    "convert_to_mp3": convert_to_mp3, "convert_to_pdf": convert_to_pdf,
+    **CONVERSION_HANDLERS,
 }
 
 

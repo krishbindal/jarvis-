@@ -1,6 +1,8 @@
 """Shared prefixes, explicit file transfers and local media conversions."""
 import re
 
+from core.conversion_catalog import SOURCES
+
 FILLER_PHRASES = (
     "can you ", "could you ", "would you ", "will you ",
     "i want you to ", "i need you to ", "i'd like you to ",
@@ -20,7 +22,7 @@ _TRANSFER = re.compile(
 )
 _CONVERSION = re.compile(
     COMMAND_PREFIX +
-    r"""convert\s+(?P<quote>["']?)(?P<path>.+)(?P=quote)\s+to\s+(?P<format>mp3|pdf)$""", re.I
+    r"""convert\s+(?P<quote>["']?)(?P<path>.+)(?P=quote)\s+to\s+(?P<format>[a-z0-9]{2,10})$""", re.I
 )
 
 
@@ -31,7 +33,11 @@ def transfer_request(text: str) -> tuple[str, str] | None:
         return ("download_video" if video else "download_file"), match["url"] or ""
     match = _CONVERSION.fullmatch(text)
     if match:
-        return "convert_to_" + match["format"].lower(), match["path"]
+        fmt = match["format"].lower()
+        fmt = {"jpeg": "jpg", "text": "txt"}.get(fmt, fmt)
+        if fmt not in SOURCES:
+            return "unsupported_conversion", fmt
+        return "convert_to_" + fmt, match["path"]
     return None
 
 

@@ -17,6 +17,7 @@ class WindowsLaunchTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.object(system, "IS_WINDOWS", True))
+        self.enterContext(patch.object(system, "open_registered_app", return_value=None))
         self.enterContext(patch.object(system, "_program_directories", return_value=[self.root]))
         self.enterContext(patch.object(system, "_windows_system_directory", return_value=self.root))
         self.open = self.enterContext(patch.object(system, "_native_open"))

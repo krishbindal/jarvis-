@@ -265,6 +265,11 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
 
     if current_app:
         current_app = resolve_app(current_app)
+    if normalized in {"file conversions", "convert file", "conversion options", "what files can you convert",
+                      "what files can you convert?"}:
+        return _build("conversion_help", "", "Checking local formats")
+    if normalized in {"system check", "run system check"}:
+        return _build("system_check", "", "Checking local setup")
     transfer = transfer_request(normalized)
     if transfer:
         action, target = transfer

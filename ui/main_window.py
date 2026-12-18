@@ -7,6 +7,8 @@ from PySide6.QtCore import Qt, QTimer, QPoint, Signal, Slot, QObject
 from PySide6.QtGui import QColor, QFont, QPalette, QPainter, QPen, QLinearGradient, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
+    QInputDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -308,6 +310,10 @@ class JarvisWindow(QMainWindow):
                 lambda checked=False, value=prompt: self._prefill_command(value)
             )
             suggestions.addWidget(button)
+        convert = QPushButton("Convert file")
+        convert.setObjectName("Suggestion")
+        convert.clicked.connect(self._choose_conversion)
+        suggestions.addWidget(convert)
         suggestions.addStretch()
         composer_layout.addLayout(suggestions)
         layout.addWidget(composer)
@@ -329,6 +335,23 @@ class JarvisWindow(QMainWindow):
             self.show()
             self.raise_()
             self.activateWindow()
+
+    def _choose_conversion(self):
+        from core.conversion_catalog import output_choices, conversion_help
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a local file to convert")
+        if not path:
+            return
+        choices = [name.upper() for name in output_choices(path)]
+        if not choices:
+            self._append_log("No available output for that file. " + conversion_help()["message"])
+            return
+        fmt, accepted = QInputDialog.getItem(self, "Convert file", "Output format", choices, 0, False)
+        if accepted:
+            # The command is reviewed before submission and the worker asks for consent.
+            if any(c in path for c in ('"', '\n', '\r')):
+                self._append_log("Rename this file without double quotes or line breaks before converting.")
+                return
+            self._prefill_command(f'Convert "{path}" to {fmt}')
 
     def _prefill_command(self, text: str) -> None:
         """Suggestions fill the field; no action occurs without another click."""
@@ -488,6 +511,12 @@ class JarvisWindow(QMainWindow):
             label = "LOCAL CONVERSATION HISTORY"
         elif status == "notes_found":
             label = "LOCAL NOTE EXCERPTS"
+        elif status == "conversion_options":
+            label = "LOCAL CONVERSION OPTIONS"
+        elif status == "file_created" and reported_success:
+            label = "FILE CREATED"
+        elif status == "app_launch_requested" and reported_success:
+            label = "APP LAUNCH REQUESTED"
         elif status == "browser_open_requested" and reported_success:
             label = "BROWSER REQUEST SENT"
         elif reported_success:
