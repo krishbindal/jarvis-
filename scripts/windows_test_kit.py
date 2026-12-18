@@ -65,6 +65,89 @@ def run(app, *args):
                           cwd=app, env=safe_env(app), check=False).returncode
 
 
+def confirm(question):
+    """Require a whole affirmative answer. No implicit permission from a blank line."""
+    while True:
+        answer = input(f"{question} Type yes or no (Enter cancels) > ").strip().casefold()
+        if answer in {"y", "yes"}:
+            return True
+        if answer in {"n", "no"}:
+            return False
+        if not answer:
+            return None
+        print("Unrecognized reply. Nothing has started. Please type yes or no.")
+
+
+def launch_dashboard(app, results):
+    print("The full assistant uses your microphone, stores local history and can run desktop actions.")
+    if not confirm("Launch JARVIS?"):
+        print("Launch cancelled. The dashboard did not start.")
+        return 0
+    print("Starting JARVIS. Keep this window open while the dashboard is running.", flush=True)
+    env = safe_env(app)
+    if sys.platform == "win32":
+        # An inherited offscreen or minimal Qt platform can hide a real Windows UI.
+        env["QT_QPA_PLATFORM"] = "windows"
+        env.pop("QT_PLUGIN_PATH", None)
+        env.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)
+    status = {"os": platform.system(), "python": platform.python_version(),
+              "stage": "starting", "issue": None}
+    signals = {
+        "Initializing Qt application...": "qt_initializing",
+        "QApplication created.": "qt_ready",
+        "Main window displayed.": "window_shown",
+        "Entering UI loop...": "event_loop",
+    }
+    issues = {
+        "port 9999 is in use": "port_busy",
+        "No module named": "missing_module",
+        "DLL load failed": "dll_load_error",
+        "Qt platform plugin": "qt_plugin_error",
+        "UI launch failed": "ui_error",
+        "Cannot start Jarvis": "import_error",
+        "Jarvis failed": "startup_error",
+    }
+    try:
+        with subprocess.Popen(
+            [sys.executable, "-s", "-X", "utf8", "-X", "faulthandler", "-u", "main.py"],
+            cwd=app, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+        ) as child:
+            for line in child.stdout:
+                print(line, end="", flush=True)
+                # Only retain known startup markers, never console lines or transcripts.
+                if status["stage"] == "event_loop":
+                    continue
+                for phrase, stage in signals.items():
+                    if phrase in line:
+                        status["stage"] = stage
+                for phrase, issue in issues.items():
+                    if phrase in line and not status["issue"]:
+                        status["issue"] = issue
+            code = child.wait()
+    except OSError as exc:
+        code = 1
+        status.update(issue="launch_error", errno=exc.errno)
+    if not code and status["stage"] == "event_loop":
+        print("Dashboard closed normally.")
+        return 0
+    status["exit_code"] = code
+    if not status["issue"]:
+        status["issue"] = "unexpected_exit" if code else "startup_unconfirmed"
+    if status["issue"] == "port_busy":
+        print("Check whether JARVIS is already open. Only one copy can use port 9999.")
+    print("Diagnostic summary", status)
+    try:
+        results.mkdir(exist_ok=True, parents=True)
+        path = results / f"startup-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
+        with path.open("x", encoding="utf-8") as stream:
+            json.dump(status, stream, indent=2)
+        print("Startup report", path)
+    except OSError:
+        print("Could not save the report. The diagnostic summary is shown above.")
+    return 1
+
+
 def desktop_folder():
     import ctypes
     path = ctypes.create_unicode_buffer(32768)
@@ -137,7 +220,9 @@ def check_mic(app, report, rounds):
         print("The listener could not start. Check the error above.")
         return
     result = json.loads(report.read_text(encoding="utf-8"))
-    if result["status"] == "measured":
+    if result["status"] == "declined":
+        print("Microphone test cancelled. No phrases were measured.")
+    elif result["status"] == "measured":
         counts = result["totals"]
         print(f'Exact trials {counts["exact"]}/{counts["trials"]}. '
               f'Queue drops {result["queue_drops"]}. Input overflows {result["input_overflow_events"]}.')
@@ -171,7 +256,7 @@ def menu(app, results):
         report = results / f"{labels[choice]}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
         if choice == "5":
             code = run(app, "-m", "scripts.diagnose_voice")
-            heard = input("Did you hear the full sentence clearly? Type YES if so > ").strip() == "YES"
+            heard = confirm("Did you hear the full sentence clearly?")
             with report.open("x", encoding="utf-8") as stream:
                 json.dump({"os": platform.system(), "release": platform.release(),
                            "playback_exit": code, "user_confirmed_audible": heard}, stream, indent=2)
@@ -188,10 +273,14 @@ def main():
         install()
         return
     app = Path(__file__).resolve().parents[1]
-    if mode == "app":
-        print("The full assistant uses your microphone, stores local history and can run desktop actions.")
-        if input("Type YES to launch > ").strip() == "YES":
-            raise SystemExit(run(app, "main.py"))
+    if mode == "installed":
+        base = Path(sys.prefix).resolve().parent
+        expected = (Path(os.environ["LOCALAPPDATA"]) / "JarvisTest").resolve()
+        if sys.prefix == sys.base_prefix or base.parent != expected:
+            raise SystemExit("Unable to verify the JARVIS installation folder.")
+        app = base / "app"
+    if mode in {"app", "installed"}:
+        raise SystemExit(launch_dashboard(app, Path(sys.argv[2])))
     elif mode == "test":
         menu(app, Path(sys.argv[2]))
 

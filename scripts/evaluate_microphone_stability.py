@@ -9,6 +9,8 @@ import time
 
 import psutil
 
+from scripts.windows_test_kit import confirm
+
 
 def evaluate(output, minutes):
     os.environ["JARVIS_ALLOW_CLOUD_STT"] = "0"
@@ -41,7 +43,7 @@ def evaluate(output, minutes):
                 report["status"] = "cloud_enabled"
                 return 2
             print("The default microphone stays open. No audio files, transcription or tool execution.")
-            if input(f"Type YES for a {minutes}-minute input test, or press Enter to cancel > ").strip() != "YES":
+            if not confirm(f"Start a {minutes}-minute microphone test?"):
                 report["status"] = "declined"
                 return 2
             report["status"] = "incomplete"

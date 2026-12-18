@@ -27,6 +27,12 @@ and save no recordings. Review reports before sharing. If input fails, enable
 microphone access for desktop apps and select your default devices in Windows Sound settings.
 
 **Open JARVIS.cmd** launches the real app separately. Use TALK for voice input.
+If an older Desktop launcher silently closes after lowercase `yes`, type `YES`
+or use **Start JARVIS.cmd** from the latest extracted project. That launcher
+reuses an existing hardware kit without replacing its files. Keep its
+`scripts` folder beside it. It accepts `yes`, `YES` or `y`. Blank input cancels.
+If startup fails, check the adjacent `Results` folder for a `startup-*.json`
+report containing the last startup stage, error category and process exit code.
 The app can perform actions and keep local history. Automatic wake models, browser
 binaries and external service credentials are separate from the hardware tests.
 To uninstall, close the app and remove the two folders listed in the Desktop

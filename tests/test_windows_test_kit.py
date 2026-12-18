@@ -106,3 +106,41 @@ class TestHardwareKit(unittest.TestCase):
             result = json.loads(output.read_text())
             self.assertTrue(result["threads_joined"])
             self.assertEqual(result["passed"], passed)
+
+    def test_confirm_accepts_explicit_answers_only(self):
+        for reply, expected in (("yes", True), (" Yes ", True), ("YES", True), ("y", True),
+                                ("no", False), ("N", False), ("", None)):
+            with self.subTest(reply=reply), patch("builtins.input", return_value=reply):
+                self.assertIs(kit.confirm("Start?"), expected)
+        with patch("builtins.input", side_effect=["yes please", "yesterday", "no"]) as ask:
+            self.assertFalse(kit.confirm("Start?"))
+            self.assertEqual(ask.call_count, 3)
+
+    def test_decline_never_launches_or_writes_files(self):
+        for reply in ("no", ""):
+            with patch("builtins.input", return_value=reply), patch.object(kit.subprocess, "Popen") as start:
+                self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results"), 0)
+                start.assert_not_called()
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_lowercase_yes_starts_real_child_and_detects_clean_close(self):
+        (self.root / "main.py").write_text(
+            "from pathlib import Path\nPath('started').touch()\nprint('Entering UI loop...')\n")
+        with patch("builtins.input", return_value="yes"):
+            self.assertEqual(kit.launch_dashboard(self.root, self.root / "Results"), 0)
+        self.assertTrue((self.root / "started").exists())
+        self.assertFalse((self.root / "Results").exists())
+
+    def test_failed_dashboard_produces_redacted_report_even_on_silent_exit(self):
+        results = self.root / "Results"
+        for text, code, issue in (("port 9999 is in use", 1, "port_busy"),
+                                  ("QApplication created.", 2, "unexpected_exit"),
+                                  ("", 0, "startup_unconfirmed")):
+            (self.root / "main.py").write_text(f"print('private value {text}')\nraise SystemExit({code})\n")
+            with patch("builtins.input", return_value="Yes"):
+                self.assertEqual(kit.launch_dashboard(self.root, results), 1)
+            saved = sorted(results.glob("startup-*.json"))[-1].read_text()
+            self.assertNotIn("private", saved)
+            self.assertEqual(json.loads(saved)["issue"], issue)
+            self.assertEqual(json.loads(saved)["exit_code"], code)
+        self.assertEqual(len(list(results.glob("startup-*.json"))), 3)
