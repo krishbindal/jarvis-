@@ -19,13 +19,14 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from skills import execute_skill
-from executor.system_executor import _native_open
+from executor.system_executor import _native_open, _file_identity, IS_WINDOWS
+from executor.browser_apps import windows_browser_path
 
 from core.mcp_hub import MCPHub, NoopMCPHub, get_mcp_hub
 from brain.screen_observation import describe_current_screen
 from core.action_policy import check_action
 from core.privacy import redact
-from core.app_names import app_operand
+from core.app_names import BROWSER_APPS, app_operand, resolve_app
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
 
@@ -128,7 +129,7 @@ def _code_executable():
 
 
 def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:
-    """Use a browser fallback for URLs. Never execute a file as an editor fallback."""
+    """Honor the requested handler. A rejected launch must not switch applications."""
     from core.command_control import cancelled_result, command_cancelled
     extra = extra or {}
     app = extra.get("app", "")
@@ -142,60 +143,54 @@ def _open_dynamic_handler(target: str, extra: Optional[Dict] = None) -> Dict[str
     if resolved_type == "file" and not Path(target).exists():
         return {"success": False, "status": "not_found", "message": "The requested local file is missing."}
 
-    attempts = []
-
-    # -- Attempt 1: Open with specified app (no shell) ---------
-    if app:
-        try:
-            logger.info("[EXEC] Trying the requested application")
-            if app in ("chrome", "msedge", "firefox", "brave", "opera"):
-                try:
-                    opened = webbrowser.get(app).open(target)
-                except Exception:
-                    opened = False
-                if not opened:
-                    if resolved_type == "file":
-                        raise RuntimeError("Requested browser unavailable")
-                    if command_cancelled():
-                        return cancelled_result()
-                    if webbrowser.open(target):
-                        return {"success": True, "status": "success",
-                                "app_used": None, "message": "Default browser accepted the launch request.", "output": target}
-                    raise RuntimeError("The browser did not accept the URL")
-            elif app in ("code",):
-                editor = _code_executable()
+    if not isinstance(app, str):
+        return {"success": False, "status": "invalid_request", "message": "Supply an application name."}
+    app = resolve_app(app)
+    try:
+        if not app:
+            _native_open(target)
+        elif app in BROWSER_APPS:
+            if IS_WINDOWS:
+                executable = windows_browser_path(app)
+                if not executable:
+                    raise FileNotFoundError("Requested browser unavailable")
                 if command_cancelled():
                     return cancelled_result()
-                subprocess.Popen([editor, target])
+                identity = _file_identity(executable)
+                denied = check_action("open_executable", {"Browser": str(executable), "Destination": target})
+                if denied is not None:
+                    return denied
+                if executable.resolve(strict=True) != executable or _file_identity(executable) != identity:
+                    return {"success": False, "status": "target_changed",
+                            "message": "The browser changed during approval. Check the installation and retry."}
+                if command_cancelled():
+                    return cancelled_result()
+                subprocess.Popen([str(executable), target])
             else:
-                raise ValueError("Unsupported application for this target")
-
-            return {"success": True, "status": "success",
-                    "app_used": app, "message": f"Launch requested for {target} in {app}; external state not verified.", "output": target}
-        except Exception as exc:
-            if resolved_type == "file":
-                return {"success": False, "status": "error",
-                        "message": "The requested app could not open the file. Choose another app."}
-            attempts.append("Requested application unavailable")
-            logger.warning("[EXEC] Requested app launch failed (%s)", type(exc).__name__)
-
-    # -- Attempt 2: System default handler (no shell) ----------
-    try:
-        if command_cancelled():
-            return cancelled_result()
-        logger.info("[EXEC] Trying the system default handler")
-        _native_open(target)
-        return {"success": True, "status": "success",
-                "app_used": None, "message": f"Launch request sent for {target}; external state not verified.", "output": target}
+                browser = webbrowser.get(app)
+                if command_cancelled():
+                    return cancelled_result()
+                if not browser.open(target):
+                    raise RuntimeError("Browser rejected the request")
+        elif app == "code" and resolved_type == "file":
+            editor = _code_executable()
+            if command_cancelled():
+                return cancelled_result()
+            subprocess.Popen([editor, target])
+        else:
+            return {"success": False, "status": "unsupported_application",
+                    "message": "That application is unsupported for this target. Specify another application."}
     except Exception as exc:
-        attempts.append("System handler unavailable")
-        logger.error("[EXEC] Launch failed (%s)", type(exc).__name__)
+        logger.warning("[EXEC] Launch failed (%s)", type(exc).__name__)
+        return {"success": False, "status": "open_failed",
+                "message": ("Launch failed in the requested app. Check the installation or choose another app."
+                            if app else "Launch failed. Check your default application settings.")}
 
-    return {
-        "success": False, "status": "error",
-        "message": f"Launch failed; {len(attempts)} available handler(s) failed.",
-        "output": "; ".join(attempts),
-    }
+    web = resolved_type == "url"
+    return {"success": True, "status": "browser_open_requested" if web else "submitted",
+            "app_used": app or None, "output": target,
+            "message": ("Browser request sent. Check the tab to confirm the page loaded." if web else
+                        "File open requested. Check the destination window.")}
 
 
 def _open_url_handler(target: str) -> Dict[str, Any]:
@@ -382,6 +377,8 @@ def execute_action(
     # -- 2. Special Handlers ----------------------------------
     if action == "open_dynamic":
         return _safe_exec(_open_dynamic_handler, target, extra)
+    if action == "open_url" and "app" in extra and ACTION_REGISTRY.get(action) is _open_url_handler:
+        return _safe_exec(_open_dynamic_handler, target, {"resolved_type": "url", "app": extra["app"]})
 
     # -- 3. Registry Checks ----------------------------------─
     func = ACTION_REGISTRY.get(action)

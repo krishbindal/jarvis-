@@ -10,12 +10,12 @@ from executor import agent_tools
 from executor.download_executor import is_video_url
 from utils.logger import get_logger
 from core.action_registry import execute_action
+from core.app_names import BROWSER_APPS, resolve_app
 from core.execution_evidence import normalize_executor_result, summarize_execution_results
 from core.command_control import command_cancelled, cancelled_result
 
 logger = get_logger(__name__)
 
-BROWSER_APPS = {"chrome", "edge", "msedge", "firefox", "brave", "opera"}
 
 
 def _safe_emit(events, name: str, payload: Dict[str, Any]) -> None:
@@ -55,7 +55,8 @@ def _execute_step(step: AutomationStep, context_state=None) -> Dict[str, Any]:
     if action in ("open_url", "search"):
         resolved = target if action == "open_url" else _search_url(target)
         extra = {"resolved_type": "url"}
-        app_choice = app or (context_state.current_app if context_state and context_state.current_app in BROWSER_APPS else "")
+        current = resolve_app(context_state.current_app or "") if context_state else ""
+        app_choice = resolve_app(app) if app else (current if current in BROWSER_APPS else "")
         if app_choice:
             extra["app"] = app_choice
         res = execute_action("open_dynamic", resolved, extra)

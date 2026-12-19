@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 import re
 import subprocess
 import webbrowser
 from typing import Any, Dict
 from urllib.parse import quote
 
+from executor.browser_apps import windows_browser_path
 from core.action_policy import ApprovalPreview, check_action
 
 SKILL_NAME = "instagram"
@@ -39,12 +38,7 @@ def _parse_username(value: str) -> str | None:
 
 
 def _chrome_path():
-    for variable in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        base = Path(os.environ.get(variable, ""))
-        path = base / "Google" / "Chrome" / "Application" / "chrome.exe"
-        if base.is_absolute() and path.is_file() and not path.is_symlink():
-            return path.resolve(strict=True)
-    return None
+    return windows_browser_path("chrome")
 
 
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:

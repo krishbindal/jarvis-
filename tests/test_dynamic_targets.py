@@ -37,17 +37,20 @@ class TargetValidationTests(unittest.TestCase):
                     self.assertEqual(result["status"], "unsafe_target")
             native.assert_not_called()
 
-    def test_default_browser_fallback_reports_actual_handler(self):
+    def test_named_browser_failure_never_changes_handler(self):
         with (
             patch.object(action_registry.webbrowser, "get", side_effect=RuntimeError),
-            patch.object(action_registry.webbrowser, "open", return_value=True),
+            patch.object(action_registry, "IS_WINDOWS", False),
+            patch.object(action_registry.webbrowser, "open", return_value=True) as default,
+            patch.object(action_registry, "_native_open") as native,
         ):
             result = action_registry._open_dynamic_handler(
                 "https://example.org", {"resolved_type": "url", "app": "chrome"}
             )
-        self.assertTrue(result["success"])
-        self.assertIn("Default browser", result["message"])
-        self.assertNotIn("chrome", result["message"])
+        self.assertFalse(result["success"])
+        self.assertEqual(result["status"], "open_failed")
+        default.assert_not_called()
+        native.assert_not_called()
 
     def test_rejects_credentials_embedded_in_url(self):
         valid, _, _ = inspect_open_target("https://alice:password@example.com", "url")
@@ -131,6 +134,7 @@ class TargetValidationTests(unittest.TestCase):
 
     def test_browser_rejection_is_not_reported_as_success(self):
         with (
+            patch.object(action_registry, "IS_WINDOWS", False),
             patch.object(action_registry.webbrowser, "get") as get,
             patch.object(action_registry.webbrowser, "open", return_value=False),
             patch.object(action_registry, "_native_open", side_effect=OSError("not available")),

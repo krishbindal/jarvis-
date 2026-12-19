@@ -9,7 +9,7 @@ Architecture (Phase 14 — Clean Separation):
     command_router.py  => Pattern matching + dynamic type detection (this file)
     action_registry.py => Execution engine with self-healing fallback
 
-All natural language => NO hardcoded sites/apps => dynamic type detection.
+Resolve explicit app and website aliases before consulting a planner.
 """
 
 import re
@@ -21,7 +21,7 @@ from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC
 from core.command_patterns import message_request, transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
-from core.app_names import is_known_app, resolve_app
+from core.app_names import SITE_SHORTCUTS, is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
 from core.conversation import is_foreground_app_question, is_information_request, question_body, question_words
@@ -32,27 +32,6 @@ logger = get_logger(__name__)
 # -------------------------------------------------
 # Extensible Lookup Tables (not hardcoded logic)
 # -------------------------------------------------
-
-_SITE_SHORTCUTS = {
-    "youtube":   "https://www.youtube.com",
-    "google":    "https://www.google.com",
-    "github":    "https://www.github.com",
-    "gmail":     "https://mail.google.com",
-    "reddit":    "https://www.reddit.com",
-    "twitter":   "https://www.twitter.com",
-    "x":         "https://www.x.com",
-    "instagram": "https://www.instagram.com",
-    "facebook":  "https://www.facebook.com",
-    "linkedin":  "https://www.linkedin.com",
-    "whatsapp":  "https://web.whatsapp.com",
-    "spotify":   "https://open.spotify.com",
-    "netflix":   "https://www.netflix.com",
-    "amazon":    "https://www.amazon.com",
-    "chatgpt":   "https://chat.openai.com",
-    "stackoverflow": "https://stackoverflow.com",
-    "wikipedia": "https://www.wikipedia.org",
-    "twitch":    "https://www.twitch.tv",
-}
 
 _FOLDER_MAP = {
     "downloads": str(Path("~").expanduser() / "Downloads"),
@@ -104,7 +83,7 @@ def _classify_target(target: str) -> str:
         return "url"
     if any(ext in t for ext in (".com", ".org", ".net", ".io", ".dev", ".co", ".tv", ".me")):
         return "url"
-    if t in _SITE_SHORTCUTS:
+    if t in SITE_SHORTCUTS:
         return "url"
     if any(t.endswith(ext) for ext in _FILE_EXTS):
         return "file"
@@ -117,8 +96,8 @@ def _resolve_url(target: str) -> str:
     t = target.lower().strip()
     if t.startswith("http://") or t.startswith("https://"):
         return t
-    if t in _SITE_SHORTCUTS:
-        return _SITE_SHORTCUTS[t]
+    if t in SITE_SHORTCUTS:
+        return SITE_SHORTCUTS[t]
     
     # Improved YouTube Search Pattern
     yt_search = re.match(r"(?:youtube|play)\s*(?:on\s+youtube|for|of)?\s*(.+)$", t)

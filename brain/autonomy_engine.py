@@ -6,7 +6,7 @@ Autonomy Engine (Phase 30+)
 Background observer that:
 - Watches active apps/time to learn habits
 - Detects repeated patterns and proposes routines
-- Executes safe scheduled tasks with self-healing fallbacks
+- Dispatches scheduled tasks and distinguishes requests from observed outcomes
 - Respects context (no spam while user is busy)
 - Allows interruption via EventBus ("interrupt_autonomy")
 """
@@ -18,6 +18,8 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from core.context_state import ContextState
+from core.app_names import resolve_app
+from core.execution_evidence import normalize_executor_result
 from memory.memory_store import (
     log_observation,
     record_pattern,
@@ -221,15 +223,14 @@ class AutonomyEngine:
         if not isinstance(command, str) or not command.lower().startswith("open "):
             return False
         target = command.split(" ", 1)[1].strip().lower()
-        current = (self._context.current_app or "").strip().lower()
-        return bool(target and current and target.removesuffix(".exe") == current.removesuffix(".exe"))
+        current = (get_active_process_name() or "").strip().casefold().removesuffix(".exe")
+        return bool(current and current != "unknown" and resolve_app(target.removesuffix(".exe")) == current)
 
     def _check_schedules(self) -> None:
         pending = due_tasks()
         if not pending:
             return
 
-        now = datetime.now()
         for task in pending:
             task_id = task["id"]
             label = task.get("label", "task")
@@ -237,7 +238,7 @@ class AutonomyEngine:
             recur = task.get("recur_seconds", 0)
             auto = bool(task.get("auto_execute"))
 
-            if self._context.task_in_progress and not auto:
+            if self._context.task_in_progress:
                 logger.debug("[AUTONOMY] Deferring '%s' because a task is active.", label)
                 continue
 
@@ -276,7 +277,7 @@ class AutonomyEngine:
     # --─ Execution Helpers ----------------------------------─
 
     def _execute_safe_command(self, command: str) -> bool | None:
-        """Return True/False only for observed results; None for queued work."""
+        """True for observed foreground matches, False for failures, None for unverified requests."""
         try:
             if execute_action is None:
                 self._bus.emit("command_received", {"text": command, "source": "autonomy"})
@@ -289,17 +290,20 @@ class AutonomyEngine:
                 token in lowered for token in (" and ", " then ", ";", "\n")
             )
             if simple_open:
+                # Let the main command handler preserve browser selection, folders,
+                # quoted paths and any skill-specific approvals.
+                from core.command_router import route_command
+                route = route_command(command, context=self._context)
+                simple_open = isinstance(route, dict) and route["action"] == "open_app"
+            if simple_open:
                 target = command.split(" ", 1)[1].strip()
-                if self._active_open_target(command):
-                    logger.info("[AUTONOMY] %s already active; no launch required.", target)
-                    return True
-                result = execute_action("open_app", target)
-                if not isinstance(result, dict) or result.get("success") is not True:
-                    result = execute_action("open_dynamic", target, {"resolved_type": "app"})
-                if isinstance(result, dict) and result.get("success") is True:
-                    self._context.update_after_action("open_app", target, {}, result)
-                    return True
-                return False
+                # A denial or ambiguous response is final. Re-dispatching can duplicate an effect.
+                result = normalize_executor_result(execute_action("open_app", target), "open_app")
+                if not result["success"]:
+                    return False
+                self._context.update_after_action("open_app", target, {}, result)
+                # A shell receipt alone does not establish a visible application.
+                return True if self._active_open_target(command) else None
 
             # Fallback: let the main pipeline parse the natural command
             self._bus.emit("command_received", {"text": command, "source": "autonomy"})

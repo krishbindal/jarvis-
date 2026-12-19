@@ -370,7 +370,7 @@ class JarvisApp:
             self._context.set_intent(display_text)
             use_router = private_message or answer is not None or any(
                 (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
-                or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
+                or step["action"] in {"open_folder", "clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element", "download_file", "download_video",
                                    *CONVERSION_ACTIONS, "calculate", "conversion_help", "unsupported_conversion", "system_check",
                                    "skill:instagram", "trigger_n8n", "skill:system_agent",
