@@ -6,8 +6,15 @@ persistent file logging for the Sentinel Fixer autonomous daemon.
 """
 
 import logging
-import os
 from pathlib import Path
+
+from core.privacy import redact
+
+
+class PrivacyFormatter(logging.Formatter):
+    def format(self, record):
+        return redact(super().format(record))
+
 
 # Ensure logs directory exists
 LOG_DIR = Path("assets/logs")
@@ -19,12 +26,12 @@ log_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
 # File handler for Sentinel Fixer to tail
 file_handler = logging.FileHandler(LOG_FILE, encoding='utf-8')
-file_handler.setFormatter(logging.Formatter(log_format))
+file_handler.setFormatter(PrivacyFormatter(log_format))
 file_handler.setLevel(logging.INFO)
 
 # Stream handler for console feedback
 stream_handler = logging.StreamHandler()
-stream_handler.setFormatter(logging.Formatter(log_format))
+stream_handler.setFormatter(PrivacyFormatter(log_format))
 stream_handler.setLevel(logging.INFO)
 
 # Root logger setup

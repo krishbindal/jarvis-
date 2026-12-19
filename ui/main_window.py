@@ -127,7 +127,7 @@ class JarvisWindow(QMainWindow):
         header.addLayout(brand)
         header.addStretch()
 
-        header_hint = QLabel("LOCAL SESSION")
+        header_hint = QLabel("LOCAL MODELS ONLY" if config.LOCAL_MODELS_ONLY else "CONFIGURED MODELS")
         header_hint.setObjectName("HeaderHint")
         header.addWidget(header_hint)
 
@@ -511,6 +511,8 @@ class JarvisWindow(QMainWindow):
             label = "LOCAL CONVERSATION HISTORY"
         elif status == "notes_found":
             label = "LOCAL NOTE EXCERPTS"
+        elif status == "calculated" and reported_success:
+            label = "LOCAL CALCULATION"
         elif status == "conversion_options":
             label = "LOCAL CONVERSION OPTIONS"
         elif status == "file_created" and reported_success:

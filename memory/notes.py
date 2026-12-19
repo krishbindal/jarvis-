@@ -7,6 +7,8 @@ import sqlite3
 import stat
 
 import config
+from core.file_policy import is_sensitive_file
+from core.privacy import redact
 from core.command_control import command_cancelled
 
 MAX_BYTES = 64 * 1024
@@ -33,7 +35,7 @@ def note_paths():
     paths = []
     for path in root.iterdir():
         if (path.suffix.lower() in {".md", ".txt"} and not path.name.startswith(".")
-                and path.name.isprintable() and len(path.name) <= 160):
+                and path.name.isprintable() and len(path.name) <= 160 and not is_sensitive_file(path)):
             paths.append(path)
             if len(paths) > MAX_FILES:
                 raise ValueError("Too many notes")
@@ -43,6 +45,8 @@ def note_paths():
 def read_note(path):
     """Reject links, special files and files replaced during open."""
     try:
+        if is_sensitive_file(path):
+            return None
         info = path.lstat()
         hidden = getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_HIDDEN
         if hidden or _linked(info) or info.st_nlink != 1 or not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -56,7 +60,10 @@ def read_note(path):
         text = raw.decode("utf-8-sig")
         if not text.strip():
             return None
-        return hashlib.sha256(raw).hexdigest(), text
+        # Version the digest when filtering changes so old embeddings cannot
+        # be mistaken for vectors of redacted passages.
+        clean = redact(text)
+        return hashlib.sha256(clean.encode("utf-8")).hexdigest(), clean
     except (OSError, UnicodeError):
         return None
 

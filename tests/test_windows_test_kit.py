@@ -50,7 +50,9 @@ class TestHardwareKit(unittest.TestCase):
         self.assertIn(Path("diagnostics/jarvis_master_check.py"), paths)
         self.assertIn(Path("executor/pdf_text_worker.py"), paths)
         self.assertIn(Path("scripts/evaluate_microphone.py"), paths)
-        self.assertEqual([p for p in paths if p.suffix != ".py"], [Path("ui/styles.qss")])
+        self.assertEqual([p for p in paths if p.suffix != ".py"], [
+            Path("ui/styles.qss"), Path("third_party/openjarvis/LICENSE"), Path("third_party/openjarvis/README.md")
+        ])
         self.assertTrue(all((root / p).is_file() for p in paths))
         self.assertFalse(any(p.parts[0] == "data" for p in paths))
 

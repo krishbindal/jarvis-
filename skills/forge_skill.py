@@ -5,6 +5,7 @@ from typing import Any, Dict
 from brain.ai_engine import query_ai
 from core.command_control import ProviderStopped, cancelled_result
 from skills.skill_staging import review_prompt, stage_response
+from core.privacy import redact
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -28,6 +29,8 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     requirements = target or (extra or {}).get("requirements")
     if type(requirements) is not str or not requirements.strip() or len(requirements) > 4096:
         return {"success": False, "status": "invalid_request", "message": "Supply a short skill request."}
+    if redact(requirements) != requirements:
+        return {"success": False, "status": "withheld", "message": "Remove credentials from the request."}
     prompt = FORGE_PROMPT_TEMPLATE.format(requirements=requirements)
     system = "Draft Python code for human review; return only a module."
     denied = review_prompt(SKILL_NAME, "configured AI providers including cloud fallbacks", system + "\n" + prompt)

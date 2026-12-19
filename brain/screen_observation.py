@@ -5,6 +5,7 @@ import tempfile
 from threading import Event
 
 import config
+from core.privacy import redact
 from PIL import Image
 
 from brain.provider_config import VISION_MODEL
@@ -68,7 +69,7 @@ def analyze_image(image, prompt: str, *, discarded: Event | None = None) -> str:
         # Consent may have changed while this request waited for capacity.
         _require_cloud_vision()
         _check_observation(discarded)
-        return generate_content(config.GEMINI_API_KEY, model=VISION_MODEL, contents=[prompt, image])
+        return generate_content(config.GEMINI_API_KEY, model=VISION_MODEL, contents=[redact(prompt), image])
 
     try:
         response = call_provider(request)

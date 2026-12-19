@@ -28,6 +28,7 @@ from core.command_control import CommandGate, ProviderStopped, cancelled_result,
 from core.conversation import is_explanation_followup, is_information_request
 from core.execution_evidence import normalize_executor_result
 from core.action_registry import ACTION_REGISTRY, execute_action
+from core.tool_identity import tool_identity
 from core.conversion_catalog import CONVERSION_ACTIONS
 from core.command_router import route_command, route_step, target_reply
 from core.command_parser import session, split_multi_step
@@ -371,7 +372,7 @@ class JarvisApp:
                 (step["action"] == "open_dynamic" and (step.get("extra") or {}).get("resolved_type") == "file")
                 or step["action"] in {"clarify", "kill_process", "stop", "describe_screen", "type_text",
                                    "press_key", "get_active_app", "click_element", "download_file", "download_video",
-                                   *CONVERSION_ACTIONS, "conversion_help", "unsupported_conversion", "system_check",
+                                   *CONVERSION_ACTIONS, "calculate", "conversion_help", "unsupported_conversion", "system_check",
                                    "skill:instagram", "trigger_n8n", "skill:system_agent",
                                    "skill:system_mechanic", "skill:music"}
                 for step in routed
@@ -643,7 +644,9 @@ class JarvisApp:
             if not isinstance(answer, str) or not answer.strip() or answer is QueryStatus.UNAVAILABLE:
                 return {
                     "action": "ai_chat", "status": "unavailable", "success": False,
-                    "message": "No AI provider returned an answer. The task was not executed.",
+                    "message": ("No local answer. Start Ollama and check MODEL_NAME against ollama list."
+                                if config.LOCAL_MODELS_ONLY else
+                                "No AI provider returned an answer. The task was not executed."),
                 }
             return {
                 "action": "ai_chat",
@@ -968,18 +971,16 @@ class JarvisApp:
                 # Replan after observing each result before taking another action.
                 step = steps[0]
                 tool = step.get("tool", "")
-                reason = step.get("reason", "")
-                if reason:
-                    self._events.emit("command_progress", {"stage": "agent", "text": reason})
-                self._announce_agent_step(tool, step.get("input", ""))
                 input_arg = step.get("input", "")
-
-                # Check if we've already executed this exact step (full dedup)
-                step_key = (tool, input_arg)
+                step_key = tool_identity(tool, input_arg)
                 if step_key in seen_steps:
                     final_message = f"Stopping: repeated action {tool}."
                     break
                 seen_steps.add(step_key)
+                reason = step.get("reason", "")
+                if reason:
+                    self._events.emit("command_progress", {"stage": "agent", "text": reason})
+                self._announce_agent_step(tool, step.get("input", ""))
 
                 before_ctx = self._context.snapshot()
                 if command_cancelled():

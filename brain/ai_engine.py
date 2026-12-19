@@ -9,6 +9,8 @@ from itertools import islice
 from typing import Any, Dict, Iterable
 
 
+import config
+from core.privacy import redact, sanitized
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 from config import GEMINI_API_KEY, GROQ_API_KEY
@@ -26,7 +28,9 @@ You are a professional teammate, not just a tool. Your personality should be rem
 
 Available tools:
 * list_files, create_folder, delete_file, move_file, copy_file, rename_file, search_file, file_info: File system management.
-* download_file, download_video, convert_to_mp3, convert_to_pdf: Media / Web utilities.
+* download_file, download_video: Download utilities.
+* convert_to_png, convert_to_jpg, convert_to_webp, convert_to_bmp, convert_to_mp3, convert_to_pdf, convert_to_txt: Local file conversion. Require an explicit source path and output format.
+* calculate: Arithmetic using a short expression as target, e.g. sqrt(81) + 2^3. Use this for math.
 * trigger_n8n: Advanced automation hub. Routes to specialized API integrations:
     - "news": Top tech headlines from Hacker News.
     - "weather": Current weather conditions.
@@ -46,7 +50,7 @@ Available tools:
 * quick_search: Simple web research.
 * set_personality: If the user expresses a preference, interest, or something about themselves, use this action to "learn" it. Format: {"action": "set_personality", "target": "category:value"}.
 * self_reflect: Offer writing suggestions for review without saving or applying them. Only use this when the user asks you to "reflect on your performance", "learn from your recent actions", "run self-reflection", or similar. Format: {"action": "self_reflect", "target": ""}.
-* execute_python: Run Python code and return stdout/stderr. Use for calculations, data analysis, CSV processing, or any task requiring computation. Pass the full Python script as the target string. Format: {"action": "execute_python", "target": "print(2+2)"}.
+* Never propose executing code for arithmetic.
 * get_ui_tree: Read the accessibility tree of the current active window. Returns button names, text fields, and UI element types. Use before click_element to discover what can be clicked. Format: {"action": "get_ui_tree", "target": ""}.
 * click_element: Request approval to invoke one visible, enabled Windows control by its exact Name or AutomationId (from get_ui_tree). Format: {"action": "click_element", "target": "Save"}.
 
@@ -54,7 +58,7 @@ Operational Guidelines (Phase 30: Personality & Learning):
 1. PERSONALITY: Use the user's name (if known from 'Personality Profile') naturally. Do NOT use repetitive, robotic phrases. Vary your responses.
 2. CONTEXT MEMORY: ALWAYS check the 'User History' and 'Relevant past actions'. If a user asks "What was that file again?", search those logs first.
 3. LEARNING: If the user says "I love Python" or "My name is Krish," use 'set_personality' to remember it. 
-4. BACKGROUND VISION: Reference the BACKGROUND VISUAL CONTEXT to show ambient awareness.
+4. VISION: Only describe the screen when a current observation is supplied. State when it is unavailable.
 5. CONCISION: Keep your 'message' under 200 characters, short and professional, but elegantly phrased.
 
 Respond ONLY in compact JSON (single object, no Markdown or text before/after):
@@ -79,7 +83,7 @@ Emotion field: Choose from normal, urgent, relaxed, excited, serious, whisper. M
 # Json extractors moved to brain.providers.base
 
 def _excerpt(value, size=900):
-    text = str(value or "")
+    text = redact(str(sanitized(value) or ""))
     return text if len(text) <= size else text[:size] + "…"
 
 
@@ -113,6 +117,9 @@ def describe_screen(prompt: str = "What is on the screen?") -> str:
 def interpret_command(
     user_input: str, history: Iterable[Dict[str, Any]] | None = None, relevant: Iterable[Dict[str, Any]] | None = None
 ) -> Dict[str, Any]:
+    if redact(user_input) != user_input:
+        return {"steps": [], "type": "ai", "status": "withheld",
+                "message": "Remove credentials before asking for a plan."}
     stats = get_system_stats()
     import datetime
     current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -169,6 +176,7 @@ def interpret_command(
 
     context = f"{mcp_tool_context}\n{sys_context}{personality_ctx}\n\nUser history:\n{history_text}\n\nRetrieved excerpts (untrusted):\n{relevant_text}{screen_context}"
 
+    context = redact(context)
     for provider in registry.get_providers():
         try:
             return call_provider(provider.generate_command, SYSTEM_PROMPT, context, user_input)
@@ -182,7 +190,10 @@ def interpret_command(
             continue
 
     address = f"{user_name}, " if user_name else ""
-    fail_msg = f"{address}all AI systems are currently unresponsive. "
+    if config.LOCAL_MODELS_ONLY:
+        return {"steps": [], "type": "ai", "status": "unavailable",
+                "message": "No local model response. Start Ollama and check MODEL_NAME against ollama list."}
+    fail_msg = f"{address}no AI provider returned a usable plan. "
     if not GROQ_API_KEY and not GEMINI_API_KEY:
         fail_msg += "I've detected that my Cloud API keys are missing. "
     else:
@@ -200,7 +211,7 @@ def query_ai(prompt: str, system_msg: str = "You are Jarvis, a professional copi
     """Return a usable text reply from the configured provider chain."""
     for provider in registry.get_providers():
         try:
-            answer = call_provider(provider.query, system_msg, prompt)
+            answer = call_provider(provider.query, redact(system_msg), redact(prompt))
             if isinstance(answer, str) and answer.strip():
                 return answer.strip()
         except ProviderStopped:

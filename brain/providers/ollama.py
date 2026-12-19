@@ -1,5 +1,6 @@
 from typing import Dict, Any
 import time
+import config
 import requests
 from utils.logger import get_logger
 from core.command_control import check_provider_stop
@@ -15,8 +16,30 @@ OLLAMA_URL = f"{OLLAMA_BASE}/api/chat"
 logger = get_logger(__name__)
 
 # Cached availability check
-_available_cache: dict = {"value": None, "ts": 0.0}
-_CACHE_TTL = 30.0  # seconds
+_available_cache = None
+_CACHE_TTL = 30.0
+_RETRY_TTL = 3.0
+
+
+def _canonical(name):
+    name = name.strip().casefold()
+    return name if ":" in name.split("/")[-1] else name + ":latest"
+
+
+def _has_model(data, model, local_only):
+    """Check the requested tag, never silently switch to a different model."""
+    if not model.strip() or not isinstance(data, dict) or not isinstance(data.get("models"), list):
+        return False
+    expected = _canonical(model)
+    if local_only and any(part.endswith("-cloud") or part == "cloud" for part in expected.split(":")):
+        return False
+    for row in data["models"]:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("name") or row.get("model")
+        if isinstance(name, str) and _canonical(name) == expected:
+            return not (local_only and (row.get("remote_host") or row.get("remote_model")))
+    return False
 
 
 def local_request_options():
@@ -42,18 +65,19 @@ class OllamaProvider(AIProvider):
         return "Ollama"
 
     def is_available(self) -> bool:
-        now = time.monotonic()
-        if _available_cache["value"] is not None and (now - _available_cache["ts"]) < _CACHE_TTL:
-            return _available_cache["value"]
+        global _available_cache
+        key = (OLLAMA_BASE, MODEL_NAME, config.LOCAL_MODELS_ONLY)
+        cached = _available_cache
+        if cached and cached[0] == key and time.monotonic() < cached[1]:
+            return cached[2]
         try:
             resp = requests.get(f"{OLLAMA_BASE}/api/tags", timeout=1.5, **local_request_options())
-            ok = resp.status_code == 200
-        except Exception:
+            ok = resp.status_code == 200 and _has_model(resp.json(), MODEL_NAME, config.LOCAL_MODELS_ONLY)
+        except (requests.RequestException, ValueError):
             ok = False
-        _available_cache["value"] = ok
-        _available_cache["ts"] = now
+        _available_cache = (key, time.monotonic() + (_CACHE_TTL if ok else _RETRY_TTL), ok)
         if not ok:
-            logger.debug("[AI] Ollama is not reachable — skipping.")
+            logger.debug("[AI] Ollama or the requested model is unavailable.")
         return ok
 
     def generate_command(self, system_prompt: str, context: str, user_input: str) -> Dict[str, Any]:

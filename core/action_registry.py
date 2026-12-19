@@ -28,6 +28,7 @@ from core.app_names import app_operand
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
 
+from executor.calculator import calculate
 from executor.conversion_executor import CONVERSION_HANDLERS
 from core.conversion_catalog import conversion_help
 from executor.download_executor import download_file, download_video
@@ -261,6 +262,7 @@ ACTION_REGISTRY = {
     # Conversions
     **CONVERSION_HANDLERS,
     "conversion_help": conversion_help,
+    "calculate": calculate,
     "unsupported_conversion": lambda _: {"success": False, "status": "unsupported",
                                           "message": "Unsupported output format. Ask for file conversions."},
     # Automation

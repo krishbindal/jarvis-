@@ -265,6 +265,13 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
 
     if current_app:
         current_app = resolve_app(current_app)
+    arithmetic = re.fullmatch(r"(?:calculate|compute)\s+(.+?)\??", normalized, re.I)
+    if not arithmetic:
+        arithmetic = re.fullmatch(r"(?:what is |what's )?([0-9.()+*/% ^-]{1,256})\??", normalized)
+        if arithmetic and (not re.search(r"\d", arithmetic[1]) or not re.search(r"[+*/%^]|(?<=\d)\s*-", arithmetic[1])):
+            arithmetic = None
+    if arithmetic:
+        return _build("calculate", arithmetic[1], "Calculating locally")
     if normalized in {"file conversions", "convert file", "conversion options", "what files can you convert",
                       "what files can you convert?"}:
         return _build("conversion_help", "", "Checking local formats")

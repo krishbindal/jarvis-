@@ -1,4 +1,5 @@
-from typing import List, Optional
+from typing import List
+import config
 from brain.providers.base import AIProvider
 from brain.providers.gemini import GeminiProvider
 from brain.providers.groq import GroqProvider
@@ -17,6 +18,8 @@ class ProviderRegistry:
 
     def get_providers(self) -> List[AIProvider]:
         """Return the ordered list of providers."""
+        if config.LOCAL_MODELS_ONLY:
+            return [p for p in self.providers if isinstance(p, OllamaProvider)]
         return self.providers
 
 registry = ProviderRegistry()
