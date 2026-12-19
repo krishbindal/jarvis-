@@ -353,6 +353,8 @@ def execute_action(
     # Approval is controlled by the local Qt dialog, never by model-provided extra.
     # These executors ask at the point of use, including direct calls.
     if action in _GUARDED_HANDLERS and ACTION_REGISTRY.get(action) is _GUARDED_HANDLERS[action]:
+        if action == "convert_to_txt" and "pages" in extra:
+            return _safe_exec(_GUARDED_HANDLERS[action], target, pages=extra["pages"] or "")
         return _safe_exec(_GUARDED_HANDLERS[action], target)
     if action == "trigger_n8n" and ACTION_REGISTRY.get(action) is trigger_workflow:
         return _safe_exec(trigger_workflow, target, extra)

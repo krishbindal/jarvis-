@@ -52,5 +52,7 @@ def conversion_help(_target=""):
         reason = missing_requirement(source, fmt)
         if reason:
             lines.append(reason)
+    if not missing_requirement("pdf", "txt"):
+        lines.append('Try Extract pages 1,3-5 from "report.pdf" to TXT.')
     lines.append("PDF text extraction requires selectable text. Animated images and Office documents are unsupported.")
     return {"success": True, "status": "conversion_options", "message": "\n".join(lines)}

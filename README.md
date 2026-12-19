@@ -77,6 +77,8 @@ Select **Convert file** in the dashboard, choose the source and output format, t
 | Unencrypted PDF with selectable text | TXT, up to 300 pages and 2 million characters |
 | WAV, FLAC, OGG, Opus, M4A, AAC, MP4, MOV, MKV, WebM or AVI | MP3 when FFmpeg is installed |
 
+For a subset of a PDF, select **Convert file → TXT (selected pages)** or type `Extract pages 1,3-5 from "C:\Work\Report.pdf" to TXT`. Check the path and page list before approving. Page numbers start at 1 and refer to the physical order of the pages. Overlapping ranges are extracted once in document order. Invalid ranges fail the entire request. Files with protected credential names are excluded from conversion.
+
 Try `Convert "C:\Photos\Trip and Family.png" to JPG`. Image and document inputs are limited to 64 MB. White replaces transparency in JPG, BMP and PDF. PDF extraction returns plain text and can lose layout. Scans need OCR. Office documents and animated images are unsupported. Text conversions use the existing Qt installation in a separate process with a 45-second timeout. File publication uses hard links, so use a local drive that supports them, such as NTFS.
 
 ## Desktop automation
