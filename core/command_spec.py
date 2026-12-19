@@ -1,5 +1,23 @@
 """Command specification for file operations (Phase 3)."""
 
+import re
+
+from core.command_patterns import COMMAND_PREFIX
+
+_FILE_REQUEST = re.compile(
+    COMMAND_PREFIX + r"(?P<body>(?:list files|show files|list directory|create folder|make folder|"
+                     r"create directory|new folder|delete file|remove file|move file|copy file|rename file|"
+                     r"search (?:for )?file|find file|file info|info for file|details for file|"
+                     r"(?:copy|move|rename)(?=\s+.+\s+to\s+))(?=\s|$).*)$", re.I | re.S,
+)
+
+
+def file_request(text):
+    """Keep private file operands intact and out of general search and provider routing."""
+    match = _FILE_REQUEST.fullmatch(text.strip())
+    return match["body"] if match else None
+
+
 COMMAND_SPEC = [
     {
         "action": "list_files",
@@ -62,6 +80,9 @@ COMMAND_SPEC = [
             "search file {name} in {root_path}",
             "find file {name} in {root_path}",
             "search for file {name} in {root_path}",
+            "search file {name}",
+            "find file {name}",
+            "search for file {name}",
             "search file",
             "find file"
         ]

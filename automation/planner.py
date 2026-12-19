@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 
 from brain.structured_output import parse_plan_object
 from core.command_parser import literal_operand, split_multi_step, normalize
+from core.command_spec import file_request
 from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
 from core.app_names import BROWSER_APPS, resolve_app
@@ -112,6 +113,8 @@ def _fallback_from_text(command: str) -> AutomationPlan:
     for part in parts:
         if not part:
             continue
+        if file_request(part):
+            return AutomationPlan(goal=command, steps=[], source="local_path")
         operand = literal_operand(part)
         if operand:
             if operand.action == "open_file":

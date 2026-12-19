@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import time
 import shutil
 import subprocess
 import sys
@@ -315,47 +316,77 @@ def rename_file(path: str, new_name: str) -> Dict:
         return {"success": False, "status": "error", "message": str(exc)}
 
 
+_SEARCH_LIMIT = 25
+_SEARCH_ENTRIES = 20000
+_SEARCH_SECONDS = 10
+
+
 def search_file(name: str, root_path: str = "") -> Dict:
-    """Fast recursive search using Windows native 'where' command."""
+    """Bounded, cancellable literal filename search within allowed directories."""
+    if (not isinstance(name, str) or not name.strip() or len(name) > 255
+            or not name.isprintable() or any(c in name for c in "/\\:*?")):
+        return {"success": False, "status": "invalid_request",
+                "message": "Supply a filename or part of its name, without a path or wildcards."}
+    if (not isinstance(root_path, str) or root_path.replace("\\", "/").startswith("//")):
+        return {"success": False, "status": "invalid_folder", "message": "Use a local search folder."}
     try:
-        # Phase 16: Optimization for low-end PCs
-        # Default to user profile to avoid scanning System32/Program Files
-        search_root = os.environ.get("USERPROFILE") or str(Path.home())
-        if root_path:
-            search_root = str(_safe_path(root_path))
+        roots = [_safe_path(root_path)] if root_path else _allowed_roots()
+        pending = [(root, root) for root in roots if root.is_dir()]
+    except (OSError, RuntimeError, ValueError):
+        pending = []
+    if not pending:
+        return {"success": False, "status": "invalid_folder",
+                "message": "Choose an existing allowed search folder."}
 
-        logger.info("[SYSTEM] Fast-searching for '%s' in %s", name, search_root)
+    needle = name.strip().casefold()
+    deadline = time.monotonic() + _SEARCH_SECONDS
+    matches = []
+    seen = set()
+    visited = 0
+    incomplete = False
+    while pending and len(matches) < _SEARCH_LIMIT:
+        if command_cancelled():
+            return cancelled_result()
+        if visited >= _SEARCH_ENTRIES or time.monotonic() >= deadline:
+            incomplete = True
+            break
+        root, directory = pending.pop()
+        try:
+            if directory in seen:
+                continue
+            seen.add(directory)
+            if directory.resolve(strict=True) != directory or not directory.is_relative_to(root):
+                incomplete = True
+                continue
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if command_cancelled():
+                        return cancelled_result()
+                    if visited >= _SEARCH_ENTRIES or time.monotonic() >= deadline:
+                        incomplete = True
+                        break
+                    visited += 1
+                    info = entry.stat(follow_symlinks=False)
+                    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                        continue
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append((root, Path(entry.path)))
+                    elif stat.S_ISREG(info.st_mode) and needle in entry.name.casefold():
+                        matches.append(entry.path)
+                        if len(matches) == _SEARCH_LIMIT:
+                            incomplete = True
+                            break
+        except (OSError, RuntimeError):
+            incomplete = True
 
-        if IS_WINDOWS:
-            # 'where /r <path> <pattern>' is much faster than python's rglob.
-            # Passed as an argument list (no shell) to avoid command injection.
-            result = subprocess.run(
-                ["where", "/r", search_root, f"*{name}*"],
-                capture_output=True, text=True, timeout=20,
-            )
-            matches = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-        else:
-            matches = [str(p) for p in Path(search_root).rglob(f"*{name}*")]
-        matches = matches[:25] # Limit results for UI clarity
-
-        if not matches:
-             return {"success": True, "status": "success", "message": f"Sir, I couldn't find any files matching '{name}'.", "output": "No matches."}
-
-        preview = ", ".join([Path(m).name for m in matches[:5]])
-        suffix = f": {preview}" if preview else ""
-        
-        return {
-            "success": True,
-            "status": "success",
-            "message": f"Found {len(matches)} match(es){suffix}",
-            "data": matches,
-            "output": matches,
-        }
-    except subprocess.TimeoutExpired:
-        return {"success": False, "status": "timeout", "message": "Search took too long. Try a more specific name."}
-    except Exception as exc:
-        logger.error("[SYSTEM] Search failed: %s", exc)
-        return {"success": False, "status": "error", "message": str(exc)}
+    if command_cancelled():
+        return cancelled_result()
+    preview = ", ".join(Path(path).name for path in matches[:5])
+    message = f"Found {len(matches)} matching files." + (" " + preview if preview else "")
+    if incomplete:
+        message += " Search incomplete. Narrow the folder or filename."
+    return {"success": not incomplete, "status": "partial" if incomplete else "success",
+            "message": message, "data": matches, "output": matches}
 
 
 def file_info(path: str) -> Dict:

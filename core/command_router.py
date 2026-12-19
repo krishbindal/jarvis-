@@ -18,7 +18,7 @@ from typing import Dict, List, Optional
 
 from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
-from core.command_spec import COMMAND_SPEC
+from core.command_spec import COMMAND_SPEC, file_request
 from core.command_patterns import message_request, transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
 from core.app_names import SITE_SHORTCUTS, is_known_app, resolve_app
@@ -131,23 +131,31 @@ def _build(action: str, target: str, message: str, extra: Optional[dict] = None)
 
 
 def _clean(val: str) -> str:
-    return val.strip().strip('"').strip("'")
+    value = val.strip()
+    if len(value) > 1 and value[0] in {"'", '"'} and value[-1] == value[0]:
+        return value[1:-1]
+    return value
 
-
-# -------------------------------------------------
-# Spec matchers (file/network commands from JSON)
-# -------------------------------------------------
 
 def _phrase_to_regex(phrase: str) -> re.Pattern[str]:
-    pattern = re.escape(phrase.lower())
+    pattern = re.escape(phrase.lower()).replace(r"\ ", r"\s+")
     for field in _PLACEHOLDER_FIELDS:
-        pattern = pattern.replace(r"\{" + field + r"\}", rf"(?P<{field}>.+)")
-    pattern = pattern.replace(r"\ ", r"\s+")
-    return re.compile(rf"{pattern}", re.IGNORECASE)
+        # A quoted operand may itself contain separators such as " to " or " in ".
+        operand = rf"""(?P<{field}>"[^"]+"|'[^']+'|[^"'\s][^"]*?)"""
+        pattern = pattern.replace(re.escape("{" + field + "}"), operand)
+    return re.compile(rf"^{pattern}$", re.I)
+
+
+_FILE_PATTERNS = tuple(
+    (spec["action"], _phrase_to_regex(phrase)) for spec in COMMAND_SPEC for phrase in spec["phrases"]
+)
 
 
 def _build_file_command(action: str, groups: Dict[str, str]) -> Dict[str, str]:
     cleaned = {k: _clean(v) for k, v in groups.items()}
+    for key in ("root_path", "path"):
+        if key in cleaned and action in {"search_file", "list_files", "create_folder"}:
+            cleaned[key] = _FOLDER_MAP.get(cleaned[key].casefold(), cleaned[key])
     extra_map = {
         "list_files":    lambda c: {"target": c.get("path", ""), "extra": {}},
         "create_folder": lambda c: {"target": c.get("name", ""), "extra": {"path": c.get("path", "")}},
@@ -166,14 +174,15 @@ def _build_file_command(action: str, groups: Dict[str, str]) -> Dict[str, str]:
     return {"action": "unknown", "target": "", "extra": {}, "type": "file", "message": "Unknown file command"}
 
 
-def _match_file_command(normalized: str) -> Dict | None:
-    for spec in COMMAND_SPEC:
-        action = spec.get("action", "")
-        for phrase in spec.get("phrases", []):
-            m = _phrase_to_regex(phrase).match(normalized)
-            if m:
-                return _build_file_command(action, m.groupdict())
-    return None
+def _match_file_command(text: str) -> Dict | None:
+    body = file_request(text)
+    if not body:
+        return None
+    for action, pattern in _FILE_PATTERNS:
+        match = pattern.fullmatch(body)
+        if match and (match.groupdict() or body.lower() == "list files"):
+            return _build_file_command(action, match.groupdict())
+    return _build("clarify", "", "Please repeat the file command with complete names and matching quotes.")
 
 
 # -------------------------------------------------
@@ -338,7 +347,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
             return _build("kill_process", target, f"Closing {target}")
         return _clarify_target(operation)
 
-    # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
+    # Keep file search local even when a broader browser skill also matches.
+    file_cmd = _match_file_command(normalized)
+    if file_cmd:
+        return file_cmd
+
+    # Other skills
     skill_match = match_skill(normalized)
     if skill_match:
         return _build(
@@ -346,11 +360,6 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
             normalized,
             skill_match['description'],
         )
-
-    # -- 2. File-spec (JSON patterns) --------------------------
-    file_cmd = _match_file_command(normalized)
-    if file_cmd:
-        return file_cmd
 
     # -- 4. n8n workflows --------------------------------------
     if normalized.startswith("send to telegram"):
