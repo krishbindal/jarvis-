@@ -4,6 +4,8 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 
 [Measured acceptance results](docs/ACCEPTANCE-f86a597.md) cover offline speech, local planning, permissions, desktop startup and live service fixtures. Physical Windows, microphone and speaker acceptance remains open.
 
+[Feature guide and priorities](docs/FEATURE_GUIDE.md) lists working commands, prerequisites, current limitations and the most useful next changes.
+
 [Comparison with OpenJarvis](docs/OPENJARVIS_COMPARISON.md) covers 62 topics, the pinned source inventory, and [the adapted Apache-2.0 components](third_party/openjarvis/README.md).
 
 ## Try local tools and AI
@@ -58,6 +60,12 @@ binaries and external service credentials are separate from the hardware tests.
 To uninstall, close the app and remove the two folders listed in the Desktop
 folder's `Read me.txt`.
 
+## Find local files
+
+Try `search file "Trip and Family" in Documents`, `find file report.pdf` or `list files in Downloads`. Quote names with words like "and", "in" or "to". Explicit file commands use the local file handler and skip browser search and AI planning. Their results may still be saved in local history. Generic `search` without `file` can use a web service.
+
+The search compares literal filename fragments case-insensitively. It searches existing configured roots (Downloads, Desktop and Documents by default) or the specified allowed folder. It skips links during traversal. At 25 matches, 20,000 examined entries, a ten-second time budget or an inaccessible subfolder, results are labeled incomplete. Select a narrower folder to continue. Stop is checked between filesystem operations.
+
 ## Convert local files
 
 Select **Convert file** in the dashboard, choose the source and output format, then review the filled command and select **Run Task**. Confirm the file and destination. JARVIS saves a new file beside the original with a numbered suffix when necessary. Type `file conversions` to see examples and missing local dependencies.
@@ -71,12 +79,12 @@ Select **Convert file** in the dashboard, choose the source and output format, t
 
 Try `Convert "C:\Photos\Trip and Family.png" to JPG`. Image and document inputs are limited to 64 MB. White replaces transparency in JPG, BMP and PDF. PDF extraction returns plain text and can lose layout. Scans need OCR. Office documents and animated images are unsupported. Text conversions use the existing Qt installation in a separate process with a 45-second timeout. File publication uses hard links, so use a local drive that supports them, such as NTFS.
 
-## Universal Desktop Automation
-- Natural-language → structured intent planner that emits `{goal, steps[]}` without hardcoded app/site flows.
-- Task planner maps steps to generic actions (`open_app`, `open_url`, `search`, `click`, `type`, `scroll`, `download`) and reuses current app/browser context.
-- Universal executor drives pyautogui/Playwright to click/type/scroll, opens URLs with existing browsers, and handles downloads with safety checks.
-- Continuous context tracking keeps follow-up commands in the same surface (e.g., “open chrome” → “search python tutorial” stays in Chrome).
-- Step-level feedback logs every action and stops on failures with a concise status message.
+## Desktop automation
+The router handles known actions and shortcuts first. Ambiguous instructions may reach an AI planner. A failed step stops the sequence. The UI distinguishes a request to launch a browser from evidence that a page loaded.
+
+Try `open Downloads`, `open YouTube`, `open GitHub in Google Chrome` or `open https://example.org/Guide in Firefox`. When a browser is selected explicitly or inherited from context, JARVIS stops if it cannot use that browser. It no longer silently switches to the Windows default. A request without a selected browser uses the system handler.
+
+On Windows, named URL launches use standard Chrome, Edge, Firefox, Brave and Opera paths. Review the executable and destination before approving. Portable or custom installations may require a different browser. `Open Instagram` has its own Windows app route. `Open Instagram website` and `Open Instagram in Chrome` explicitly request web access.
 
 For exact keyboard input, use straight quotes, for example `Type "Maple  17 and then open Notepad"`. If the dashboard has focus, select the destination window within eight seconds. Check the window and text in the approval dialog, choose Yes, then return to that window within five seconds. JARVIS checks the native window before each character and stops if it detects a focus change. Select the intended field before approving. A connector after the closing quote starts the next command. The keyboard backend accepts printable ASCII, tabs and newlines. It rejects unsupported characters before sending input.
 
@@ -89,15 +97,13 @@ For a local file, give an absolute path. Quote paths containing connectors such 
 
 To open a case-sensitive link, give the full address, for example `Open https://example.org/ProjectA?Key=Maple in Firefox`. The path and query reach the browser with their original spelling.
 
-## Autonomous Intelligence
+## Optional background assistance
 
-`JARVIS_ENABLE_PROACTIVE=1` enables suggestions. Dispatch of a proposed command also requires `JARVIS_ENABLE_AUTONOMY=1` and uses the normal command and approval path. Stop discards an outstanding observation. Closing JARVIS ends the session.
+`JARVIS_ENABLE_PROACTIVE=1` enables suggestions. Screen-based suggestions are display-only. Dispatch of a suggestion based on system metrics also requires `JARVIS_ENABLE_AUTONOMY=1` and uses normal command and approval checks. Stop discards an outstanding proactive observation.
 
-- Background Autonomy Engine observes active apps/time with low-CPU sampling to learn habits without spamming the user.
-- Pattern detection persists common routines (e.g., Chrome → YouTube → Spotify) to SQLite with embeddings, then suggests them in a confident/minimal Jarvis tone.
-- Context-aware suggestions avoid reopening active apps and pause while a task is running; user can interrupt via the event bus (`interrupt_autonomy`).
-- Scheduler supports one-off or recurring commands with safe auto-execution and self-healing fallbacks (retries via `open_dynamic` when a launch fails).
-- All observations, patterns, and schedules are stored in `memory/jarvis.db` for long-term learning.
+With autonomy enabled, the habit observer records foreground process changes and periodic resource metrics. It no longer stores command bodies or window titles in those observations. An unchanged foreground process cannot create new routine occurrences on each poll. Separate conversation history, explicitly enabled clipboard and screen features, and old records still have their own privacy implications.
+
+`Remind me in 5 minutes to check the build` creates a session timer. Closing the app cancels it. The background engine can process separately stored schedules, but the dashboard does not create persistent recurring jobs. A scheduled app launch is recorded as completed only when a matching foreground process is observed. A queued command or an accepted launch without that observation stays unverified for one-off jobs. A recurring job keeps its schedule after dispatch. Denied launches do not retry with a different handler.
 
 ## Conversation history
 

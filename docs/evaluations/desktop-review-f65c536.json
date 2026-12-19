@@ -1,0 +1,247 @@
+{
+  "application_commit": "f65c536b4046f6b050a01650ae935b92cecaf00d",
+  "host": "Linux with offscreen Qt. Physical Windows, microphone, screen, app launch and external service delivery unverified.",
+  "tests": {
+    "count": 633,
+    "result": "OK",
+    "runner": "python -m scripts.coverage_tests --artifacts artifacts",
+    "coverage": {
+      "covered_lines": 7861,
+      "num_statements": 10308,
+      "percent_covered": 74.53630481667865,
+      "percent_covered_display": "75",
+      "missing_lines": 2447,
+      "excluded_lines": 3,
+      "percent_statements_covered": 76.26115638339154,
+      "percent_statements_covered_display": "76",
+      "num_branches": 3602,
+      "num_partial_branches": 579,
+      "covered_branches": 2507,
+      "missing_branches": 1095,
+      "percent_branches_covered": 69.60022209883398,
+      "percent_branches_covered_display": "70"
+    }
+  },
+  "package": {
+    "sha256": "024bcb9091586fbdc70983c76b45d116f614374892a490481265116a0c6f8c5b",
+    "source_files_matched": 128,
+    "scope": "Real image and document conversions and local file search. Named browser launch, Windows app registration, approval interactions and microphone enumeration simulated. Dashboard launched twice with yes and YES.",
+    "checks": [
+      "Package command file_created",
+      "Package command conversion_options",
+      "Package command diagnostic_report_generated",
+      "Package command calculated",
+      "Document round trip passed",
+      "Local file search passed",
+      "Named browser dispatch passed"
+    ],
+    "runs": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2595.0,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2683.99,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 1941.05,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2026.54,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ]
+  },
+  "planning": {
+    "scope": "Single run, synthetic prompts. No tools dispatched. Deterministic cases and local model responses both included.",
+    "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+    "ollama_post_requests": 7,
+    "agent_planner": {
+      "python": "3.12.14",
+      "configured_local_model": "qwen2.5:1.5b",
+      "groq_configured": false,
+      "local_planner_timeout_seconds": 12,
+      "agent_dispatch_budget_seconds": 15,
+      "passed": 6,
+      "total": 6,
+      "cases": [
+        {
+          "case": "open_url",
+          "passed": true,
+          "first_step": {
+            "tool": "open_url",
+            "input": "https://example.org/guide",
+            "reason": ""
+          },
+          "message": "Opening the guide page.",
+          "elapsed_ms": 7943.34
+        },
+        {
+          "case": "launch",
+          "passed": true,
+          "first_step": {
+            "tool": "open_app",
+            "input": "notepad",
+            "reason": ""
+          },
+          "message": "Opening Notepad.",
+          "elapsed_ms": 2702.36
+        },
+        {
+          "case": "inspect",
+          "passed": true,
+          "first_step": {
+            "tool": "get_active_app",
+            "input": "",
+            "reason": "Read the current foreground application."
+          },
+          "message": "",
+          "elapsed_ms": 0.01
+        },
+        {
+          "case": "copy_shortcut",
+          "passed": true,
+          "first_step": {
+            "tool": "press_key",
+            "input": "Ctrl+C",
+            "reason": "Use the supplied key or chord."
+          },
+          "message": "",
+          "elapsed_ms": 0.35
+        },
+        {
+          "case": "type",
+          "passed": true,
+          "first_step": {
+            "tool": "type_text",
+            "input": "Maple 17",
+            "reason": ""
+          },
+          "message": "Type Maple 17 into the focused field.",
+          "elapsed_ms": 3207.73
+        },
+        {
+          "case": "clarify",
+          "passed": true,
+          "first_step": null,
+          "message": "Which application, file or URL should I open?",
+          "elapsed_ms": 0.08
+        }
+      ]
+    },
+    "automation_plans": {
+      "configured_model": "qwen2.5:1.5b",
+      "local_planner_timeout_seconds": 12,
+      "passed": 4,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 4433.57,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2388.89,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 4396.59,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "clarification_required",
+          "source": "Ollama",
+          "message": "Which full HTTP or HTTPS address should I use?",
+          "elapsed_ms": 2840.51,
+          "passed": true
+        }
+      ]
+    }
+  }
+}
