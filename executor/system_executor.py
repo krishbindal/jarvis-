@@ -18,6 +18,8 @@ from core.app_names import resolve_app
 from core.command_control import cancelled_result, command_cancelled
 from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
+from executor.browser_apps import windows_browser_path
+from executor.launch_evidence import launch_result
 from utils.logger import get_logger
 
 from executor.desktop_input import get_desktop_input
@@ -531,6 +533,22 @@ def _desktop_shortcuts(key):
     return found
 
 
+def _launch_windows_file(key, path, *, executable=False):
+    if command_cancelled():
+        return cancelled_result()
+    identity = _file_identity(path)
+    denied = authorize_open_target(str(path), "file")
+    if denied is not None:
+        return denied
+    if path.resolve(strict=True) != path or _file_identity(path) != identity:
+        return {"success": False, "status": "target_changed",
+                "message": "The application or shortcut changed during approval. Review it again."}
+    if command_cancelled():
+        return cancelled_result()
+    _native_open(str(path))
+    return launch_result(key, executable=path if executable else None)
+
+
 def _open_windows_app(target):
     key = _shortcut_key(target)
     try:
@@ -541,8 +559,13 @@ def _open_windows_app(target):
                 if command_cancelled():
                     return cancelled_result()
                 _native_open(str(path))
-                return {"success": True, "status": "submitted", "app_used": key,
-                        "message": f"Windows accepted the {target} launch request. Check the window."}
+                return launch_result(key, executable=path)
+
+        # A standard browser installation gives us a process path to compare.
+        # A shortcut alone cannot establish the identity of the application.
+        browser = windows_browser_path(key)
+        if browser:
+            return _launch_windows_file(key, browser, executable=True)
 
         # Prefer the registered package for Store apps, including Instagram.
         prefer_package = key in {"instagram", "whatsapp", "spotify", "netflix", "messenger"}
@@ -566,19 +589,7 @@ def _open_windows_app(target):
             reason = "Multiple shortcuts match" if matches else "No exact Start Menu shortcut matches"
             return {"success": False, "status": "clarification_required",
                     "message": f"{reason}. Repeat Open with the exact installed name or full path."}
-        path = matches.pop()
-        identity = _file_identity(path)
-        denied = authorize_open_target(str(path), "file")
-        if denied is not None:
-            return denied
-        if path.resolve(strict=True) != path or _file_identity(path) != identity:
-            return {"success": False, "status": "target_changed",
-                    "message": "The shortcut changed during approval. Review it and try again."}
-        if command_cancelled():
-            return cancelled_result()
-        _native_open(str(path))
-        return {"success": True, "status": "submitted", "app_used": key,
-                "message": f"Launch requested for {path.stem}. Check the window."}
+        return _launch_windows_file(key, matches.pop())
     except (OSError, RuntimeError, AttributeError, subprocess.SubprocessError) as exc:
         logger.warning("Windows launch failed (%s)", type(exc).__name__)
         return {"success": False, "status": "error",

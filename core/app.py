@@ -532,7 +532,7 @@ class JarvisApp:
                 self._context.update_after_action(action, target, extra, exec_result)
 
                 # Phase 24: Log usage for habits
-                if result["success"] and action in ("open_app", "open_url", "trigger_n8n"):
+                if result["success"] and result["status"] != "app_launch_requested" and action in ("open_app", "open_url", "trigger_n8n"):
                     self._db.log_usage(action, target)
 
                 # -- [EXECUTION] Log result ------------------─
@@ -547,7 +547,7 @@ class JarvisApp:
                 }]
 
                 # Record in session for context awareness (Phase 6)
-                if result["success"]:
+                if result["success"] and result["status"] != "app_launch_requested":
                     session.record(action, target, app=self._context.current_app)
 
             if action == "clarify":
@@ -753,6 +753,8 @@ class JarvisApp:
                 break
 
             self._context.update_after_action(action, target, extra, outcome)
+            if outcome["status"] == "app_launch_requested":
+                break
             if action in ("open_app", "open_url", "trigger_n8n"):
                 self._db.log_usage(action, target)
             session.record(action, target, app=self._context.current_app)
@@ -832,7 +834,7 @@ class JarvisApp:
                     break
                 execution = self._execute_step(step, previous_result=step_results[-1] if step_results else None)
                 step_results.append(execution)
-                if execution.get("success") is not True:
+                if execution.get("success") is not True or execution.get("status") == "app_launch_requested":
                     break
             interaction_steps = [
                 {
@@ -1004,6 +1006,9 @@ class JarvisApp:
                     final_message = "A tool did not report success."
                     break
 
+                if result["status"] == "app_launch_requested":
+                    final_message = "Stopping until the app window is confirmed."
+                    break
                 feedback = f"Tool {tool} reported status {result['status']}."
                 if not self._has_progress(before_ctx, after_ctx, result):
                     final_message = "Stopping: no progress detected."

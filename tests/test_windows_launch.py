@@ -20,6 +20,7 @@ class WindowsLaunchTests(unittest.TestCase):
         self.enterContext(patch.object(system, "open_registered_app", return_value=None))
         self.enterContext(patch.object(system, "_program_directories", return_value=[self.root]))
         self.enterContext(patch.object(system, "_windows_system_directory", return_value=self.root))
+        self.browser_path = self.enterContext(patch.object(system, "windows_browser_path", return_value=None))
         self.open = self.enterContext(patch.object(system, "_native_open"))
         self.approve = self.enterContext(patch("core.target_safety.check_action", return_value=None))
 
@@ -57,9 +58,30 @@ class WindowsLaunchTests(unittest.TestCase):
         self.open.assert_not_called()
         self.approve.side_effect = None
         result = registry.execute_action("open_app", "edge")
-        self.assertEqual(result["status"], "submitted")
+        self.assertEqual(result["status"], "app_launch_requested")
         self.assertEqual(result["app_used"], "msedge")
         self.open.assert_called_once_with(str(path))
+
+    def test_installed_browser_can_continue_after_observation_and_never_retries_a_denial(self):
+        self.link("Google Chrome")
+        browser = self.root / "chrome.exe"
+        browser.touch()
+        self.browser_path.return_value = browser
+        self.approve.return_value = {"success": False, "status": "approval_required"}
+        self.assertEqual(system.open_app("chrome")["status"], "approval_required")
+        self.approve.assert_called_once_with("open_executable", str(browser))
+        self.open.assert_not_called()
+        self.approve.return_value = None
+        with patch.object(system, "launch_result", return_value={"status": "app_window_observed"}) as observe:
+            self.assertEqual(system.open_app("Google Chrome")["status"], "app_window_observed")
+            observe.assert_called_once_with("chrome", executable=browser)
+        self.open.assert_called_once_with(str(browser))
+        self.open.reset_mock()
+        def replace(*_):
+            browser.write_bytes(b"changed")
+        self.approve.side_effect = replace
+        self.assertEqual(system.open_app("chrome")["status"], "target_changed")
+        self.open.assert_not_called()
 
     def test_replaced_shortcut_and_launch_failure_never_fall_back(self):
         path = self.link("Photo Editor")

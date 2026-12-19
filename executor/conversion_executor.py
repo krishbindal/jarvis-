@@ -13,6 +13,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from core.conversion_catalog import IMAGE_OUTPUTS, SOURCES, missing_requirement
 from core.target_safety import inspect_open_target
+from core.file_policy import is_sensitive_file
+from executor.pdf_text_worker import parse_pages
 
 from core.action_policy import check_action
 from core.command_control import cancelled_result, command_cancelled
@@ -82,14 +84,19 @@ def _image(source, output, fmt):
     return None
 
 
-def _document(source, output):
+def _document(source, output, pages=None):
     worker = Path(__file__).with_name("pdf_text_worker.py").resolve()
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-    proc = subprocess.run([sys.executable, "-I", "-X", "utf8", str(worker), str(source), str(output)],
+    command = [sys.executable, "-I", "-X", "utf8", str(worker), str(source), str(output)]
+    if pages is not None:
+        command.append(pages)
+    proc = subprocess.run(command,
                           env=env, cwd=output.parent, timeout=45, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     if proc.returncode == 3:
         return _failure("too_large", "Choose up to 1 MB of UTF-8 text or a PDF up to 300 pages and 2 million characters.")
+    if proc.returncode == 5:
+        return _failure("invalid_pages", "The requested pages are outside this PDF. Check the page count.")
     if proc.returncode == 4:
         return _failure("no_text", "No usable text found. Scanned PDFs need OCR.")
     if proc.returncode:
@@ -111,14 +118,25 @@ def _mp3(source, output):
     return None
 
 
-def _convert(file_path, *, fmt):
+def _convert(file_path, *, fmt, pages=None):
     try:
         source = _resolve(file_path)
         if not source.is_file():
             return _failure("not_found", "Select an existing local file with Convert file or supply its full path.")
+        if is_sensitive_file(Path(file_path).expanduser()) or is_sensitive_file(source.with_suffix("." + fmt)):
+            return _failure("denied", "Choose a file without a protected credential or key name.")
         identity = _identity(source)
-        denied = check_action("convert_to_" + fmt, {"Source": str(source), "Format": fmt.upper(),
-                                                   "Save in": str(source.parent)})
+        preview = {"Source": str(source), "Format": fmt.upper(), "Save in": str(source.parent)}
+        if pages is not None:
+            if fmt != "txt" or source.suffix.casefold() != ".pdf":
+                return _failure("invalid_pages", "Page selection requires a PDF with selectable text.")
+            try:
+                parse_pages(pages)
+            except ValueError:
+                return _failure("invalid_pages", "Use page numbers from 1 through 300, for example 1,3-5.")
+            pages = pages.replace(" ", "").replace("\t", "")
+            preview["Pages"] = pages
+        denied = check_action("convert_to_" + fmt, preview)
         if denied is not None:
             return denied
         if command_cancelled():
@@ -138,7 +156,7 @@ def _convert(file_path, *, fmt):
             if fmt == "mp3":
                 failure = _mp3(source, output)
             elif "txt" in (ext, fmt):
-                failure = _document(source, output)
+                failure = _document(source, output, pages)
             else:
                 failure = _image(source, output, fmt)
             if failure:

@@ -1,0 +1,260 @@
+{
+  "revision": "904bd0c37ef0e1f2321fe9f0b89c750e6e6053db",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "scope": "Linux offscreen Qt. Simulated Windows APIs, microphone unavailable and synthetic speech fixtures. No physical Windows, live account delivery, real microphone or extended uptime measurement.",
+  "suite": {
+    "command": "python -m scripts.coverage_tests --artifacts artifacts",
+    "fixtures": "Set JARVIS_VOICE_FIXTURE_DIR and VOICE_MODEL_PATH to the offline dialogue WAV and Vosk model folders. Set QT_QPA_PLATFORM=offscreen.",
+    "exit": 0,
+    "atexit_reached": true,
+    "successful": true,
+    "tests": 649,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0
+  },
+  "coverage": {
+    "source": "core,brain,executor,voice,automation,skills,ui,triggers,memory,utils",
+    "mode": "statement and branch",
+    "covered_lines": 8015,
+    "num_statements": 10466,
+    "percent_covered": 74.8939179632249,
+    "percent_covered_display": "75",
+    "missing_lines": 2451,
+    "excluded_lines": 3,
+    "percent_statements_covered": 76.58131091152303,
+    "percent_statements_covered_display": "77",
+    "num_branches": 3674,
+    "num_partial_branches": 585,
+    "covered_branches": 2575,
+    "missing_branches": 1099,
+    "percent_branches_covered": 70.0870985302123,
+    "percent_branches_covered_display": "70"
+  },
+  "focused_command": "python -m unittest tests.test_launch_evidence tests.test_pdf_pages tests.test_windows_launch tests.test_windows_app_catalog tests.test_agent_planner_contract tests.test_approval_dialog",
+  "lifecycle": {
+    "command": "python -m scripts.evaluate_desktop_lifecycle --cycles 10",
+    "os": "Linux",
+    "python": "3.12.14",
+    "qt": "offscreen",
+    "sounddevice": "simulated unavailable",
+    "passed": 10,
+    "total": 10,
+    "cases": [
+      {
+        "startup": "normal",
+        "ready_ms": 1990.42,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2007.44,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1626.75,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1643.43,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1532.02,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1566.07,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1633.23,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1673.8,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1541.99,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1557.69,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1724.87,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1758.03,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1680.84,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1711.63,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1530.12,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1551.02,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "normal",
+        "ready_ms": 1707.16,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1729.78,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      },
+      {
+        "startup": "clap",
+        "ready_ms": 1473.67,
+        "voice_unavailable": true,
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 1498.69,
+        "statuses": [
+          "memory_empty"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true,
+        "process_exit": 0
+      }
+    ],
+    "ready_ms": {
+      "mean": 1644.11,
+      "p50": 1626.75,
+      "p95": 1990.42
+    }
+  },
+  "update_archive": {
+    "name": "JARVIS-Launch-PDF-Update.zip",
+    "sha256": "1885fd2a37fa99800944431f4b7d540d3d76be8aa1fc6ecc6580d1d0e407e8fe",
+    "entries": 131,
+    "bytes": 264648,
+    "method": "Extracted on Linux. Checked 130 tracked entries at the tested revision, normalizing launcher line endings. One extra text guide. Ran the kit's Python launcher with a previous install fixture, instrumented Qt lifecycle child and mock app catalog. Simulated no match and stable match. No cmd.exe or Windows OS execution.",
+    "smoke_checks": [
+      "Package command file_created",
+      "Package command conversion_options",
+      "Package command diagnostic_report_generated",
+      "Package command calculated",
+      "Document round trip passed",
+      "Page selection passed",
+      "Local file search passed",
+      "Named browser dispatch passed"
+    ],
+    "dashboard_cases": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2933.55,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 4536.33,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2199.27,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP WINDOW OBSERVED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2372.75,
+        "statuses": [
+          "app_window_observed"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ]
+  }
+}

@@ -295,6 +295,10 @@ class AutonomyEngine:
                 if not result["success"]:
                     return False
                 self._context.update_after_action("open_app", target, {}, result)
+                if result["status"] == "app_window_observed":
+                    return True
+                if result["status"] == "app_launch_requested":
+                    return None
                 # A shell receipt alone does not establish a visible application.
                 return True if self._active_open_target(command) else None
 

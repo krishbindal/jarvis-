@@ -70,10 +70,20 @@ def summarize_execution_results(
             "attempted_steps": 0,
         }
 
-    if passed == count == total == 1 and collected[0]["status"] == "app_launch_requested":
+    if passed == count and collected[-1]["status"] == "app_launch_requested" and count < total:
+        return {"success": False, "status": "partial",
+                "message": "Launch requested. I couldn't verify the foreground window, so I stopped before the next step.",
+                "reported_successes": passed, "attempted_steps": count}
+
+    if passed == count == total == 1 and collected[0]["status"] == "app_window_observed":
+        return {"success": True, "status": "app_window_observed",
+                "message": "Observed a matching app window in the foreground.",
+                "reported_successes": 1, "attempted_steps": 1}
+
+    if passed == count == total and collected[-1]["status"] == "app_launch_requested":
         return {"success": True, "status": "app_launch_requested",
                 "message": "Launch requested. Check the app window.",
-                "reported_successes": 1, "attempted_steps": 1}
+                "reported_successes": passed, "attempted_steps": count}
 
     if passed == count == total == 1 and collected[0]["status"] == "browser_open_requested":
         return {

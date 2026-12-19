@@ -96,6 +96,19 @@ class AgentDispatchTests(unittest.TestCase):
         self.assertEqual(report["status"], "not_executed")
         self.app._execute_tool_step.assert_not_called()
 
+    def test_unobserved_app_launch_cannot_prompt_an_agent_to_continue_typing(self):
+        self.app._execute_tool_step.return_value = {"success": True, "status": "app_launch_requested"}
+        with (
+            patch("core.app.plan_steps", return_value=self.proposal) as planner,
+            patch("brain.vision_provider.get_visual_context", return_value=""),
+        ):
+            report, _ = JarvisApp._run_agent_loop(self.app, "open editor and type hello")
+        self.assertEqual(report["status"], "incomplete")
+        self.assertFalse(report["success"])
+        self.assertIn("Check the app window", report["message"])
+        planner.assert_called_once()
+        self.app._execute_tool_step.assert_called_once_with("open_app", "editor")
+
     def test_repeat_cannot_turn_partial_execution_into_task_success(self):
         self.app._execute_tool_step.return_value = {"success": True, "status": "submitted"}
         with (

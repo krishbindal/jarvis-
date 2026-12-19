@@ -208,6 +208,23 @@ class ApprovalDialogTests(unittest.TestCase):
             self.assertEqual(self.decisions[0]["status"], "approval_required")
             launch.assert_not_called()
 
+    def test_pdf_approval_previews_exact_range_and_denial_blocks_worker(self):
+        from PySide6.QtWidgets import QMessageBox
+        from core.action_registry import execute_action
+
+        with tempfile.TemporaryDirectory() as folder, patch("executor.conversion_executor._document") as read:
+            source = Path(folder).resolve() / "Notes and receipts.pdf"
+            source.touch()
+            box = self.request(lambda: execute_action("convert_to_txt", str(source), {"pages": "1,3-5"}))
+            self.assertIn('Pages: "1,3-5"', box.text())
+            self.assertIn('Format: "TXT"', box.text())
+            self.assertTrue(str(source) in box.text() or json.dumps(str(source)) in box.detailedText())
+            box.button(QMessageBox.StandardButton.No).click()
+            self.wait_for(lambda: bool(self.decisions))
+            self.assertEqual(self.decisions[0]["status"], "approval_required")
+            read.assert_not_called()
+            self.assertEqual(list(source.parent.iterdir()), [source])
+
     def test_real_buttons_gate_deletion_of_a_temporary_file(self):
         from PySide6.QtWidgets import QMessageBox
         from core.action_registry import execute_action

@@ -136,7 +136,7 @@ def execute_automation_plan(
                 result,
             )
 
-        if not result["success"]:
+        if not result["success"] or result["status"] == "app_launch_requested":
             break
 
     observed = summarize_execution_results(step_results, expected=len(plan.steps))

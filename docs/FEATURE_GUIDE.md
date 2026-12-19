@@ -8,8 +8,8 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 | --- | --- | --- |
 | Local arithmetic | `calculate sqrt(81) + 2^3` | Local answer of 17.0. Short real-number expressions and common functions use a bounded evaluator. |
 | Files | `open Downloads`, `list files`, `search file report.pdf in Documents` | Opens an existing folder, lists files or searches allowed directories locally. Copy, rename, move and delete operations require approval and respect configured file limits. |
-| Conversion | **Convert file** or `file conversions` | Images, plain text to PDF, selectable PDF text to TXT and media to MP3 with FFmpeg. Originals are preserved. The dashboard lacks OCR and a general Office converter. |
-| Installed apps | `open Instagram`, `open Notepad` | Windows checks for the installed app, system utility or matching shortcut. Inspect the app ID or shortcut when prompted. Verify the actual window yourself. An installed web app may still run inside a browser runtime. |
+| Conversion | **Convert file** or `file conversions` | Images, plain text to PDF, selectable PDF text to TXT and media to MP3 with FFmpeg. Choose **TXT (selected pages)** to extract a range such as `1,3-5`. Originals are preserved. The dashboard lacks OCR and a general Office converter. |
+| Installed apps | `open Instagram`, `open Notepad` | Windows checks for the installed app, system utility or matching shortcut. Inspect the app ID or shortcut when prompted. Look for **APP WINDOW OBSERVED** or **APP LAUNCH REQUESTED**. Check the content yourself. An installed web app may still run inside a browser runtime. |
 | Browser selection | `open GitHub in Chrome`, `open https://example.org/Guide in Firefox` | Check the Windows executable and destination in the approval. A failed named launch stops the sequence. A website request without browser selection or context uses the default handler. |
 | Keyboard and pointer | `Type "Maple 17"`, `Press Ctrl+S`, `Click the Save button` | Use a disposable document. Confirm the target window and refocus it. Keyboard delivery cannot establish whether the document was saved. Exact Windows control invocation requires a unique accessible control. |
 | Voice | **TALK**, **Retry mic**, **Stop** | Local Vosk recognition and speech playback with optional cloud services. The test kit uses manual activation. Hardware accuracy varies by input device, language and noise. |
@@ -23,6 +23,9 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 
 ## What changed after the OpenJarvis comparison
 
+- The [Windows foreground check](../executor/launch_evidence.py) compares the process app ID or executable path in two consecutive samples. A title alone cannot confirm identity. Shortcuts and unconfirmed requests stop the rest of the sequence. Test with `python -m unittest tests.test_launch_evidence tests.test_windows_app_catalog tests.test_windows_launch`.
+- The [PDF worker](../executor/pdf_text_worker.py) checks selected pages against the actual document size before writing. Try `Extract pages 1,3-5 from "report.pdf" to TXT`. The permission dialog includes the selection. Run `python -m unittest tests.test_pdf_pages` for the extraction, malformed range, approval and picker checks.
+
 - Reproduced local file searches reaching web search and normalization changing the path in a deletion proposal. Explicit file commands now bypass AI planning and web search. Names retain casing, spaces and words like Jarvis. [Local search](../executor/system_executor.py) stops at configured limits and labels partial results.
 
 - Reproduced named browser failure sending a URL to the default browser. The [launch handler](../core/action_registry.py) now stops. Windows uses [known executable locations](../executor/browser_apps.py) with approval and an identity check before launch.
@@ -30,13 +33,13 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 - Reproduced scheduled command denial triggering another handler and a launch receipt being recorded as completed. The [scheduler](../brain/autonomy_engine.py) now avoids that retry and checks the foreground process before recording one-off app completion. A process match still cannot prove a specific document or tab opened.
 - Reduced unsolicited context in the two AI planners. Free-form window titles are excluded from those prompts. Screen-derived suggestions cannot dispatch through the [proactive engine](../brain/proactive_engine.py). Explicit screen sharing and existing transcripts have separate controls.
 
-See the [OpenJarvis source comparison](OPENJARVIS_COMPARISON.md) for component provenance and the [test evidence](evaluations/desktop-review-f65c536.json) for this revision. Run `python -m unittest tests.test_browser_choice tests.test_private_file_routing tests.test_autonomy_dispatch_evidence tests.test_observation_boundaries` for the focused checks.
+See the [OpenJarvis source comparison](OPENJARVIS_COMPARISON.md) for component provenance and the [earlier desktop review](evaluations/desktop-review-f65c536.json). The [launch and PDF validation](evaluations/launch-pdf-904bd0c.json) records 649 passing tests, 10 offscreen startup and shutdown cycles, and two simulated Windows launch outcomes on Linux. Run `python -m unittest tests.test_browser_choice tests.test_private_file_routing tests.test_autonomy_dispatch_evidence tests.test_observation_boundaries` for the focused checks.
 
 ## What to improve next
 
 | Priority | Proposed change | Evidence required before release |
 | --- | --- | --- |
-| 1 | Verify app identity and visible windows after launch. Add an installed-app and browser picker for duplicate names and custom locations. | On a physical Windows PC, try Instagram installed, missing, denied, already open and slow to appear. Confirm that no unintended browser or second window opens. Preserve an unverified status when identity is ambiguous. |
+| 1 | Validate foreground matching on physical Windows hardware. Add an installed-app and browser picker for duplicate names and custom locations. | On a physical Windows PC, try Instagram installed, missing, denied, already open and slow to appear. Confirm that no unintended browser or second window opens. Preserve an unverified status when identity is ambiguous. |
 | 2 | Show the selected microphone, installed Ollama model and missing dependencies in one setup screen. Offer a measured warm-up and a clear recovery action. | On a cold boot, exercise absent models, wrong tags, disconnected audio, sleep and resume. Record median and p95 response time, recognition errors in quiet and noise, and audio drops over 30 minutes. |
 | 3 | Use one tool specification for routing, model instructions, permissions and results. Isolate generated code before expanding autonomous actions. | Test denial, timeout, focus change, replay and cancellation for every sensitive handler. Verify filesystem and network isolation. Keep model-generated execution disabled until then. |
 | 4 | Add review, export, deletion and retention settings for memory. Separate scheduled jobs from session timers in the UI. | Confirm deletion across transcripts, observations and embeddings. Restart during a reminder and verify one delivery without repeating side effects. |

@@ -26,6 +26,21 @@ _CONVERSION = re.compile(
 )
 
 
+_EXTRACT = re.compile(COMMAND_PREFIX + r"extract\s+pages?\b", re.I)
+
+
+def pdf_page_request(text: str) -> tuple[str, str] | None:
+    """Keep incomplete page commands local and never silently convert a whole PDF."""
+    prefix = _EXTRACT.match(text)
+    if not prefix:
+        return None
+    match = re.fullmatch(
+        r"""\s+([0-9, \t-]{1,256})\s+from\s+(["']?)(.+\.pdf)\2(?:\s+to\s+(?:txt|text))?""",
+        text[prefix.end():], re.I,
+    )
+    return (match[3], match[1].strip()) if match else ("", "")
+
+
 def transfer_request(text: str) -> tuple[str, str] | None:
     match = _TRANSFER.fullmatch(text)
     if match:

@@ -345,13 +345,28 @@ class JarvisWindow(QMainWindow):
         if not choices:
             self._append_log("No available output for that file. " + conversion_help()["message"])
             return
+        selected_text = "TXT (selected pages)"
+        if path.lower().endswith(".pdf") and "TXT" in choices:
+            choices.append(selected_text)
         fmt, accepted = QInputDialog.getItem(self, "Convert file", "Output format", choices, 0, False)
         if accepted:
             # The command is reviewed before submission and the worker asks for consent.
             if any(c in path for c in ('"', '\n', '\r')):
                 self._append_log("Rename this file without double quotes or line breaks before converting.")
                 return
-            self._prefill_command(f'Convert "{path}" to {fmt}')
+            if fmt == selected_text:
+                from executor.pdf_text_worker import parse_pages
+                pages, accepted = QInputDialog.getText(self, "PDF pages", "Page numbers or ranges, e.g. 1,3-5")
+                if not accepted:
+                    return
+                try:
+                    parse_pages(pages)
+                except ValueError:
+                    self._append_log("Invalid PDF selection. Use page numbers from 1 through 300, e.g. 1,3-5.")
+                    return
+                self._prefill_command(f'Extract pages {pages.strip()} from "{path}" to TXT')
+            else:
+                self._prefill_command(f'Convert "{path}" to {fmt}')
 
     def _prefill_command(self, text: str) -> None:
         """Suggestions fill the field; no action occurs without another click."""
@@ -517,6 +532,8 @@ class JarvisWindow(QMainWindow):
             label = "LOCAL CONVERSION OPTIONS"
         elif status == "file_created" and reported_success:
             label = "FILE CREATED"
+        elif status == "app_window_observed" and reported_success:
+            label = "APP WINDOW OBSERVED"
         elif status == "app_launch_requested" and reported_success:
             label = "APP LAUNCH REQUESTED"
         elif status == "browser_open_requested" and reported_success:

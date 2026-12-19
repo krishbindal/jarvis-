@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
 from core.command_spec import COMMAND_SPEC, file_request
-from core.command_patterns import message_request, transfer_request
+from core.command_patterns import message_request, pdf_page_request, transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
 from core.app_names import SITE_SHORTCUTS, is_known_app, resolve_app
 from core.command_cache import route_cache
@@ -265,6 +265,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
         return _build("conversion_help", "", "Checking local formats")
     if normalized in {"system check", "run system check"}:
         return _build("system_check", "", "Checking local setup")
+    selection = pdf_page_request(normalized)
+    if selection:
+        source, pages = selection
+        if not source or not pages:
+            return _build("clarify", "", 'Try Extract pages 1,3-5 from "report.pdf" to TXT.')
+        return _build("convert_to_txt", source, "Checking the PDF page selection", {"pages": pages})
     transfer = transfer_request(normalized)
     if transfer:
         action, target = transfer
