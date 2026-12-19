@@ -30,7 +30,6 @@ from memory.memory_store import (
 from utils.logger import get_logger
 from utils.system_context import (
     get_active_process_name,
-    get_active_window_title,
     get_system_stats,
 )
 
@@ -54,14 +53,13 @@ class AutonomyEngine:
         self._sequence = deque(maxlen=5)
         self._last_app = ""
         self._cooldown: Dict[str, float] = {}
-        self._last_command: Optional[str] = None
+        self._last_pattern = None
         self._interval = 6  # seconds; keep light for performance
         self._last_heartbeat: float = 0.0  # throttle system heartbeats
         self._heartbeat_interval = 300  # 5 minutes between heartbeats
         self._last_snapshot_ts: float = 0.0
         self._snapshot_interval = 180  # Photographic memory: every 3 minutes
 
-        self._bus.subscribe("command_received", self._on_command)
         self._bus.subscribe("interrupt_autonomy", self._on_interrupt)
         self._bus.subscribe("system_shutdown", lambda *_: self.stop())
 
@@ -104,11 +102,10 @@ class AutonomyEngine:
 
     def _observe_active_app(self) -> None:
         app = (get_active_process_name() or "").lower()
-        title = get_active_window_title()
-        if not app:
+        if not app or app == "unknown":
             return
         if app != self._last_app:
-            log_observation("active_app", app, {"window": title})
+            log_observation("active_app", app)
             self._sequence.append(app)
             self._last_app = app
 
@@ -117,18 +114,10 @@ class AutonomyEngine:
         if now - self._last_heartbeat >= self._heartbeat_interval:
             stats = get_system_stats()
             if stats:
-                log_observation("system", "heartbeat", stats)
+                metrics = {key: stats[key] for key in ("cpu_percent", "memory_percent", "battery_percent")
+                           if type(stats.get(key)) in (int, float)}
+                log_observation("system", "heartbeat", metrics)
             self._last_heartbeat = now
-
-    def _on_command(self, payload: dict) -> None:
-        text = (payload or {}).get("text", "")
-        if not text:
-            return
-        source = (payload or {}).get("source", "command")
-        log_observation("command", text.lower(), {"source": source})
-        self._last_command = text.lower().strip()
-        # Commands influence pattern memory too
-        self._sequence.append(f"cmd:{source}")
 
     # --─ Pattern Detection & Suggestions --------------------─
 
@@ -138,8 +127,12 @@ class AutonomyEngine:
             return
 
         recent = list(self._sequence)[-3:]
+        # Polling an unchanged foreground window is not a new occurrence.
+        if recent == self._last_pattern:
+            return
         label = self._label_pattern(recent)
         stats = record_pattern(recent, label)
+        self._last_pattern = recent
         if not stats:
             return
 
@@ -338,10 +331,9 @@ class AutonomyEngine:
             if img_path is None:
                 return
             app = get_active_process_name()
-            title = get_active_window_title()
             summary = analyze_image(img, "Describe the application and task visible in this snapshot in 2-3 sentences.")
             log_observation("visual_memory", summary[:500], {
-                "app": app, "window": title, "img_path": str(img_path),
+                "app": app, "img_path": str(img_path),
             })
             logger.info("[AUTONOMY] Photographic memory stored.")
         except ScreenUnavailable as exc:

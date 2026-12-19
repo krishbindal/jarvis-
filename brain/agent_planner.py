@@ -182,7 +182,11 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
         return [], "Remove credentials before asking for a plan."
     prompt = json.dumps({
         "user_command": command,
-        "context": sanitized(context),
+        # Window titles and free-form result text can contain private document contents.
+        "context": sanitized({key: context[key] for key in (
+            "current_app", "current_url", "last_action", "last_result_status",
+            "active_process", "task_in_progress",
+        ) if key in context}),
         "recent_feedback": redact(feedback)[:512],
         "screen": redact(screen_context)[:3000],
     }, ensure_ascii=False)
