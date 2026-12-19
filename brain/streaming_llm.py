@@ -3,6 +3,8 @@ from __future__ import annotations
 """Low-latency streaming helpers for local/edge LLM responses."""
 
 import json
+import config
+from core.privacy import sanitized
 import logging
 from typing import Generator, Iterable, List, Optional
 
@@ -12,7 +14,7 @@ try:
 except Exception:  # noqa: BLE001
     Groq = None
 
-from brain.providers.ollama import local_request_options
+from brain.providers.ollama import OllamaProvider, local_request_options
 from config import MODEL_NAME, GROQ_API_KEY
 from utils.logger import get_logger
 
@@ -23,6 +25,8 @@ OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
 
 def _stream_ollama(messages: List[dict]) -> Generator[str, None, None]:
     """Yield tokens from a local Ollama chat stream."""
+    if config.LOCAL_MODELS_ONLY and not OllamaProvider().is_available():
+        return
     try:
         resp = requests.post(
             OLLAMA_CHAT_URL,
@@ -68,7 +72,7 @@ def _stream_groq(messages: List[dict]) -> Generator[str, None, None]:
             if token:
                 yield token
     except Exception as exc:  # noqa: BLE001
-        logger.warning("[STREAM] Groq stream failed: %s", exc)
+        logger.warning("[STREAM] Groq stream failed (%s)", type(exc).__name__)
 
 
 def stream_response(user_prompt: str, system_prompt: Optional[str] = None) -> Generator[str, None, None]:
@@ -83,6 +87,7 @@ def stream_response(user_prompt: str, system_prompt: Optional[str] = None) -> Ge
         messages.append({"role": "system", "content": system_prompt})
     messages.append({"role": "user", "content": user_prompt})
 
+    messages = sanitized(messages)
     # Try local first — track whether it yielded anything
     yielded = False
     for token in _stream_ollama(messages):
@@ -90,6 +95,6 @@ def stream_response(user_prompt: str, system_prompt: Optional[str] = None) -> Ge
         yield token
 
     # Only fall back to Groq if Ollama yielded nothing
-    if not yielded and GROQ_API_KEY:
+    if not yielded and not config.LOCAL_MODELS_ONLY and GROQ_API_KEY:
         for token in _stream_groq(messages):
             yield token

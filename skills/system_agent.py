@@ -3,6 +3,7 @@
 import json
 from typing import Any, Dict
 
+from core.privacy import redact
 from utils.logger import get_logger
 from config import GROQ_API_KEY, GEMINI_API_KEY, ALLOW_CODE_EXECUTION, ALLOW_MODEL_CODE_EXECUTION
 from brain.provider_config import GEMINI_MODEL
@@ -90,6 +91,8 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         }
     if type(target) is not str or not target.strip() or len(target) > 4096:
         return {"success": False, "status": "invalid_request", "message": "Supply a short script request."}
+    if redact(target) != target:
+        return {"success": False, "status": "withheld", "message": "Remove credentials from the request."}
     preview = ApprovalPreview("Send instructions to configured Groq or Gemini for Python generation",
                               json.dumps(target, ensure_ascii=True))
     denied = check_action("skill:system_agent", preview)

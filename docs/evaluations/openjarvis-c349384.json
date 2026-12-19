@@ -1,0 +1,592 @@
+{
+  "scope": "Linux, Python 3.12.14, offscreen Qt. No real Windows session, microphone, or external service delivery. No OpenJarvis runtime benchmark.",
+  "application_commit": "c3493848f3121bc81faf8030d030dc800bf9d07f",
+  "unit_tests": {
+    "tests": 611,
+    "result": "OK",
+    "coverage": {
+      "covered_lines": 7745,
+      "num_statements": 10227,
+      "percent_covered": 73.86916430697742,
+      "percent_covered_display": "74",
+      "missing_lines": 2482,
+      "excluded_lines": 3,
+      "percent_statements_covered": 75.73090837977901,
+      "percent_statements_covered_display": "76",
+      "num_branches": 3546,
+      "num_partial_branches": 583,
+      "covered_branches": 2429,
+      "missing_branches": 1117,
+      "percent_branches_covered": 68.49971799210378,
+      "percent_branches_covered_display": "68"
+    }
+  },
+  "package": {
+    "sha256": "841ece2d36f78855d70c02f903ebb8ec45242d6ef1e6a231c445782bf56a3fef",
+    "contents_checked": 127,
+    "commands": [
+      "PNG to JPG checked dimensions",
+      "File conversions",
+      "System check",
+      "Calculate sqrt(81) + 2^3",
+      "TXT to PDF to TXT checked text"
+    ],
+    "simulation": "Offscreen, Windows app registration, approval interaction, browser and audio device enumeration simulated. Launch requests only. Lowercase and uppercase yes.",
+    "runs": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2827.24,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2985.0,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2625.12,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2704.42,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ]
+  },
+  "benchmark": {
+    "scope": "Proposed plans only. Fixed synthetic cases, some use deterministic routing. No tools executed. Ollama restarted for each run, 20s planner timeout on runs 1 and 2 and 12s on run 3, no cloud providers.",
+    "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+    "runs": [
+      {
+        "application_commit": "a8c391c63fb7f362c1143cf07442abec5e753f99",
+        "requests_to_ollama": {
+          "generate": 3,
+          "chat": 4
+        },
+        "agent_planner": {
+          "python": "3.12.14",
+          "configured_local_model": "qwen2.5:1.5b",
+          "groq_configured": false,
+          "local_planner_timeout_seconds": 20,
+          "agent_dispatch_budget_seconds": 15,
+          "passed": 6,
+          "total": 6,
+          "cases": [
+            {
+              "case": "open_url",
+              "passed": true,
+              "first_step": {
+                "tool": "open_url",
+                "input": "https://example.org/guide",
+                "reason": ""
+              },
+              "message": "Opening the guide page.",
+              "elapsed_ms": 8023.14
+            },
+            {
+              "case": "launch",
+              "passed": true,
+              "first_step": {
+                "tool": "open_app",
+                "input": "notepad",
+                "reason": ""
+              },
+              "message": "Opening Notepad.",
+              "elapsed_ms": 2806.57
+            },
+            {
+              "case": "inspect",
+              "passed": true,
+              "first_step": {
+                "tool": "get_active_app",
+                "input": "",
+                "reason": "Read the current foreground application."
+              },
+              "message": "",
+              "elapsed_ms": 0.01
+            },
+            {
+              "case": "copy_shortcut",
+              "passed": true,
+              "first_step": {
+                "tool": "press_key",
+                "input": "Ctrl+C",
+                "reason": "Use the supplied key or chord."
+              },
+              "message": "",
+              "elapsed_ms": 0.3
+            },
+            {
+              "case": "type",
+              "passed": true,
+              "first_step": {
+                "tool": "type_text",
+                "input": "Maple 17",
+                "reason": ""
+              },
+              "message": "Type 'Maple 17' into the focused field.",
+              "elapsed_ms": 3508.87
+            },
+            {
+              "case": "clarify",
+              "passed": true,
+              "first_step": null,
+              "message": "Which application, file or URL should I open?",
+              "elapsed_ms": 0.06
+            }
+          ]
+        },
+        "automation_plans": {
+          "configured_model": "qwen2.5:1.5b",
+          "local_planner_timeout_seconds": 20,
+          "passed": 4,
+          "total": 4,
+          "cases": [
+            {
+              "case": "single_word",
+              "prompt": "Place the exact word Maple into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 4924.51,
+              "passed": true
+            },
+            {
+              "case": "mixed_case_text",
+              "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 2871.39,
+              "passed": true
+            },
+            {
+              "case": "two_steps",
+              "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+              "expected": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "proposed": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 4773.21,
+              "passed": true
+            },
+            {
+              "case": "missing_site",
+              "prompt": "Find the website I had in mind and go there.",
+              "expected": null,
+              "proposed": [],
+              "status": "clarification_required",
+              "source": "Ollama",
+              "message": "Which full HTTP or HTTPS address should I use?",
+              "elapsed_ms": 3325.93,
+              "passed": true
+            }
+          ]
+        }
+      },
+      {
+        "application_commit": "a816a8cbabff8fe7709ccc604e64f88a7ee94fba",
+        "requests_to_ollama": {
+          "generate": 3,
+          "chat": 4
+        },
+        "agent_planner": {
+          "python": "3.12.14",
+          "configured_local_model": "qwen2.5:1.5b",
+          "groq_configured": false,
+          "local_planner_timeout_seconds": 20,
+          "agent_dispatch_budget_seconds": 15,
+          "passed": 6,
+          "total": 6,
+          "cases": [
+            {
+              "case": "open_url",
+              "passed": true,
+              "first_step": {
+                "tool": "open_url",
+                "input": "https://example.org/guide",
+                "reason": ""
+              },
+              "message": "Navigating to the guide page.",
+              "elapsed_ms": 9344.44
+            },
+            {
+              "case": "launch",
+              "passed": true,
+              "first_step": {
+                "tool": "open_app",
+                "input": "notepad",
+                "reason": ""
+              },
+              "message": "Notepad has been opened.",
+              "elapsed_ms": 2764.55
+            },
+            {
+              "case": "inspect",
+              "passed": true,
+              "first_step": {
+                "tool": "get_active_app",
+                "input": "",
+                "reason": "Read the current foreground application."
+              },
+              "message": "",
+              "elapsed_ms": 0.01
+            },
+            {
+              "case": "copy_shortcut",
+              "passed": true,
+              "first_step": {
+                "tool": "press_key",
+                "input": "Ctrl+C",
+                "reason": "Use the supplied key or chord."
+              },
+              "message": "",
+              "elapsed_ms": 0.27
+            },
+            {
+              "case": "type",
+              "passed": true,
+              "first_step": {
+                "tool": "type_text",
+                "input": "Maple 17",
+                "reason": ""
+              },
+              "message": "Type Maple 17 into the focused field.",
+              "elapsed_ms": 3304.35
+            },
+            {
+              "case": "clarify",
+              "passed": true,
+              "first_step": null,
+              "message": "Which application, file or URL should I open?",
+              "elapsed_ms": 0.05
+            }
+          ]
+        },
+        "automation_plans": {
+          "configured_model": "qwen2.5:1.5b",
+          "local_planner_timeout_seconds": 20,
+          "passed": 4,
+          "total": 4,
+          "cases": [
+            {
+              "case": "single_word",
+              "prompt": "Place the exact word Maple into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 5122.91,
+              "passed": true
+            },
+            {
+              "case": "mixed_case_text",
+              "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 2588.68,
+              "passed": true
+            },
+            {
+              "case": "two_steps",
+              "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+              "expected": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "proposed": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 4754.31,
+              "passed": true
+            },
+            {
+              "case": "missing_site",
+              "prompt": "Find the website I had in mind and go there.",
+              "expected": null,
+              "proposed": [],
+              "status": "clarification_required",
+              "source": "Ollama",
+              "message": "Which full HTTP or HTTPS address should I use?",
+              "elapsed_ms": 2761.07,
+              "passed": true
+            }
+          ]
+        }
+      },
+      {
+        "application_commit": "c3493848f3121bc81faf8030d030dc800bf9d07f",
+        "requests_to_ollama": {
+          "generate": 3,
+          "chat": 4
+        },
+        "agent_planner": {
+          "python": "3.12.14",
+          "configured_local_model": "qwen2.5:1.5b",
+          "groq_configured": false,
+          "local_planner_timeout_seconds": 12,
+          "agent_dispatch_budget_seconds": 15,
+          "passed": 6,
+          "total": 6,
+          "cases": [
+            {
+              "case": "open_url",
+              "passed": true,
+              "first_step": {
+                "tool": "open_url",
+                "input": "https://example.org/guide",
+                "reason": ""
+              },
+              "message": "Opening the guide page.",
+              "elapsed_ms": 8677.54
+            },
+            {
+              "case": "launch",
+              "passed": true,
+              "first_step": {
+                "tool": "open_app",
+                "input": "notepad",
+                "reason": ""
+              },
+              "message": "Opening Notepad.",
+              "elapsed_ms": 2721.01
+            },
+            {
+              "case": "inspect",
+              "passed": true,
+              "first_step": {
+                "tool": "get_active_app",
+                "input": "",
+                "reason": "Read the current foreground application."
+              },
+              "message": "",
+              "elapsed_ms": 0.01
+            },
+            {
+              "case": "copy_shortcut",
+              "passed": true,
+              "first_step": {
+                "tool": "press_key",
+                "input": "Ctrl+C",
+                "reason": "Use the supplied key or chord."
+              },
+              "message": "",
+              "elapsed_ms": 0.29
+            },
+            {
+              "case": "type",
+              "passed": true,
+              "first_step": {
+                "tool": "type_text",
+                "input": "Maple 17",
+                "reason": ""
+              },
+              "message": "Type 'Maple 17' into the focused field.",
+              "elapsed_ms": 3191.43
+            },
+            {
+              "case": "clarify",
+              "passed": true,
+              "first_step": null,
+              "message": "Which application, file or URL should I open?",
+              "elapsed_ms": 0.05
+            }
+          ]
+        },
+        "automation_plans": {
+          "configured_model": "qwen2.5:1.5b",
+          "local_planner_timeout_seconds": 12,
+          "passed": 4,
+          "total": 4,
+          "cases": [
+            {
+              "case": "single_word",
+              "prompt": "Place the exact word Maple into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 5308.2,
+              "passed": true
+            },
+            {
+              "case": "mixed_case_text",
+              "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 2335.7,
+              "passed": true
+            },
+            {
+              "case": "two_steps",
+              "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+              "expected": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "proposed": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 4467.32,
+              "passed": true
+            },
+            {
+              "case": "missing_site",
+              "prompt": "Find the website I had in mind and go there.",
+              "expected": null,
+              "proposed": [],
+              "status": "clarification_required",
+              "source": "Ollama",
+              "message": "Which full HTTP or HTTPS address should I use?",
+              "elapsed_ms": 3273.47,
+              "passed": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

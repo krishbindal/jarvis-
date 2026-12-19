@@ -16,6 +16,7 @@ import sqlite3
 import os
 from typing import Any, Dict, Optional, List
 from utils.logger import get_logger
+from core.privacy import redact
 
 logger = get_logger(__name__)
 
@@ -43,6 +44,8 @@ def _get_conn() -> sqlite3.Connection:
 
 def set_preference(key: str, value: str) -> None:
     """Store a user preference in the knowledge table."""
+    if redact(f"{key}={value}") != f"{key}={value}":
+        raise ValueError("Credentials cannot be stored as preferences.")
     conn = _get_conn()
     try:
         conn.execute(
@@ -160,7 +163,7 @@ def run_self_reflection() -> Dict[str, Any]:
 def learn_from_interaction(user_input: str, ai_response: str) -> None:
     """Only learn from direct, single-line preference statements."""
     user_input = user_input.strip()
-    if not user_input.isprintable() or len(user_input) > 256:
+    if redact(user_input) != user_input or not user_input.isprintable() or len(user_input) > 256:
         return
     input_lower = user_input.lower()
     match = re.fullmatch(r"(?:my name is|call me) ([^\W\d_]+(?:['’-][^\W\d_]+)*)(?:[.!])?", input_lower)

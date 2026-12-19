@@ -5,6 +5,9 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
 
+from core.privacy import redact
+
+
 class MemoryDB:
     # Caps to prevent unbounded growth
     MAX_INTERACTIONS = 5000
@@ -335,7 +338,7 @@ class MemoryDB:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO usage_stats (action, target, timestamp) VALUES (?, ?, ?)",
-                (action, target, datetime.now().isoformat())
+                (action, redact(target), datetime.now().isoformat())
             )
             conn.commit()
 

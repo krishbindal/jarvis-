@@ -11,6 +11,7 @@ except Exception:  # noqa: BLE001
     np = None
 
 from .database import MemoryDB
+from core.privacy import redact, sanitized
 
 OLLAMA_BASE = "http://localhost:11434"
 EMBED_MODEL = "nomic-embed-text"
@@ -31,7 +32,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
     try:
         response = requests.post(
             f"{OLLAMA_BASE}/api/embeddings",
-            json={"model": EMBED_MODEL, "prompt": text},
+            json={"model": EMBED_MODEL, "prompt": redact(text)},
             timeout=1.0, allow_redirects=False, proxies={"http": "", "all": ""},
         )
         response.raise_for_status()
@@ -76,15 +77,16 @@ def save_interaction(
     SQLite inserts are bounded and synchronous; embeddings are best-effort.
     If all worker slots are busy, retain text without an embedding.
     """
-    user_text = str(user_input or "").strip()
+    user_text = redact(str(user_input or "").strip())
     result = result if isinstance(result, dict) else {}
-    assistant_text = str(result.get("output") or result.get("message") or "").strip()
+    visible = sanitized(result.get("output") or result.get("message") or "")
+    assistant_text = str(visible).strip()
     user_context = {"source": source, "steps": steps, "status": result.get("status"), "action": result.get("action")}
     reply_context = {}
     if result.get("message") != assistant_text:
         reply_context["message"] = result.get("message")
     with _LOCK:
-        rows = _DB.add_turn(user_text, assistant_text, user_context, reply_context)
+        rows = _DB.add_turn(user_text, assistant_text, sanitized(user_context), sanitized(reply_context))
 
     # Only human requests are semantic search candidates. Never embed raw tool output.
     if not user_text or source not in (None, "text", "voice"):
@@ -102,7 +104,7 @@ def save_interaction(
 
 def latest_conversation_turn():
     with _LOCK:
-        return _DB.latest_conversation_turn()
+        return sanitized(_DB.latest_conversation_turn())
 
 
 def _bounded_limit(limit):
@@ -125,7 +127,7 @@ def get_recent_history(limit: int = 5) -> List[Dict[str, Any]]:
         if row["status"]:
             result["status"] = row["status"]
         turns.append({"user_input": row["request"], "steps": [], "result": result})
-    return turns
+    return sanitized(turns)
 
 
 def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> List[Dict[str, Any]]:
@@ -162,7 +164,7 @@ def get_relevant_context(user_input: str, limit: int = 3, *, fallback=True) -> L
         valid = True
         score = float(np.dot(unit, vector) / norm)
         if score > 0:
-            scored.append((score, {"user_input": entry["content"], "steps": [], "result": {}, **reference}))
+            scored.append((score, {"user_input": redact(entry["content"]), "steps": [], "result": {}, **reference}))
 
     if not valid:
         return unavailable()
@@ -188,7 +190,7 @@ def get_preference(key: str) -> Optional[str]:
 def log_observation(kind: str, target: str, meta: Dict | None = None) -> None:
     """Persist lightweight observation."""
     with _LOCK:
-        _DB.log_observation(kind, target, meta)
+        _DB.log_observation(kind, redact(target), sanitized(meta))
 
 
 def record_pattern(sequence: List[str], label: str | None = None) -> dict:

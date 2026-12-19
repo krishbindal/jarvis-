@@ -7,6 +7,7 @@ can be forged through extra fields.
 from __future__ import annotations
 
 import json
+from core.tool_identity import tool_identity
 from typing import Any, Iterable, Mapping
 
 MAX_AI_STEPS = 3
@@ -69,7 +70,7 @@ def validate_ai_action_plan(
         if len(encoded) > MAX_EXTRA_JSON:
             return {"error": f"AI step {index} has oversized parameters."}
 
-        key = (action, target, encoded)
+        key = tool_identity(action, target) if action == "open_app" else (action, target, encoded)
         if key in seen:
             return {"error": f"AI step {index} repeats an earlier action."}
         validated.append({"action": action, "target": target, "extra": extra})

@@ -9,6 +9,7 @@ from brain.structured_output import parse_plan_object
 from core.command_parser import literal_operand, split_multi_step, normalize
 from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
+from core.privacy import redact, sanitized
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 
@@ -171,7 +172,7 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
 
     # Conversational bypass — let the AI engine handle these with full personality
     if _is_conversational(command) and not literal_operand(command):
-        logger.debug("[PLANNER] Conversational bypass: '%s'", command[:60])
+        logger.debug("[PLANNER] Conversational bypass: '%s'", redact(command)[:60])
         return AutomationPlan(goal=command, steps=[], source="conversational_bypass")
 
     # Try deterministic matching first (instant, no LLM latency)
@@ -183,9 +184,12 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
         return deterministic
 
     # Fall back to LLM for complex/ambiguous commands
+    if redact(command) != command:
+        return AutomationPlan(goal="", source="privacy", status="withheld",
+                              message="Remove credentials before asking for an AI plan.")
     ctx = context or {}
     ctx_lite = {k: v for k, v in ctx.items() if k in ("current_app", "current_url", "last_action", "task_in_progress")}
-    prompt = json.dumps({"command": command, "context": ctx_lite}, ensure_ascii=False, default=str)
+    prompt = json.dumps({"command": command, "context": sanitized(ctx_lite)}, ensure_ascii=False, default=str)
 
     plan = _call_provider(prompt)
     if plan is not None:

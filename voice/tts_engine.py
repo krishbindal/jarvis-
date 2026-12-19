@@ -7,6 +7,7 @@ import tempfile
 import os
 import threading
 import config
+from core.privacy import redact
 from utils.logger import get_logger
 from voice.local_speech import synthesize_local
 
@@ -72,7 +73,7 @@ class TTSEngine:
         if config.ALLOW_CLOUD_TTS and _EDGE_AVAILABLE:
             try:
                 preset = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["normal"])
-                client = edge_tts.Communicate(text, VOICE, rate=preset["rate"], pitch=preset["pitch"])
+                client = edge_tts.Communicate(redact(text), VOICE, rate=preset["rate"], pitch=preset["pitch"])
                 await asyncio.wait_for(client.save(output_file), timeout=10)
                 if os.path.getsize(output_file) > 0:
                     return output_file

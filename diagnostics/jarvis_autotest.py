@@ -60,11 +60,11 @@ def test_config():
     try:
         import config
         record("Config", ".env loads correctly", True)
-        record("Config", "GEMINI_API_KEY present",  bool(config.GEMINI_API_KEY),  config.GEMINI_API_KEY[:12] + "…")
-        record("Config", "GROQ_API_KEY present",    bool(config.GROQ_API_KEY),    config.GROQ_API_KEY[:12]  + "…")
+        record("Config", "GEMINI_API_KEY present", bool(config.GEMINI_API_KEY))
+        record("Config", "GROQ_API_KEY present", bool(config.GROQ_API_KEY))
+        url = config.N8N_WEBHOOK_URL
         record("Config", "N8N_WEBHOOK_URL present",
-               "localhost" not in config.N8N_WEBHOOK_URL and "your-n8n" not in config.N8N_WEBHOOK_URL,
-               config.N8N_WEBHOOK_URL)
+               bool(url) and "localhost" not in url and "your-n8n" not in url)
         record("Config", "MODEL_NAME set",          bool(config.MODEL_NAME), config.MODEL_NAME)
     except Exception as exc:
         record("Config", "Config import", False, str(exc))
@@ -283,7 +283,7 @@ def test_n8n():
     except requests.exceptions.ConnectionError:
         record("n8n", "Webhook POST reachable", False, "Connection refused – activate your n8n workflow")
     except Exception as exc:
-        record("n8n", "Webhook POST reachable", False, str(exc))
+        record("n8n", "Webhook POST reachable", False, type(exc).__name__)
 
 # ──────────────────────────────────────────────────
 # TEST 11: Asset files

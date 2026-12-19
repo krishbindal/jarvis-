@@ -4,6 +4,18 @@ A Python 3.11 Windows desktop-assistant prototype combining PySide6 UI, offline 
 
 [Measured acceptance results](docs/ACCEPTANCE-f86a597.md) cover offline speech, local planning, permissions, desktop startup and live service fixtures. Physical Windows, microphone and speaker acceptance remains open.
 
+[Comparison with OpenJarvis](docs/OPENJARVIS_COMPARISON.md) covers 62 topics, the pinned source inventory, and [the adapted Apache-2.0 components](third_party/openjarvis/README.md).
+
+## Try local tools and AI
+
+- Type `calculate sqrt(81) + 2^3` and expect `Result = 17.0`. Try `calculate 1+2 then calculate 4*5` for two answers. The calculator accepts short real-number expressions without Python execution or an AI provider. Use `^` for powers, `%` for remainder and radians for trigonometry.
+- Type `file conversions` to see supported formats on this computer. Type `open Instagram` to request the registered Windows app. Check the approval details and verify the window yourself.
+- General chat and planning need a model. For local AI, start Ollama and run `ollama list`. To download the default model, run `ollama pull llama3`. To use another installed tag, set `MODEL_NAME` to its exact name. The Windows kit ignores `.env`. In a Command Prompt opened in the extracted update folder, run `set "MODEL_NAME=qwen2.5:1.5b"` followed by `"Start JARVIS.cmd"` if that tag is installed. This setting lasts for that console session.
+
+The Windows test launcher sets `JARVIS_MODEL_MODE=local` and allows 12 seconds for a local planning request within the 15-second agent dispatch budget. Source installs default to `configured`, which allows configured cloud AI providers. Set `JARVIS_MODEL_MODE=local` in your source installation's `.env` and restart to limit built-in AI to local Ollama and disable cloud speech, vision and clipboard sharing. JARVIS checks installed tags and rejects advertised remote models in this mode. Verify your Ollama server and model configuration independently. This switch does not disable web access, downloads, external tools or integrations.
+
+Pattern-based filtering reduces credential exposure in selected logs, new conversation records, note searches and provider prompts. It can miss secrets. Keep credentials out of commands and notes. Earlier files and databases are unchanged.
+
 ## Guided Windows hardware test
 
 On Windows 10 or 11 x64, extract the full project ZIP and double-click

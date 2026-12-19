@@ -5,6 +5,7 @@ from typing import Any, Dict
 import config
 from core.command_control import ProviderStopped, call_provider, cancelled_result
 from skills.skill_staging import review_prompt, stage_response
+from core.privacy import redact
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -29,6 +30,8 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
         return {"success": False, "status": "invalid_request", "message": "Supply a short skill request."}
     if config.ENABLE_SKILL_GENERATION and not config.GROQ_API_KEY:
         return {"success": False, "status": "config_required", "message": "Groq is not configured."}
+    if redact(target) != target:
+        return {"success": False, "status": "withheld", "message": "Remove credentials from the request."}
     prompt = GENESIS_PROMPT.format(request=target)
     denied = review_prompt(SKILL_NAME, "Groq", prompt)
     if denied is not None:

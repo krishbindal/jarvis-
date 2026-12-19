@@ -25,6 +25,8 @@ def sources(root):
     yield Path("config.py")
     yield Path("main.py")
     yield Path("ui/styles.qss")
+    yield Path("third_party/openjarvis/LICENSE")
+    yield Path("third_party/openjarvis/README.md")
     yield Path("diagnostics/evidence.py")
     yield Path("diagnostics/jarvis_master_check.py")
     for name in PACKAGES:
@@ -57,6 +59,7 @@ def safe_env(app):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
         ("JARVIS_", "PYTHON", "N8N_", "GROQ_", "GEMINI_", "EMAIL_", "SMTP_", "JH_"))}
     env.update(PYTHON_DOTENV_DISABLED="1", PYTHONNOUSERSITE="1", PYTHONUTF8="1",
+               JARVIS_MODEL_MODE="local", JARVIS_LOCAL_PLANNER_TIMEOUT="12",
                WAKE_MODEL_NAME="", VOICE_MODEL_PATH=str(app / "voice" / "model"), PYGAME_HIDE_SUPPORT_PROMPT="1",
                N8N_WEBHOOK_URL="", JARVIS_ALLOW_CLOUD_STT="0", JARVIS_ALLOW_CLOUD_TTS="0",
                JARVIS_LOG_COMMAND_TEXT="0")

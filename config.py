@@ -66,6 +66,14 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
+# This setting governs built-in model requests, not browser or other network tools.
+_model_mode = os.getenv("JARVIS_MODEL_MODE", "configured").strip().lower()
+if _model_mode not in {"configured", "local"}:
+    raise ValueError("JARVIS_MODEL_MODE must be configured or local.")
+LOCAL_MODELS_ONLY = _model_mode == "local"
+if LOCAL_MODELS_ONLY:
+    GROQ_API_KEY = GEMINI_API_KEY = ""
+
 # Security controls (opt-in for dangerous capabilities)
 # When False, file operations are confined to SAFE_DIRECTORIES.
 ALLOW_UNRESTRICTED_FS = _env_flag("JARVIS_ALLOW_UNRESTRICTED_FS", False)
@@ -80,10 +88,10 @@ ENABLE_CLIPBOARD_MONITOR = _env_flag("JARVIS_ENABLE_CLIPBOARD_MONITOR", False)
 # When False, auto pip-install of missing modules is disabled.
 ALLOW_AUTO_PIP = _env_flag("JARVIS_ALLOW_AUTO_PIP", False)
 # Separate, explicit data-sharing permissions; API credentials alone never grant consent.
-ALLOW_CLOUD_TTS = _env_flag("JARVIS_ALLOW_CLOUD_TTS", False)
-ALLOW_CLOUD_STT = _env_flag("JARVIS_ALLOW_CLOUD_STT", False)
-ALLOW_CLOUD_VISION = _env_flag("JARVIS_ALLOW_CLOUD_VISION", False)
-ALLOW_CLOUD_CLIPBOARD = _env_flag("JARVIS_ALLOW_CLOUD_CLIPBOARD", False)
+ALLOW_CLOUD_TTS = not LOCAL_MODELS_ONLY and _env_flag("JARVIS_ALLOW_CLOUD_TTS", False)
+ALLOW_CLOUD_STT = not LOCAL_MODELS_ONLY and _env_flag("JARVIS_ALLOW_CLOUD_STT", False)
+ALLOW_CLOUD_VISION = not LOCAL_MODELS_ONLY and _env_flag("JARVIS_ALLOW_CLOUD_VISION", False)
+ALLOW_CLOUD_CLIPBOARD = not LOCAL_MODELS_ONLY and _env_flag("JARVIS_ALLOW_CLOUD_CLIPBOARD", False)
 REMEMBER_CLIPBOARD = _env_flag("JARVIS_REMEMBER_CLIPBOARD", False)
 ALLOW_LOCAL_CAMERA = _env_flag("JARVIS_ALLOW_LOCAL_CAMERA", False)
 ALLOW_LOCAL_SCREEN_SNAPSHOTS = _env_flag("JARVIS_ALLOW_LOCAL_SCREEN_SNAPSHOTS", False)

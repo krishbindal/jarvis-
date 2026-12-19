@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
+from core.tool_identity import tool_identity
 from core.app_names import resolve_app
 from core.target_safety import inspect_open_target
 from executor.desktop_input import supports_keyboard_text
@@ -129,9 +130,9 @@ def normalize_plan(data: Dict[str, Any], source: str = "llm", raw: str = "") -> 
             raise ValueError("Invalid web address")
         if action == "type" and not supports_keyboard_text(target):
             raise ValueError("Unsupported keyboard operand")
-        if action == "scroll" and target:
-            int(target)  # The executor accepts a signed integer or its default.
-        key = (action, target, app)
+        key = tool_identity(action, (app or target) if action == "open_app" else target)
+        if action in {"open_url", "search"}:
+            key += (resolve_app(app),)
         if key in seen:
             raise ValueError("Repeated automation step")
         seen.add(key)

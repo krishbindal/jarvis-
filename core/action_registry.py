@@ -24,10 +24,12 @@ from executor.system_executor import _native_open
 from core.mcp_hub import MCPHub, NoopMCPHub, get_mcp_hub
 from brain.screen_observation import describe_current_screen
 from core.action_policy import check_action
+from core.privacy import redact
 from core.app_names import app_operand
 from core.execution_evidence import normalize_executor_result
 from core.target_safety import authorize_open_target
 
+from executor.calculator import calculate
 from executor.conversion_executor import CONVERSION_HANDLERS
 from core.conversion_catalog import conversion_help
 from executor.download_executor import download_file, download_video
@@ -261,6 +263,7 @@ ACTION_REGISTRY = {
     # Conversions
     **CONVERSION_HANDLERS,
     "conversion_help": conversion_help,
+    "calculate": calculate,
     "unsupported_conversion": lambda _: {"success": False, "status": "unsupported",
                                           "message": "Unsupported output format. Ask for file conversions."},
     # Automation
@@ -340,7 +343,7 @@ def execute_action(
     if action in {"execute_python", "skill:communication"} or not LOG_COMMAND_TEXT:
         display_target = f"<{len(str(target))} characters; private>"
     else:
-        display_target = str(target)[:160]
+        display_target = redact(str(target))[:160]
     logger.info("[EXEC] action=%s target=%r", action, display_target)
 
     if action in ("move_file", "copy_file"):

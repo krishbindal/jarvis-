@@ -39,6 +39,8 @@ class TestHardwareKit(unittest.TestCase):
         self.assertNotIn("private", env.values())
         self.assertEqual(env["JARVIS_ALLOW_CLOUD_STT"], "0")
         self.assertEqual(env["PYTHON_DOTENV_DISABLED"], "1")
+        self.assertEqual(env["JARVIS_MODEL_MODE"], "local")
+        self.assertEqual(env["JARVIS_LOCAL_PLANNER_TIMEOUT"], "12")
         self.assertEqual(env["WAKE_MODEL_NAME"], "")
         self.assertNotIn("JARVIS_ENABLE_AUTONOMY", env)
 
@@ -50,7 +52,9 @@ class TestHardwareKit(unittest.TestCase):
         self.assertIn(Path("diagnostics/jarvis_master_check.py"), paths)
         self.assertIn(Path("executor/pdf_text_worker.py"), paths)
         self.assertIn(Path("scripts/evaluate_microphone.py"), paths)
-        self.assertEqual([p for p in paths if p.suffix != ".py"], [Path("ui/styles.qss")])
+        self.assertEqual([p for p in paths if p.suffix != ".py"], [
+            Path("ui/styles.qss"), Path("third_party/openjarvis/LICENSE"), Path("third_party/openjarvis/README.md")
+        ])
         self.assertTrue(all((root / p).is_file() for p in paths))
         self.assertFalse(any(p.parts[0] == "data" for p in paths))
 
