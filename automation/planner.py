@@ -172,7 +172,7 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
 
     # Conversational bypass — let the AI engine handle these with full personality
     if _is_conversational(command) and not literal_operand(command):
-        logger.debug("[PLANNER] Conversational bypass: '%s'", command[:60])
+        logger.debug("[PLANNER] Conversational bypass: '%s'", redact(command)[:60])
         return AutomationPlan(goal=command, steps=[], source="conversational_bypass")
 
     # Try deterministic matching first (instant, no LLM latency)

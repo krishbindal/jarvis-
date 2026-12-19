@@ -6,6 +6,7 @@ verification; callers must describe it accurately.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, Iterable
 
 
@@ -83,12 +84,24 @@ def summarize_execution_results(
             "attempted_steps": 1,
         }
 
+    # Preserve actual numeric answers without promoting arbitrary tool text to a status.
+    answers = []
+    for item in collected:
+        output = item.get("output")
+        if (item.get("action") == "calculate" and item["status"] == "calculated" and item["success"]
+                and isinstance(output, str) and len(output) <= 320
+                and re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?", output)):
+            answers.append(output)
+    if len(answers) == total:
+        return {"success": True, "status": "calculated", "message": "Result = " + ", ".join(answers),
+                "reported_successes": total, "attempted_steps": total}
+    prefix = ("Calculated " + ", ".join(answers) + ". ") if answers else ""
     if passed == count and count == total:
         return {
             "success": True,
             "status": "success",
             "message": (
-                f"Executors reported success for {passed}/{total} steps. "
+                f"{prefix}Executors reported success for {passed}/{total} steps. "
                 "External results have not been independently checked."
             ),
             "reported_successes": passed,
@@ -105,7 +118,7 @@ def summarize_execution_results(
         "success": False,
         "status": "partial" if passed else "failed",
         "message": (
-            f"Executor results: {passed}/{total} steps reported success. "
+            f"{prefix}Executor results: {passed}/{total} steps reported success. "
             f"Stopped or unverified: {detail}"
         ),
         "reported_successes": passed,

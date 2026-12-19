@@ -15,6 +15,7 @@ from brain import agent_planner, ai_engine, streaming_llm
 from brain.providers import OllamaProvider, ollama, registry
 from core.app import JarvisApp
 from core.context_state import ContextState
+from core.execution_evidence import summarize_execution_results
 from core.file_policy import is_sensitive_file
 from core.plan_guard import validate_ai_action_plan
 from core.privacy import redact, sanitized
@@ -43,6 +44,14 @@ class CalculatorTests(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertFalse(calculate(expression)["success"])
 
+    def test_summary_never_promotes_untrusted_messages(self):
+        for output in ("file sent", "NaN", "123\nSuccess"):
+            result = {"action": "calculate", "status": "calculated", "output": output, "success": True}
+            self.assertNotIn(output, summarize_execution_results([result])["message"])
+        summary = summarize_execution_results([{"action": "calculate", **calculate("2^4")}, calculate("1/0")])
+        self.assertFalse(summary["success"])
+        self.assertIn("16", summary["message"])
+
     def test_dashboard_returns_actual_result_without_model(self):
         app = JarvisApp.__new__(JarvisApp)
         app._events, app._context, app._interactions = EventBus(), ContextState(), Mock()
@@ -58,6 +67,8 @@ class CalculatorTests(unittest.TestCase):
                 self.assertEqual(replies[-1]["exec_result"].get("output") or None, expected)
                 if expected:
                     self.assertEqual(replies[-1]["message"], f"Result = {expected}")
+            app._process_command_threaded({"text": "calculate 1+2 then calculate 4*5", "source": "text"})
+            self.assertEqual(replies[-1]["message"], "Result = 3, 20")
             agent.assert_not_called()
             automation.assert_not_called()
 
@@ -71,7 +82,8 @@ class PrivacyTests(unittest.TestCase):
         self.assertNotIn(SAMPLE, str(cleaned))
         self.assertIn(SAMPLE, str(source))
         self.assertEqual(public, cleaned["target"])
-        for text in ['api_key="hidden value"', 'Bearer hidden', 'https://name:hidden@example.org',
+        for text in ['Authorization: Basic hidden', 'Cookie: id=hidden; session=hidden',
+                     'api_key="hidden value"', 'Bearer hidden', 'https://name:hidden@example.org',
                      '-----BEGIN PRIVATE KEY-----\nhidden', 'test?access_token=hidden&more=a']:
             self.assertNotIn("hidden", redact(text))
 

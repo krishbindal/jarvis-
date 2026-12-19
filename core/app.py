@@ -843,7 +843,10 @@ class JarvisApp:
                 }
                 for step, execution in zip(validated["steps"], step_results)
             ]
-            summary = summarize_execution_results(step_results, expected=len(validated["steps"]))
+            summary = summarize_execution_results(
+                ({**result, "action": step["action"]} for step, result in zip(validated["steps"], step_results)),
+                expected=len(validated["steps"]),
+            )
             if command_cancelled() and len(step_results) < len(validated["steps"]):
                 summary = cancelled_result(step_results)
             return {

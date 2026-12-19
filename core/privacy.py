@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 _CREDENTIAL_PATTERNS = (
+    ("header", re.compile(r"(?<![\w-])(?:authorization|proxy-authorization|cookie|set-cookie)\s*:[^\r\n]+", re.I)),
     ("bearer", re.compile(r"Bearer\s+[a-z0-9_.~+/=-]+", re.I)),
     ("api_key", re.compile(r"(?:sk-|gsk_|AIza)[a-zA-Z0-9_-]{20,}", re.I)),
     ("aws_key", re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}", re.I)),
