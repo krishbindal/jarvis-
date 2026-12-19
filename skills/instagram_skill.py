@@ -52,8 +52,6 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
                          "instagram on desktop", "instagram on my desktop"}
     if desktop and system.IS_WINDOWS:
         result = system._open_windows_app("Instagram")
-        if result["status"] == "submitted":
-            result["status"] = "app_launch_requested"
         if result["status"] == "clarification_required":
             result["message"] += " To use the browser instead, say Open Instagram website."
         return result

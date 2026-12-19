@@ -517,6 +517,8 @@ class JarvisWindow(QMainWindow):
             label = "LOCAL CONVERSION OPTIONS"
         elif status == "file_created" and reported_success:
             label = "FILE CREATED"
+        elif status == "app_window_observed" and reported_success:
+            label = "APP WINDOW OBSERVED"
         elif status == "app_launch_requested" and reported_success:
             label = "APP LAUNCH REQUESTED"
         elif status == "browser_open_requested" and reported_success:

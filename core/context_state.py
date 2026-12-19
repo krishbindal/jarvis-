@@ -90,6 +90,11 @@ class ContextState:
             outcome = normalize_executor_result(exec_result, action)
             self._state["last_result_message"] = outcome["message"]
             self._state["last_result_status"] = outcome["status"]
+            if outcome["status"] == "app_launch_requested":
+                # Neither the old app nor the intended one is a safe follow-up target.
+                self._state["current_app"] = None
+                self._state["current_url"] = None
+                return
             if not outcome["success"]:
                 self._state["task_in_progress"] = False
                 return

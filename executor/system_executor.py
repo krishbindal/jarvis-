@@ -18,6 +18,7 @@ from core.app_names import resolve_app
 from core.command_control import cancelled_result, command_cancelled
 from config import SAFE_DIRECTORIES, ALLOW_UNRESTRICTED_FS
 from executor.atomic_files import copy_file_no_overwrite, move_file_no_overwrite, SourceRemovalError, StagingVerificationError
+from executor.launch_evidence import launch_result
 from utils.logger import get_logger
 
 from executor.desktop_input import get_desktop_input
@@ -541,8 +542,7 @@ def _open_windows_app(target):
                 if command_cancelled():
                     return cancelled_result()
                 _native_open(str(path))
-                return {"success": True, "status": "submitted", "app_used": key,
-                        "message": f"Windows accepted the {target} launch request. Check the window."}
+                return launch_result(key, executable=path)
 
         # Prefer the registered package for Store apps, including Instagram.
         prefer_package = key in {"instagram", "whatsapp", "spotify", "netflix", "messenger"}
@@ -577,8 +577,7 @@ def _open_windows_app(target):
         if command_cancelled():
             return cancelled_result()
         _native_open(str(path))
-        return {"success": True, "status": "submitted", "app_used": key,
-                "message": f"Launch requested for {path.stem}. Check the window."}
+        return launch_result(key)
     except (OSError, RuntimeError, AttributeError, subprocess.SubprocessError) as exc:
         logger.warning("Windows launch failed (%s)", type(exc).__name__)
         return {"success": False, "status": "error",

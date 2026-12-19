@@ -5,6 +5,7 @@ import re
 
 from core.action_policy import check_action
 from core.command_control import command_cancelled, cancelled_result
+from executor.launch_evidence import launch_result
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -52,8 +53,7 @@ def _launch(folder, name):
                 "message": "The registered app changed during approval. Try again."}
     # Invoke the shell item's default verb, like double-clicking it in AppsFolder.
     current[identifier].InvokeVerb()
-    return {"success": True, "status": "app_launch_requested", "app_used": name.casefold(),
-            "message": f"Launch requested for {name}. Check the app window."}
+    return launch_result(name, package_id=identifier)
 
 
 def open_registered_app(name):

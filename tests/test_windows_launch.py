@@ -57,7 +57,7 @@ class WindowsLaunchTests(unittest.TestCase):
         self.open.assert_not_called()
         self.approve.side_effect = None
         result = registry.execute_action("open_app", "edge")
-        self.assertEqual(result["status"], "submitted")
+        self.assertEqual(result["status"], "app_launch_requested")
         self.assertEqual(result["app_used"], "msedge")
         self.open.assert_called_once_with(str(path))
 
