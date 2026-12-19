@@ -7,8 +7,10 @@ from typing import Any, Dict, List
 
 from brain.structured_output import parse_plan_object
 from core.command_parser import literal_operand, split_multi_step, normalize
+from core.command_spec import file_request
 from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
+from core.app_names import BROWSER_APPS, resolve_app
 from core.privacy import redact, sanitized
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
@@ -111,12 +113,16 @@ def _fallback_from_text(command: str) -> AutomationPlan:
     for part in parts:
         if not part:
             continue
+        if file_request(part):
+            return AutomationPlan(goal=command, steps=[], source="local_path")
         operand = literal_operand(part)
         if operand:
             if operand.action == "open_file":
                 return AutomationPlan(goal=command, steps=[], source="local_path")
             if not operand.target:
                 return AutomationPlan(goal=command, steps=[], source="target_reference", message=TARGET_QUESTIONS["type"])
+            if operand.action == "open_url" and operand.app in BROWSER_APPS:
+                last_app = operand.app
             steps.append(AutomationStep(action=operand.action, target=operand.target,
                                         app=operand.app or last_app, tool=operand.action))
             continue
@@ -132,7 +138,8 @@ def _fallback_from_text(command: str) -> AutomationPlan:
                         break
                 if action == "open_app":
                     steps.append(AutomationStep(action="open_app", target=target, app=target, tool="open_app"))
-                    last_app = target
+                    browser = resolve_app(target)
+                    last_app = browser if browser in BROWSER_APPS else ""
                 elif action == "search":
                     steps.append(AutomationStep(action="search", target=target, tool="search", app=last_app))
                 elif action == "open_url":

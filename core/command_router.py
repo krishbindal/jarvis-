@@ -9,7 +9,7 @@ Architecture (Phase 14 — Clean Separation):
     command_router.py  => Pattern matching + dynamic type detection (this file)
     action_registry.py => Execution engine with self-healing fallback
 
-All natural language => NO hardcoded sites/apps => dynamic type detection.
+Resolve explicit app and website aliases before consulting a planner.
 """
 
 import re
@@ -18,10 +18,10 @@ from typing import Dict, List, Optional
 
 from utils.logger import get_logger
 from core.target_reference import TARGET_QUESTIONS, resolve_target_reference
-from core.command_spec import COMMAND_SPEC
+from core.command_spec import COMMAND_SPEC, file_request
 from core.command_patterns import message_request, transfer_request
 from core.command_parser import literal_operand, normalize, split_multi_step, session
-from core.app_names import is_known_app, resolve_app
+from core.app_names import SITE_SHORTCUTS, is_known_app, resolve_app
 from core.command_cache import route_cache
 from core.context_state import ContextState
 from core.conversation import is_foreground_app_question, is_information_request, question_body, question_words
@@ -32,27 +32,6 @@ logger = get_logger(__name__)
 # -------------------------------------------------
 # Extensible Lookup Tables (not hardcoded logic)
 # -------------------------------------------------
-
-_SITE_SHORTCUTS = {
-    "youtube":   "https://www.youtube.com",
-    "google":    "https://www.google.com",
-    "github":    "https://www.github.com",
-    "gmail":     "https://mail.google.com",
-    "reddit":    "https://www.reddit.com",
-    "twitter":   "https://www.twitter.com",
-    "x":         "https://www.x.com",
-    "instagram": "https://www.instagram.com",
-    "facebook":  "https://www.facebook.com",
-    "linkedin":  "https://www.linkedin.com",
-    "whatsapp":  "https://web.whatsapp.com",
-    "spotify":   "https://open.spotify.com",
-    "netflix":   "https://www.netflix.com",
-    "amazon":    "https://www.amazon.com",
-    "chatgpt":   "https://chat.openai.com",
-    "stackoverflow": "https://stackoverflow.com",
-    "wikipedia": "https://www.wikipedia.org",
-    "twitch":    "https://www.twitch.tv",
-}
 
 _FOLDER_MAP = {
     "downloads": str(Path("~").expanduser() / "Downloads"),
@@ -104,7 +83,7 @@ def _classify_target(target: str) -> str:
         return "url"
     if any(ext in t for ext in (".com", ".org", ".net", ".io", ".dev", ".co", ".tv", ".me")):
         return "url"
-    if t in _SITE_SHORTCUTS:
+    if t in SITE_SHORTCUTS:
         return "url"
     if any(t.endswith(ext) for ext in _FILE_EXTS):
         return "file"
@@ -117,8 +96,8 @@ def _resolve_url(target: str) -> str:
     t = target.lower().strip()
     if t.startswith("http://") or t.startswith("https://"):
         return t
-    if t in _SITE_SHORTCUTS:
-        return _SITE_SHORTCUTS[t]
+    if t in SITE_SHORTCUTS:
+        return SITE_SHORTCUTS[t]
     
     # Improved YouTube Search Pattern
     yt_search = re.match(r"(?:youtube|play)\s*(?:on\s+youtube|for|of)?\s*(.+)$", t)
@@ -152,23 +131,31 @@ def _build(action: str, target: str, message: str, extra: Optional[dict] = None)
 
 
 def _clean(val: str) -> str:
-    return val.strip().strip('"').strip("'")
+    value = val.strip()
+    if len(value) > 1 and value[0] in {"'", '"'} and value[-1] == value[0]:
+        return value[1:-1]
+    return value
 
-
-# -------------------------------------------------
-# Spec matchers (file/network commands from JSON)
-# -------------------------------------------------
 
 def _phrase_to_regex(phrase: str) -> re.Pattern[str]:
-    pattern = re.escape(phrase.lower())
+    pattern = re.escape(phrase.lower()).replace(r"\ ", r"\s+")
     for field in _PLACEHOLDER_FIELDS:
-        pattern = pattern.replace(r"\{" + field + r"\}", rf"(?P<{field}>.+)")
-    pattern = pattern.replace(r"\ ", r"\s+")
-    return re.compile(rf"{pattern}", re.IGNORECASE)
+        # A quoted operand may itself contain separators such as " to " or " in ".
+        operand = rf"""(?P<{field}>"[^"]+"|'[^']+'|[^"'\s][^"]*?)"""
+        pattern = pattern.replace(re.escape("{" + field + "}"), operand)
+    return re.compile(rf"^{pattern}$", re.I)
+
+
+_FILE_PATTERNS = tuple(
+    (spec["action"], _phrase_to_regex(phrase)) for spec in COMMAND_SPEC for phrase in spec["phrases"]
+)
 
 
 def _build_file_command(action: str, groups: Dict[str, str]) -> Dict[str, str]:
     cleaned = {k: _clean(v) for k, v in groups.items()}
+    for key in ("root_path", "path"):
+        if key in cleaned and action in {"search_file", "list_files", "create_folder"}:
+            cleaned[key] = _FOLDER_MAP.get(cleaned[key].casefold(), cleaned[key])
     extra_map = {
         "list_files":    lambda c: {"target": c.get("path", ""), "extra": {}},
         "create_folder": lambda c: {"target": c.get("name", ""), "extra": {"path": c.get("path", "")}},
@@ -187,14 +174,15 @@ def _build_file_command(action: str, groups: Dict[str, str]) -> Dict[str, str]:
     return {"action": "unknown", "target": "", "extra": {}, "type": "file", "message": "Unknown file command"}
 
 
-def _match_file_command(normalized: str) -> Dict | None:
-    for spec in COMMAND_SPEC:
-        action = spec.get("action", "")
-        for phrase in spec.get("phrases", []):
-            m = _phrase_to_regex(phrase).match(normalized)
-            if m:
-                return _build_file_command(action, m.groupdict())
-    return None
+def _match_file_command(text: str) -> Dict | None:
+    body = file_request(text)
+    if not body:
+        return None
+    for action, pattern in _FILE_PATTERNS:
+        match = pattern.fullmatch(body)
+        if match and (match.groupdict() or body.lower() == "list files"):
+            return _build_file_command(action, match.groupdict())
+    return _build("clarify", "", "Please repeat the file command with complete names and matching quotes.")
 
 
 # -------------------------------------------------
@@ -359,7 +347,12 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
             return _build("kill_process", target, f"Closing {target}")
         return _clarify_target(operation)
 
-    # -- 1.5. Plugin/Skill System (Phase 26) — MOVE TO TOP -----
+    # Keep file search local even when a broader browser skill also matches.
+    file_cmd = _match_file_command(normalized)
+    if file_cmd:
+        return file_cmd
+
+    # Other skills
     skill_match = match_skill(normalized)
     if skill_match:
         return _build(
@@ -367,11 +360,6 @@ def route_step(normalized: str, current_app: str | None = None) -> Dict:
             normalized,
             skill_match['description'],
         )
-
-    # -- 2. File-spec (JSON patterns) --------------------------
-    file_cmd = _match_file_command(normalized)
-    if file_cmd:
-        return file_cmd
 
     # -- 4. n8n workflows --------------------------------------
     if normalized.startswith("send to telegram"):

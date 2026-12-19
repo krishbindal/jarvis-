@@ -1,6 +1,32 @@
 """Canonical application names used for launch context and close requests."""
 
+SITE_SHORTCUTS = {
+    "youtube":   "https://www.youtube.com",
+    "google":    "https://www.google.com",
+    "github":    "https://www.github.com",
+    "gmail":     "https://mail.google.com",
+    "reddit":    "https://www.reddit.com",
+    "twitter":   "https://www.twitter.com",
+    "x":         "https://www.x.com",
+    "instagram": "https://www.instagram.com",
+    "facebook":  "https://www.facebook.com",
+    "linkedin":  "https://www.linkedin.com",
+    "whatsapp":  "https://web.whatsapp.com",
+    "spotify":   "https://open.spotify.com",
+    "netflix":   "https://www.netflix.com",
+    "amazon":    "https://www.amazon.com",
+    "chatgpt":   "https://chat.openai.com",
+    "stackoverflow": "https://stackoverflow.com",
+    "wikipedia": "https://www.wikipedia.org",
+    "twitch":    "https://www.twitch.tv",
+}
+
+BROWSER_APPS = frozenset({"chrome", "msedge", "firefox", "brave", "opera"})
+
 _APP_MAP = {
+    "google chrome": "chrome",
+    "microsoft edge": "msedge",
+    "mozilla firefox": "firefox",
     "chrome":   "chrome",
     "edge":     "msedge",
     "firefox":  "firefox",

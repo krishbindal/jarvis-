@@ -127,7 +127,6 @@ def interpret_command(
     sys_context += f"\nSYSTEM PERFORMANCE: CPU {stats['cpu_percent']}%, RAM {stats['memory_percent']}%"
     if stats['battery_percent'] is not None:
         sys_context += f", Battery {stats['battery_percent']}%"
-    sys_context += f"\nACTIVE WINDOW: {stats['active_window']}"
 
     history_text = _format_history(history)
     relevant_text = _format_relevant(relevant)

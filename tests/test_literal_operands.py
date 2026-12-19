@@ -167,7 +167,7 @@ class LiteralOperandsTests(unittest.TestCase):
 
     def test_literal_url_reaches_requested_browser_intact(self):
         url = "https://example.org/Please/MapLe?Key=Jarvis%2FA#Top"
-        with patch("core.action_registry.webbrowser.get") as browser:
+        with patch("core.action_registry.IS_WINDOWS", False), patch("core.action_registry.webbrowser.get") as browser:
             browser.return_value.open.return_value = True
             self.app._process_command_threaded({"text": f"Open {url} in Edge"})
         browser.assert_called_once_with("msedge")

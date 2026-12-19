@@ -13,7 +13,8 @@ import threading
 from collections import deque
 from typing import Dict, List, NamedTuple, Optional
 
-from core.app_names import resolve_app
+from core.app_names import SITE_SHORTCUTS, resolve_app
+from core.command_spec import file_request
 from core.conversation import is_information_request
 from core.command_patterns import COMMAND_PREFIX, FILLER_PHRASES, message_request, transfer_request
 
@@ -128,6 +129,16 @@ def literal_operand(command: str) -> LiteralOperand | None:
         url = re.fullmatch(r"(https?://\S+)(?:\s+(?:in|on|with|using)\s+([\w .-]+))?", value, re.I)
         if url:
             return LiteralOperand("open_url", url[1], resolve_app(url[2]) if url[2] else "")
+        # Shared by both planners. Preserve desktop intents for apps with web versions.
+        site = re.fullmatch(r"([a-z]+)(?:\s+(?:in|on|with|using)\s+([\w .-]+))?", value, re.I)
+        if site and site[1].casefold() in SITE_SHORTCUTS:
+            name = site[1].casefold()
+            desktop = match["verb"].casefold() in {"open", "launch", "start"}
+            if name == "instagram" and desktop:
+                return None  # Its own skill distinguishes desktop, profiles and explicit web consent.
+            if desktop and not site[2] and name in {"spotify", "whatsapp", "netflix", "x"}:
+                return None
+            return LiteralOperand("open_url", SITE_SHORTCUTS[name], resolve_app(site[2]) if site[2] else "")
     return None
 
 
@@ -168,7 +179,7 @@ def split_multi_step(text: str, *, preserve_case: bool = False) -> List[str]:
     result = []
     for part in parts:
         part = part.strip()
-        cleaned = part if (literal_operand(part) or transfer_request(part)
+        cleaned = part if (literal_operand(part) or transfer_request(part) or file_request(part)
                            or message_request(part) or is_information_request(part)) else normalize(part)
         if cleaned:
             result.append(part if preserve_case else cleaned)

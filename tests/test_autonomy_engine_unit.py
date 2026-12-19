@@ -32,7 +32,7 @@ class AutonomyEngineTest(unittest.TestCase):
     @patch("brain.autonomy_engine.mark_task_run")
     @patch("brain.autonomy_engine.due_tasks")
     @patch("brain.autonomy_engine.execute_action")
-    def test_scheduled_task_runs_with_self_healing(self, exec_action, due_tasks, mark_task):
+    def test_scheduled_task_records_observed_foreground(self, exec_action, due_tasks, mark_task):
         exec_action.return_value = {"success": True, "status": "success", "message": "ok"}
         due_tasks.return_value = [{
             "id": 1,
@@ -43,7 +43,8 @@ class AutonomyEngineTest(unittest.TestCase):
             "next_run": datetime.now(),
         }]
 
-        self.engine._check_schedules()
+        with patch("brain.autonomy_engine.get_active_process_name", side_effect=["other.exe", "chrome.exe"]):
+            self.engine._check_schedules()
 
         exec_action.assert_called_once()
         mark_task.assert_called_with(1, status="completed")
