@@ -39,6 +39,8 @@ class TestHardwareKit(unittest.TestCase):
         self.assertNotIn("private", env.values())
         self.assertEqual(env["JARVIS_ALLOW_CLOUD_STT"], "0")
         self.assertEqual(env["PYTHON_DOTENV_DISABLED"], "1")
+        self.assertEqual(env["JARVIS_MODEL_MODE"], "local")
+        self.assertEqual(env["JARVIS_LOCAL_PLANNER_TIMEOUT"], "12")
         self.assertEqual(env["WAKE_MODEL_NAME"], "")
         self.assertNotIn("JARVIS_ENABLE_AUTONOMY", env)
 
