@@ -33,7 +33,7 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 - Reproduced scheduled command denial triggering another handler and a launch receipt being recorded as completed. The [scheduler](../brain/autonomy_engine.py) now avoids that retry and checks the foreground process before recording one-off app completion. A process match still cannot prove a specific document or tab opened.
 - Reduced unsolicited context in the two AI planners. Free-form window titles are excluded from those prompts. Screen-derived suggestions cannot dispatch through the [proactive engine](../brain/proactive_engine.py). Explicit screen sharing and existing transcripts have separate controls.
 
-See the [OpenJarvis source comparison](OPENJARVIS_COMPARISON.md) for component provenance and the [test evidence](evaluations/desktop-review-f65c536.json) for this revision. Run `python -m unittest tests.test_browser_choice tests.test_private_file_routing tests.test_autonomy_dispatch_evidence tests.test_observation_boundaries` for the focused checks.
+See the [OpenJarvis source comparison](OPENJARVIS_COMPARISON.md) for component provenance and the [earlier desktop review](evaluations/desktop-review-f65c536.json). The [launch and PDF validation](evaluations/launch-pdf-904bd0c.json) records 649 passing tests, 10 offscreen startup and shutdown cycles, and two simulated Windows launch outcomes on Linux. Run `python -m unittest tests.test_browser_choice tests.test_private_file_routing tests.test_autonomy_dispatch_evidence tests.test_observation_boundaries` for the focused checks.
 
 ## What to improve next
 
