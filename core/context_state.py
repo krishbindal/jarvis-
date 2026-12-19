@@ -98,7 +98,7 @@ class ContextState:
             if not outcome["success"]:
                 self._state["task_in_progress"] = False
                 return
-            if action == "open_app":
+            if action == "open_app" or (action == "skill:instagram" and outcome["status"] == "app_window_observed"):
                 self._state["current_app"] = outcome.get("app_used", target)
                 self._state["current_url"] = None
             elif action in ("open_dynamic", "open_url", "search"):

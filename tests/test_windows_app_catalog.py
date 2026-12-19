@@ -52,6 +52,25 @@ class RegisteredAppsTests(TestCase):
         self.browser.assert_not_called()
         self.native.assert_not_called()
 
+    def test_observed_instagram_replaces_stale_context_only_after_matching_id(self):
+        from executor import launch_evidence
+        from executor.keyboard_focus import Window
+        app = JarvisApp.__new__(JarvisApp)
+        app._context, app._interactions, app._events = ContextState(), Mock(), EventBus()
+        app._context.update_after_action("open_app", "notepad", {}, {"success": True})
+        answers = []
+        app._events.subscribe("command_result", answers.append)
+        with (patch("core.app.save_interaction"), patch("core.app.learn_from_interaction"),
+              patch.object(launch_evidence, "sys", Mock(platform="win32")),
+              patch.object(launch_evidence, "_matching_window", return_value=Window(5, 18)) as observe):
+            app._process_command_threaded({"text": "Open Instagram", "source": "text"})
+        self.assertEqual(answers[-1]["status"], "app_window_observed", answers)
+        self.assertEqual(app._context.current_app, "instagram")
+        self.assertEqual(observe.call_count, 2)
+        observe.assert_called_with(self.item.Path, None)
+        self.item.InvokeVerb.assert_called_once_with()
+        self.browser.assert_not_called()
+
     def test_no_browser_on_missing_or_ambiguous_or_unsafe_app(self):
         for matches in ([], [Mock(Name="Instagram Beta", Path=self.item.Path)],
                         [Mock(Name="Instagram", Path="shell:malformed")],
