@@ -297,7 +297,9 @@ class JarvisApp:
                 self._command_gate.finish(active)
 
         try:
-            threading.Thread(target=worker, name="command-processor", daemon=True).start()
+            thread = threading.Thread(target=worker, name="command-processor", daemon=True)
+            if not self._command_gate.start_worker(active, thread):
+                self._command_gate.finish(active)
         except Exception:
             self._command_gate.finish(active)
             logger.error("[APP] Could not start command worker", exc_info=True)
@@ -1130,9 +1132,11 @@ class JarvisApp:
     def _shutdown(self) -> None:
         from core.action_policy import get_action_approvals
         self._command_gate.close()
-        self._interactions.stop()
-        self._tts.close()
         get_action_approvals().set_ui_ready(False)
+        self._interactions.stop()
+        if not self._command_gate.wait_for_worker(timeout=2.0):
+            logger.warning("[APP] Command worker still finishing after shutdown timeout.")
+        self._tts.close()
         self._running = False
         try:
             from skills.reminder import cancel_all_reminders

@@ -12,6 +12,36 @@ from utils.events import EventBus
 
 
 class CommandGateTests(unittest.TestCase):
+    def test_shutdown_waits_for_cleanup_but_has_a_time_limit(self):
+        gate = CommandGate()
+        token = gate.begin()
+        release = threading.Event()
+        done = threading.Event()
+
+        def persist():
+            token.wait(2)
+            release.wait(2)
+            gate.finish(token)
+            done.set()
+
+        self.assertTrue(gate.start_worker(token, threading.Thread(target=persist)))
+        gate.close()
+        self.assertTrue(token.is_set())
+        self.assertFalse(gate.wait_for_worker(0))
+        release.set()
+        self.assertTrue(gate.wait_for_worker(2))
+        self.assertTrue(done.is_set())
+        self.assertIsNone(gate.begin())
+
+    def test_close_between_begin_and_start_prevents_late_dispatch(self):
+        gate = CommandGate()
+        token = gate.begin()
+        gate.close()
+        worker = Mock()
+        self.assertFalse(gate.start_worker(token, worker))
+        worker.start.assert_not_called()
+        self.assertTrue(gate.wait_for_worker(0))
+
     def test_second_task_is_rejected_without_running(self):
         app = JarvisApp.__new__(JarvisApp)
         app._events = EventBus()
