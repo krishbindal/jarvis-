@@ -18,6 +18,27 @@ The Windows test launcher sets `JARVIS_MODEL_MODE=local` and allows 12 seconds f
 
 Pattern-based filtering reduces credential exposure in selected logs, new conversation records, note searches and provider prompts. It can miss secrets. Keep credentials out of commands and notes. Earlier files and databases are unchanged.
 
+## New dashboard commands
+
+Enter one command at a time. Use **Show Details** to inspect the exact text before approving an action.
+
+| Try this | What you should see |
+| --- | --- |
+| `AI status` | The selected Ollama tag and up to 12 installed local tags. A tag listing does not test inference. |
+| `Use local model qwen2.5:1.5b` | In local mode, confirm an installed tag from AI status. The selection lasts until exit. No automatic download or provider change. |
+| `Remember project: Atlas` | Confirm a new local entry. Repeat with a different value to review the previous and proposed values. |
+| `List memories`, `Recall memory project`, `Forget memory project` | List keys, read a value or confirm deletion of that exact entry. |
+| `Show my preferences`, `Recall preference user_name`, `Forget preference user_name` | Inspect or remove a learned preference, such as a name learned from “Call me Robin”. |
+| `Save reminder in 10 minutes to review the build` | Confirm a one-time dashboard message. Use `List saved reminders` and `Cancel saved reminder 1` with the displayed number. |
+| `Weather in London, GB` | Approve an Open-Meteo lookup for a city and two-letter country code. Results show an estimate, UTC timestamp, metric units and a source link. |
+| `What is the capital of France?` | Review the provider and query. Quick search displays up to three linked snippets. Check the original pages before trusting an answer. |
+
+Explicit local memory, saved reminders, model settings and current weather commands bypass conversation history and model planning. Their results appear on screen. Recognized offline requests bypass cloud transcription. Misheard audio may still leave the computer when cloud recognition is enabled. Use text for private entries. SQLite data is unencrypted. Local memories stay separate from learned preferences, which can be included in model context. Removing a value leaves earlier conversations and backups intact.
+
+Saved reminders support 1 second to 7 days, up to 32 pending. They appear in the visible dashboard when due or after reopening. They never execute commands or speak. A crash after a reminder is claimed but before rendering could lose the alert. Ordinary spoken timers still end on exit.
+
+Weather uses [Open-Meteo](https://open-meteo.com/) with [GeoNames](https://www.geonames.org/) location data. The service receives the city and matching coordinates after approval. Review [usage terms](https://open-meteo.com/en/terms) before commercial deployment. Ambiguous locations and stale responses return no estimate. Quick search uses DuckDuckGo where its Python package is installed, otherwise the keyless You.com endpoint. Providers can rate-limit requests. Quick search can enter ordinary conversation history. Browser tools and research skills have separate permission paths.
+
 ## Guided Windows hardware test
 
 On Windows 10 or 11 x64, extract the full project ZIP and double-click

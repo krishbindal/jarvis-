@@ -11,6 +11,23 @@
 
 The inventory includes every Git blob at both revisions. Test modules are files matching `test_*.py` anywhere under `tests/`. Workflows are YAML files under `.github/workflows/`. I checked 2,217 extracted upstream text files against their Git blob IDs. The other 23 files are inventory-only. The table below links representative implementations for 62 topics. Related components may solve different problems. This is selective source review with a complete file inventory. I did not execute OpenJarvis, audit every line, or benchmark the two projects against each other. Counts measure scope only.
 
+## Second adaptation pass
+
+I checked the [ten upstream commits after the inventory](https://github.com/open-jarvis/OpenJarvis/compare/efc83dbcf435f1161afdc9f55a20260ba725810f...4fec6b53db50bcc7b11b2d8183dc635ab1a226a8). Changes included Google connectors, iMessage, digest routes, telemetry and installer work. The source files used below were unchanged. The inventory and topic tables remain pinned to the original comparison.
+
+| Upstream capability | JARVIS implementation | Remaining difference |
+| --- | --- | --- |
+| Injection scanning and session compression | [Evidence screening](../core/prompt_evidence.py) normalizes text, drops known instruction patterns, redacts secrets and prioritizes recent whole JSON rows. Applies to selected planning, feedback, screen, tool and history inputs. | Pattern matching can miss instructions or omit useful text. No generated summaries. Tool permissions remain independent. |
+| Memory and user profile management | [Saved items](../memory/saved_items.py) provide exact-key review, replacement and deletion with a second database check after approval. Removed the model-callable preference writer. | Local entries require explicit recall. Existing preference learning remains separate. |
+| Model discovery | [Ollama inventory](../brain/providers/ollama.py) exposes local tags and lets the user select an installed session model. Rechecks the tag and advertised digest after approval. | Upstream discovers multiple engines and can learn routing preferences. JARVIS relies on the local Ollama server's metadata. |
+| Structured weather | [Weather executor](../executor/weather.py) adapts UTC and measurement handling for keyless Open-Meteo. Requires one matching populated place in the response, a nearby forecast grid and expected units. | Current estimates only. Upstream also supports forecasts via OpenWeatherMap. |
+| Web and news snippet retrieval | [You.com adapter](../executor/public_data.py) supports installations without the DuckDuckGo package. [Quick search](../executor/system_executor.py) checks consent, links, repeated fragments and suspect snippets. | No automatic provider switching on error, page-level verification or claim synthesis. |
+| Persistent scheduling | [Dashboard reminders](../memory/dashboard_reminders.py) store approved one-time messages, support cancellation and claim due entries with conditional deletion. | No recurring jobs or background execution while closed. |
+
+See [commands and data handling](../README.md#new-dashboard-commands), [source attribution](../third_party/openjarvis/README.md) and [offline tests](../tests/test_openjarvis_extensions.py). Run `python -m unittest discover -s tests -p "test_openjarvis_extensions.py"` with the project dependencies. For a manual restart check, save a ten-second reminder, close the dashboard, wait, reopen twice and check the activity log for a single delivery. For a model check, use a missing initial tag, select an installed local tag and request a short explanation.
+
+OpenJarvis still offers broader connector support, skill permissions, research workflows, scheduling and model infrastructure. The next implementation priority is per-skill capability declarations backed by enforcement and denial tests. Account connectors require separate scopes, token storage, revocation and live integration checks. Enabling unrestricted generated skills, background automation or external telemetry would change the desktop application's trust model.
+
 ## What changed after the baseline
 
 - Adapted the [calculator](../executor/calculator.py), [PDF page parser](../executor/pdf_text_worker.py), [credential patterns](../core/privacy.py) and [sensitive filename checks](../core/file_policy.py) under the [upstream license and notices](../third_party/openjarvis/README.md).

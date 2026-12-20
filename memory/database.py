@@ -61,6 +61,14 @@ class MemoryDB:
                 )
             ''')
             
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS dashboard_reminders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    due REAL NOT NULL,
+                    message TEXT NOT NULL
+                )
+            """)
+
             # Phase 24: Usage Stats for Habit Tracking
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS usage_stats (
@@ -316,12 +324,14 @@ class MemoryDB:
         """Retrieve a learned preference by key."""
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT value FROM knowledge WHERE key = ?", (key,))
+            cursor.execute("SELECT value FROM knowledge WHERE key = ? AND category='preference'", (key,))
             res = cursor.fetchone()
             return res[0] if res else None
 
     def upsert_knowledge(self, key, value, category='general'):
-        """Store or update a learned preference/fact."""
+        """Store or update a learned preference/fact without touching approved local items."""
+        if category == "local_memory" or key.casefold().startswith("local:"):
+            raise ValueError("Local memories require explicit approval.")
         with closing(sqlite3.connect(self.db_path)) as conn, conn:
             cursor = conn.cursor()
             cursor.execute('''
@@ -329,7 +339,7 @@ class MemoryDB:
                 VALUES (?, ?, ?, ?)
                 ON CONFLICT(key) DO UPDATE SET
                     value=excluded.value,
-                    updated_at=excluded.updated_at
+                    updated_at=excluded.updated_at WHERE knowledge.category=excluded.category
             ''', (key, value, category, datetime.now().isoformat()))
             conn.commit()
     def log_usage(self, action, target):

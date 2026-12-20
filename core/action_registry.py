@@ -278,7 +278,6 @@ ACTION_REGISTRY = {
     # Conversation
     "chat": _chat_handler,
     "system_check": _system_check_handler,
-    "set_personality": lambda target: __import__("memory.personality", fromlist=["set_personality_handler"]).set_personality_handler(target),
     "self_reflect": lambda target: __import__("memory.personality", fromlist=["run_self_reflection"]).run_self_reflection(),
     # Phase 35: Advanced Tools
     "execute_python": run_python_code,

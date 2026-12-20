@@ -9,18 +9,19 @@ import requests
 import config
 from groq import Groq
 
-from config import GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT, MODEL_NAME
+from config import GROQ_API_KEY, LOCAL_PLANNER_TIMEOUT
 from brain.provider_config import PLANNING_TEMP, PRIMARY_MODEL
 from brain.providers.base import ProviderWithheldAnswer
 from brain.providers.groq import completed_text as groq_text
-from brain.providers.ollama import completed_response as ollama_response, local_request_options, OllamaProvider
+from brain.providers.ollama import active_model, completed_response as ollama_response, local_request_options, OllamaProvider
 from brain.structured_output import (
     MAX_STEPS,
     clean_message,
     parse_plan_object,
 )
 from core.tool_identity import tool_identity
-from core.privacy import redact, sanitized
+from core.privacy import redact
+from core.prompt_evidence import context_fields, excerpt
 from core.command_parser import literal_operand
 from core.conversation import is_foreground_app_question, is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
@@ -81,7 +82,7 @@ def _call_ollama(prompt: str) -> str:
         raise ValueError("Local model unavailable.")
     check_provider_stop()
     payload = {
-        "model": MODEL_NAME,
+        "model": active_model(),
         "prompt": prompt,
         "system": SYSTEM_PROMPT,
         "format": PLAN_SCHEMA,
@@ -183,12 +184,12 @@ def plan_steps(command: str, context: Dict[str, Any], screen_context: str = "", 
     prompt = json.dumps({
         "user_command": command,
         # Window titles and free-form result text can contain private document contents.
-        "context": sanitized({key: context[key] for key in (
+        "context": context_fields(context, (
             "current_app", "current_url", "last_action", "last_result_status",
             "active_process", "task_in_progress",
-        ) if key in context}),
-        "recent_feedback": redact(feedback)[:512],
-        "screen": redact(screen_context)[:3000],
+        )),
+        "recent_feedback": excerpt(feedback, 512),
+        "screen": excerpt(screen_context, 2000),
     }, ensure_ascii=False)
 
     providers = (_call_ollama,) if config.LOCAL_MODELS_ONLY else (_call_groq, _call_ollama)

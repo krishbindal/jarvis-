@@ -14,8 +14,8 @@ try:
 except Exception:  # noqa: BLE001
     Groq = None
 
-from brain.providers.ollama import OllamaProvider, local_request_options
-from config import MODEL_NAME, GROQ_API_KEY
+from brain.providers.ollama import active_model, OllamaProvider, local_request_options
+from config import GROQ_API_KEY
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -30,7 +30,7 @@ def _stream_ollama(messages: List[dict]) -> Generator[str, None, None]:
     try:
         resp = requests.post(
             OLLAMA_CHAT_URL,
-            json={"model": MODEL_NAME, "messages": messages, "stream": True},
+            json={"model": active_model(), "messages": messages, "stream": True},
             stream=True,
             timeout=10,
             **local_request_options(),
