@@ -1,0 +1,402 @@
+{
+  "revision": "fd2d4a761f8b23fb2817e9986beaa5c3e574f319",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "scope": "Linux only. No physical microphone, Windows OS, cmd.exe or speaker. Virtual input uses synthetic data. Speech fixtures do not measure user accuracy. No external task execution.",
+  "suite": {
+    "successful": true,
+    "tests": 656,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0,
+    "exit": 0,
+    "atexit_reached": true,
+    "command": "python -m scripts.coverage_tests --artifacts artifacts"
+  },
+  "coverage": {
+    "covered_lines": 8065,
+    "num_statements": 10521,
+    "percent_covered": 74.97713682729511,
+    "percent_covered_display": "75",
+    "missing_lines": 2456,
+    "excluded_lines": 3,
+    "percent_statements_covered": 76.65621138675031,
+    "percent_statements_covered_display": "77",
+    "num_branches": 3694,
+    "num_partial_branches": 587,
+    "covered_branches": 2593,
+    "missing_branches": 1101,
+    "percent_branches_covered": 70.19491066594478,
+    "percent_branches_covered_display": "70"
+  },
+  "commands": [
+    "python -m scripts.evaluate_voice_controls",
+    "python -m scripts.evaluate_voice_soak --minutes 3 soak.json",
+    "python -m unittest tests.test_voice_startup tests.test_microphone_evaluation tests.test_windows_test_kit tests.test_mic_recovery"
+  ],
+  "development_runs": "Control and soak fixtures ran during development before final worker cleanup edits. The suite and extracted application checks used the listed revision.",
+  "controls": {
+    "model": "vosk-model-small-en-us-0.15",
+    "passed": 13,
+    "total": 13,
+    "cases": [
+      {
+        "phrase": "stop",
+        "commands": [
+          "stop"
+        ],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 488.42,
+        "passed": true
+      },
+      {
+        "phrase": "cancel",
+        "commands": [
+          "cancel"
+        ],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 120.29,
+        "passed": true
+      },
+      {
+        "phrase": "abort",
+        "commands": [
+          "abort"
+        ],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 156.71,
+        "passed": true
+      },
+      {
+        "phrase": "quiet",
+        "commands": [],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 140.85,
+        "passed": true
+      },
+      {
+        "phrase": "please stop",
+        "commands": [
+          "stop"
+        ],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 120.44,
+        "passed": true
+      },
+      {
+        "phrase": "quiet please",
+        "commands": [],
+        "interrupts": 1,
+        "completions": 1,
+        "processing_ms": 107.31,
+        "passed": true
+      },
+      {
+        "phrase": "about",
+        "commands": [],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 108.26,
+        "passed": true
+      },
+      {
+        "phrase": "a boat",
+        "commands": [],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 85.42,
+        "passed": true
+      },
+      {
+        "phrase": "can sell",
+        "commands": [],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 98.32,
+        "passed": true
+      },
+      {
+        "phrase": "council",
+        "commands": [],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 104.7,
+        "passed": true
+      },
+      {
+        "phrase": "stop music",
+        "commands": [
+          "stop music"
+        ],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 139.55,
+        "passed": true
+      },
+      {
+        "phrase": "cancel my order",
+        "commands": [
+          "cancel my order"
+        ],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 184.55,
+        "passed": true
+      },
+      {
+        "phrase": "open calculator",
+        "commands": [
+          "open calculator"
+        ],
+        "interrupts": 0,
+        "completions": 1,
+        "processing_ms": 121.53,
+        "passed": true
+      }
+    ]
+  },
+  "soak": {
+    "os": "Linux",
+    "python": "3.12.14",
+    "model": "vosk-model-small-en-us-0.15",
+    "input": "Flite slt synthetic 16 kHz PCM, TALK activations",
+    "minutes_requested": 3,
+    "duration_s": 180.02,
+    "trials": 45,
+    "exact_trials": 45,
+    "frames": 2250,
+    "queue_high_water": 2,
+    "queue_capacity": 32,
+    "dropped_frames": 0,
+    "worker_joined": true,
+    "median_activation_to_completion_ms": 1851.44,
+    "samples": [
+      {
+        "elapsed_s": 0.0,
+        "rss_mib": 186.65,
+        "threads": 4,
+        "dropped_frames": 0,
+        "completed": 0,
+        "failed": 0
+      },
+      {
+        "elapsed_s": 60.0,
+        "rss_mib": 215.11,
+        "threads": 4,
+        "dropped_frames": 0,
+        "completed": 15,
+        "failed": 0
+      },
+      {
+        "elapsed_s": 120.0,
+        "rss_mib": 217.56,
+        "threads": 4,
+        "dropped_frames": 0,
+        "completed": 30,
+        "failed": 0
+      },
+      {
+        "elapsed_s": 180.0,
+        "rss_mib": 219.5,
+        "threads": 4,
+        "dropped_frames": 0,
+        "completed": 45,
+        "failed": 0
+      }
+    ],
+    "failures": [],
+    "passed": true
+  },
+  "package": {
+    "name": "JARVIS-Microphone-Update.zip",
+    "sha256": "127339b71c46ea312399dad6db60f855b11940e068a906e825767074f20aa89b",
+    "tracked_entries_verified": 133,
+    "extra_entries": [
+      "Read me.txt"
+    ],
+    "qt_offscreen_simulated_windows": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2882.42,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 4461.36,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2387.35,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP WINDOW OBSERVED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 2521.6,
+        "statuses": [
+          "app_window_observed"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ]
+  },
+  "virtual_input": {
+    "method": "Used the extracted kit Python menu with a previous install and Vosk model, ALSA file PCM over a private FIFO and PortAudio 19.6. The synthetic 440 Hz signal used signed 16-bit mono, peak amplitude 2000, 1280 frames every 80 ms. Repeated with 160-frame writes every 10 ms, which caused the virtual device to pad short reads. The second result must be rejected. Six Flite slt phrases were replayed through the same FIFO in real time. The one-minute idle check ran the extracted evaluator directly.",
+    "level_checks": [
+      {
+        "os": "Linux",
+        "release": "6.18.64",
+        "python": "3.12.14",
+        "check_only": false,
+        "signal_only": true,
+        "status": "signal_detected",
+        "inputs": 1,
+        "input_index": 0,
+        "frames": 80640,
+        "queue_drops": 0,
+        "input_overflow_events": 0,
+        "peak_percent": 6.1,
+        "rms_dbfs": -27.3,
+        "clipped_samples": 0
+      },
+      {
+        "os": "Linux",
+        "release": "6.18.64",
+        "python": "3.12.14",
+        "check_only": false,
+        "signal_only": true,
+        "status": "signal_incomplete",
+        "inputs": 1,
+        "input_index": 0,
+        "frames": 636160,
+        "queue_drops": 0,
+        "input_overflow_events": 0,
+        "peak_percent": 99.85,
+        "rms_dbfs": -5.5,
+        "clipped_samples": 0
+      }
+    ],
+    "prompted": {
+      "os": "Linux",
+      "release": "6.18.64",
+      "python": "3.12.14",
+      "check_only": false,
+      "signal_only": false,
+      "status": "measured",
+      "inputs": 1,
+      "input_index": 0,
+      "cases": {
+        "stop": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        },
+        "open calculator": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        },
+        "cancel": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        },
+        "stop music": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        },
+        "quiet": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        },
+        "search for weather": {
+          "trials": 1,
+          "exact": 1,
+          "no_completion": 0,
+          "false_interrupt": 0,
+          "missed_interrupt": 0,
+          "duplicate": 0
+        }
+      },
+      "totals": {
+        "trials": 6,
+        "exact": 6,
+        "no_completion": 0,
+        "false_interrupt": 0,
+        "missed_interrupt": 0,
+        "duplicate": 0
+      },
+      "queue_drops": 0,
+      "input_overflow_events": 0,
+      "threads_joined": true
+    },
+    "idle": {
+      "os": "Linux",
+      "release": "6.18.64",
+      "minutes_requested": 1,
+      "mode": "idle microphone, wake and cloud transcription disabled",
+      "samples": [
+        {
+          "elapsed_s": 0.0,
+          "frames": 0,
+          "rss_mib": 187.05,
+          "queue_drops": 0,
+          "overflows": 0
+        },
+        {
+          "elapsed_s": 60.0,
+          "frames": 960000,
+          "rss_mib": 187.07,
+          "queue_drops": 0,
+          "overflows": 0
+        }
+      ],
+      "status": "measured",
+      "inputs": 1,
+      "input_index": 0,
+      "max_callback_gap_s": 0.095,
+      "queue_drops": 0,
+      "input_overflows": 0,
+      "threads_joined": true,
+      "passed": true
+    }
+  }
+}
