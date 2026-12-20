@@ -84,7 +84,8 @@ class ProactiveEngine:
             return
 
         stats = get_system_stats()
-        vision_ctx = get_visual_context()
+        from core.prompt_evidence import excerpt
+        vision_ctx = excerpt(get_visual_context(), 1600)
 
         # Build context
         context = f"CPU: {stats['cpu_percent']}%, RAM: {stats['memory_percent']}%"

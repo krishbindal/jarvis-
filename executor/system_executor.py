@@ -778,7 +778,7 @@ def run_system_check(target: str = "") -> Dict:
         return {"success": False, "status": "error", "message": f"Diagnostic tool failed: {str(exc)}"}
 
 def quick_search(query: str) -> Dict:
-    """Retrieve attributable DuckDuckGo snippets, not verified factual answers.
+    """Retrieve attributable search snippets, not verified factual answers.
 
     The external service may return wrong or misleading content. Without real
     HTTPS source URLs, no successful search is reported.
@@ -792,12 +792,38 @@ def quick_search(query: str) -> Dict:
             "status": "invalid_query",
             "message": "Search query must contain 1–300 characters.",
         }
+    from core.action_policy import ApprovalPreview, check_action
+    from core.command_control import command_cancelled, cancelled_result
+    from core.privacy import redact
+    from core.prompt_evidence import suspicious
+    from executor.public_data import RateLimited, you_search
+
     query = query.strip()
+    if not query.isprintable() or redact(query) != query or suspicious(query):
+        return {"success": False, "status": "withheld", "message": "Remove secrets or embedded instructions before searching."}
     try:
         from duckduckgo_search import DDGS
-        with DDGS() as ddgs:
-            results = list(ddgs.text(query, max_results=3))
+    except ImportError:
+        DDGS = None
+    provider = "DuckDuckGo" if DDGS is not None else "You.com"
+    denied = check_action("share_search", ApprovalPreview(
+        f"Send this search query to {provider}?", query))
+    if denied is not None:
+        return denied
+    try:
+        if DDGS is None:
+            results = you_search(query)
+        else:
+            with DDGS() as ddgs:
+                results = list(ddgs.text(query, max_results=3))
+        if command_cancelled():
+            return cancelled_result()
     except Exception as exc:
+        if command_cancelled():
+            return cancelled_result()
+        if isinstance(exc, RateLimited):
+            return {"success": False, "status": "rate_limited",
+                    "message": f"{provider} reached its request limit. No sources retrieved. Try again later."}
         logger.warning("[SEARCH] External search failed (%s)", type(exc).__name__)
         return {
             "success": False,
@@ -807,7 +833,9 @@ def quick_search(query: str) -> Dict:
 
     sources = []
     seen_urls = set()
-    for result in results[:3]:
+    for result in results[:6]:
+        if len(sources) == 3:
+            break
         if not isinstance(result, dict):
             continue
         title = result.get("title")
@@ -815,17 +843,19 @@ def quick_search(query: str) -> Dict:
         summary = result.get("body")
         if not all(isinstance(value, str) for value in (title, url, summary)):
             continue
+        if (not title.strip() or not summary.strip() or len(url) > 2048 or not url.isprintable()
+                or "\\" in url or any(c.isspace() for c in url)
+                or any(suspicious(v) or redact(v) != v for v in (title, summary, url))):
+            continue
         try:
             parts = urlsplit(url)
             if (
-                parts.scheme != "https" or not parts.hostname
-                or parts.username or parts.password
+                parts.scheme != "https" or not parts.hostname or parts.port not in {None, 443}
+                or parts.username is not None or parts.password is not None
                 or parts.hostname in {"localhost", "127.0.0.1", "::1"}
             ):
                 continue
         except ValueError:
-            continue
-        if len(url) > 2048:
             continue
         try:
             address = ipaddress.ip_address(parts.hostname)
@@ -833,9 +863,10 @@ def quick_search(query: str) -> Dict:
                 continue
         except ValueError:
             pass  # A hostname, not a literal IP address.
-        if url in seen_urls:
+        key = parts._replace(netloc=parts.hostname, fragment="").geturl()
+        if key in seen_urls:
             continue
-        seen_urls.add(url)
+        seen_urls.add(key)
         sources.append({
             "title": " ".join(title.split())[:180],
             "url": url,
@@ -861,8 +892,9 @@ def quick_search(query: str) -> Dict:
     return {
         "success": True,
         "status": "sources_retrieved",
+        "provider": provider,
         "message": (
-            f"Retrieved {len(sources)} attributable search snippets. "
+            f"Retrieved {len(sources)} attributable search snippets via {provider}. "
             "The underlying pages and facts have NOT been verified."
         ),
         "output": body,

@@ -35,6 +35,8 @@ from core.command_parser import session, split_multi_step
 from core.command_cache import route_cache
 from core.target_reference import URL_QUESTION, needs_url_clarification
 from core.startup import start_startup_sequence
+from core.prompt_evidence import excerpt
+from core.direct_requests import direct_request, execute_direct
 from memory.recall import recall_subject, recall_turn
 from memory.notes import notes_query, search_notes
 from memory.memory_store import get_recent_history, get_relevant_context, latest_conversation_turn, save_interaction
@@ -295,7 +297,9 @@ class JarvisApp:
                 self._command_gate.finish(active)
 
         try:
-            threading.Thread(target=worker, name="command-processor", daemon=True).start()
+            thread = threading.Thread(target=worker, name="command-processor", daemon=True)
+            if not self._command_gate.start_worker(active, thread):
+                self._command_gate.finish(active)
         except Exception:
             self._command_gate.finish(active)
             logger.error("[APP] Could not start command worker", exc_info=True)
@@ -313,6 +317,16 @@ class JarvisApp:
         start = time.monotonic()
 
         source = payload.get("source", "text")
+        # Keep direct dashboard requests out
+        # of planner prompts, persistent interactions and speech providers.
+        direct = direct_request(payload.get("text") or "")
+        if direct and not payload.get("voice_reply_only"):
+            result = execute_direct(direct, source, payload.get("voice_reply_to"))
+            self._events.emit("command_result", {"action": direct[0], **result})
+            self._interactions.reset()
+            self._interactions.finish("See the result on screen.")
+            return
+
         # A standalone recall request reads history without consuming a pending
         # clarification or inserting a duplicate of the recalled transcript.
         subject = recall_subject(payload.get("text") or "")
@@ -618,7 +632,7 @@ class JarvisApp:
         if command_cancelled():
             return cancelled_result()
         prompt = json.dumps({
-            "previous_question": turn["request"][:800], "previous_unverified_answer": turn["reply"][:2000],
+            "previous_question": excerpt(turn["request"], 800), "previous_unverified_answer": excerpt(turn["reply"], 2000),
             "current_question": question,
         }, ensure_ascii=False)
         return self._answer_conversation(prompt)
@@ -1118,9 +1132,11 @@ class JarvisApp:
     def _shutdown(self) -> None:
         from core.action_policy import get_action_approvals
         self._command_gate.close()
-        self._interactions.stop()
-        self._tts.close()
         get_action_approvals().set_ui_ready(False)
+        self._interactions.stop()
+        if not self._command_gate.wait_for_worker(timeout=2.0):
+            logger.warning("[APP] Command worker still finishing after shutdown timeout.")
+        self._tts.close()
         self._running = False
         try:
             from skills.reminder import cancel_all_reminders

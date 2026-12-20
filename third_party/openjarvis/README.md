@@ -10,4 +10,10 @@ Adapted from [open-jarvis/OpenJarvis at efc83db](https://github.com/open-jarvis/
 - `tools/calculator.py` → `executor/calculator.py`. Direct JARVIS dispatch, bounded syntax, arithmetic and output, finite real results only.
 - `tools/pdf_tool.py` → `executor/pdf_text_worker.py`. Adapted the page-list and range parser with strict bounds and input limits. JARVIS uses its own isolated Qt extraction worker.
 
+- `security/injection_scanner.py` → `core/prompt_evidence.py`. Python patterns with Unicode normalization and omission of matching fields.
+- `tools/web_search.py` → `executor/public_data.py`. Keyless You.com endpoint and web/news ordering with bounded retrieval and local approval.
+- `tools/weather.py` → `executor/weather.py`. Structured conditions and UTC handling rewritten for the Open-Meteo schema.
+
+Design references for independent desktop implementations include `sessions/compression.py` (history limits), `tools/memory_manage.py` and `tools/user_profile_manage.py` (local entries and preferences), `engine/_discovery.py` (Ollama selection) and `scheduler/scheduler.py` (saved reminders).
+
 These modules were modified for this project. The upstream daemon, models, services and third-party plugins are not bundled.

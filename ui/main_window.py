@@ -91,6 +91,28 @@ class JarvisWindow(QMainWindow):
         self._streaming = False
         from core.action_policy import get_action_approvals
         get_action_approvals().set_ui_ready(True)
+        self._reminder_timer = QTimer(self)
+        self._reminder_timer.setSingleShot(True)
+        self._reminder_timer.timeout.connect(self._show_due_reminders)
+        self._reminder_timer.start(500)
+
+    def _show_due_reminders(self):
+        import sqlite3
+        from memory.dashboard_reminders import claim_due
+        if self._closed:
+            return
+        if not self.isVisible() or self.isMinimized():
+            self._reminder_timer.start(2000)
+            return
+        try:
+            labels, wait = claim_due()
+        except (sqlite3.Error, ValueError, OverflowError, OSError):
+            self._reminder_timer.start(5000)
+            return
+        for label in labels:
+            self._append_log(f"SAVED REMINDER > {label}")
+        if wait is not None:
+            self._reminder_timer.start(max(100, math.ceil(wait * 1000)))
 
     def _load_styles(self) -> None:
         qss_path = os.path.join(os.path.dirname(__file__), "styles.qss")
@@ -308,8 +330,8 @@ class JarvisWindow(QMainWindow):
         tip = QLabel("TRY")
         tip.setObjectName("Muted")
         suggestions.addWidget(tip)
-        for prompt in ("system check", "open notepad", "list files"):
-            button = QPushButton(prompt.title())
+        for prompt in ("system check", "AI status", "open notepad", "list files"):
+            button = QPushButton("AI Status" if prompt == "AI status" else prompt.title())
             button.setObjectName("Suggestion")
             button.setToolTip("Fill the command field; do not run automatically")
             button.clicked.connect(
@@ -453,6 +475,8 @@ class JarvisWindow(QMainWindow):
         input_hint = ""
         if action in {"automation:type", "automation:press_key", "click_element", "get_ui_tree"}:
             input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n"
+        elif action in {"manage_memory", "manage_reminder", "share_search"}:
+            input_hint = "Open Show Details to review the complete text before approving.\n"
         elif action == "skill:music" and payload.get("details"):
             input_hint = "Check the search and save folder in Show Details before contacting YouTube.\n"
         elif action == "skill:communication":
@@ -507,6 +531,7 @@ class JarvisWindow(QMainWindow):
             for event_name, callback in self._bus_handlers:
                 self._events.unsubscribe(event_name, callback)
         self._bus_handlers.clear()
+        self._reminder_timer.stop()
         self.hud._timer.stop()
         self.hud._stats_timer.stop()
         super().closeEvent(event)
@@ -515,7 +540,11 @@ class JarvisWindow(QMainWindow):
         text = self.command_input.text().strip()
         if not text:
             return
-        self._append_log(f"USR > {text}")
+        from core.direct_requests import direct_request
+        from core.privacy import redact
+        direct = direct_request(text)
+        private = direct and direct[0] in {"local_memory", "dashboard_reminder"}
+        self._append_log("USR > Local request" if private else f"USR > {redact(text)}")
         self.command_input.clear()
         self._events.emit("command_received", {"text": text})
         self.status_label.setText("WAITING FOR TOOL RESULTS")
@@ -529,7 +558,18 @@ class JarvisWindow(QMainWindow):
         message = str(payload.get("message") or "No execution result details.")
         status = str(payload.get("status") or "unverified").lower()
         reported_success = payload.get("success") is True
-        if status == "memory_recalled":
+        if payload.get("action") == "local_memory" and reported_success:
+            label = "LOCAL MEMORY"
+        elif payload.get("action") == "dashboard_reminder" and reported_success:
+            label = "SAVED REMINDERS"
+            self._reminder_timer.start(100)
+        elif status == "sources_retrieved" and reported_success:
+            label = "SEARCH SNIPPETS • FACTS NOT VERIFIED"
+        elif status == "weather_estimate" and reported_success:
+            label = "OPEN-METEO ESTIMATE"
+        elif status in {"model_inventory", "model_selected"} and reported_success:
+            label = "LOCAL MODEL SETTINGS"
+        elif status == "memory_recalled":
             label = "LOCAL CONVERSATION HISTORY"
         elif status == "notes_found":
             label = "LOCAL NOTE EXCERPTS"
@@ -560,6 +600,11 @@ class JarvisWindow(QMainWindow):
         detail = summary if status == "browser_open_requested" else f"{status.upper()}: {summary}"
         self.execution_label.setText(detail if len(detail) <= 105 else detail[:102] + "…")
         self._append_log(f"JARVIS [{status.upper()}] > {message}")
+        result = payload.get("exec_result") or payload
+        if reported_success and status == "sources_retrieved" and isinstance(result, dict):
+            output = result.get("output")
+            if isinstance(output, str) and output:
+                self._append_log(output[:8500])
         self._streaming = False
 
     def _append_log(self, line: str) -> None:

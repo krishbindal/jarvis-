@@ -17,6 +17,7 @@ import os
 from typing import Any, Dict, Optional, List
 from utils.logger import get_logger
 from core.privacy import redact
+from core.prompt_evidence import suspicious
 
 logger = get_logger(__name__)
 
@@ -44,13 +45,15 @@ def _get_conn() -> sqlite3.Connection:
 
 def set_preference(key: str, value: str) -> None:
     """Store a user preference in the knowledge table."""
-    if redact(f"{key}={value}") != f"{key}={value}":
+    if key.casefold().startswith("local:"):
+        raise ValueError("Local memories require explicit approval.")
+    if redact(f"{key}={value}") != f"{key}={value}" or suspicious(key + " " + value):
         raise ValueError("Credentials cannot be stored as preferences.")
     conn = _get_conn()
     try:
         conn.execute(
             "INSERT INTO knowledge (key, value, category, updated_at) VALUES (?, ?, 'preference', datetime('now')) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at WHERE knowledge.category='preference'",
             (key.lower(), value)
         )
         conn.commit()
@@ -59,42 +62,12 @@ def set_preference(key: str, value: str) -> None:
         conn.close()
 
 
-def set_personality_handler(target: str) -> Dict[str, Any]:
-    """Action handler for 'set_personality' tool. Target format: 'key:value'"""
-    try:
-        if ":" not in target:
-            return {"success": False, "message": "Invalid personality format. Use 'key:value'"}
-        
-        key, value = target.split(":", 1)
-        key = key.strip().lower()
-        value = value.strip()
-        
-        # Mapping common terms to standardized keys
-        key_map = {
-            "name": "user_name",
-            "hobby": "interests",
-            "pref": "general_pref",
-            "favorite": "favorites"
-        }
-        final_key = key_map.get(key, key)
-        
-        set_preference(final_key, value)
-        return {
-            "success": True, 
-            "status": "success", 
-            "message": f"I've updated my profile for you: {final_key} is now set to {value}.",
-            "output": f"{final_key}:{value}"
-        }
-    except Exception as e:
-        return {"success": False, "message": f"Failed to update personality: {e}"}
-
-
 def get_preference(key: str) -> Optional[str]:
     """Retrieve a user preference from the knowledge table."""
     conn = _get_conn()
     try:
         row = conn.execute(
-            "SELECT value FROM knowledge WHERE key = ?", (key.lower(),)
+            "SELECT value FROM knowledge WHERE category='preference' AND key = ?", (key.lower(),)
         ).fetchone()
         return row[0] if row else None
     finally:
@@ -163,7 +136,7 @@ def run_self_reflection() -> Dict[str, Any]:
 def learn_from_interaction(user_input: str, ai_response: str) -> None:
     """Only learn from direct, single-line preference statements."""
     user_input = user_input.strip()
-    if redact(user_input) != user_input or not user_input.isprintable() or len(user_input) > 256:
+    if suspicious(user_input) or redact(user_input) != user_input or not user_input.isprintable() or len(user_input) > 256:
         return
     input_lower = user_input.lower()
     match = re.fullmatch(r"(?:my name is|call me) ([^\W\d_]+(?:['’-][^\W\d_]+)*)(?:[.!])?", input_lower)

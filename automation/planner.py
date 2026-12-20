@@ -11,7 +11,8 @@ from core.command_spec import file_request
 from core.conversation import is_information_request
 from core.target_reference import TARGET_QUESTIONS, URL_QUESTION, needs_url_clarification, resolve_target_reference
 from core.app_names import BROWSER_APPS, resolve_app
-from core.privacy import redact, sanitized
+from core.privacy import redact
+from core.prompt_evidence import context_fields
 from core.command_control import ProviderStopped, call_provider
 from utils.logger import get_logger
 
@@ -195,8 +196,8 @@ def build_automation_plan(command: str, context: Dict[str, Any] | None = None) -
         return AutomationPlan(goal="", source="privacy", status="withheld",
                               message="Remove credentials before asking for an AI plan.")
     ctx = context or {}
-    ctx_lite = {k: v for k, v in ctx.items() if k in ("current_app", "current_url", "last_action", "task_in_progress")}
-    prompt = json.dumps({"command": command, "context": sanitized(ctx_lite)}, ensure_ascii=False, default=str)
+    ctx_lite = context_fields(ctx, ("current_app", "current_url", "last_action", "task_in_progress"))
+    prompt = json.dumps({"command": command, "context": ctx_lite}, ensure_ascii=False, default=str)
 
     plan = _call_provider(prompt)
     if plan is not None:

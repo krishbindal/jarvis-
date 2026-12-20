@@ -47,6 +47,16 @@ class VoiceCancellationTests(unittest.TestCase):
         self.assertEqual([c["text"] for c in self.commands],
                          ["stop", "cancel", "abort", "stop", "stop everything", "kill task"])
 
+    def test_recognized_local_memory_and_weather_skip_audio_upload(self):
+        phrases = ("remember project is atlas", "list memories", "recall memory project",
+                   "weather in london", "what is my name", "ai status")
+        with patch.object(voice.threading, "Thread") as worker:
+            for phrase in phrases:
+                self.speak(phrase)
+            worker.assert_not_called()
+        self.upload.assert_not_called()
+        self.assertEqual([c["text"] for c in self.commands], list(phrases))
+
     def test_close_single_word_stop_bypasses_cloud_and_interrupts_once(self):
         self.speak({"alternatives": [{"text": "stock", "confidence": 101},
                                     {"text": "stop", "confidence": 99}]})

@@ -31,7 +31,8 @@ class QuickSearchEvidenceTests(unittest.TestCase):
         mock = FakeDDGS(items, error)
         module = ModuleType("duckduckgo_search")
         module.DDGS = lambda: mock
-        with patch.dict(sys.modules, {"duckduckgo_search": module}):
+        with patch.dict(sys.modules, {"duckduckgo_search": module}), patch(
+                "core.action_policy.ActionApprovalManager.request", return_value=True):
             result = system.quick_search(query)
         return result, mock
 

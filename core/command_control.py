@@ -2,7 +2,7 @@
 from concurrent.futures import Future
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
-from threading import BoundedSemaphore, Event, Lock, Thread
+from threading import BoundedSemaphore, Event, Lock, Thread, current_thread
 
 
 _current: ContextVar[Event | None] = ContextVar("jarvis_command_stop", default=None)
@@ -13,6 +13,7 @@ class CommandGate:
         self._lock = Lock()
         self._active: Event | None = None
         self._closed = False
+        self._worker: Thread | None = None
 
     def begin(self) -> Event | None:
         with self._lock:
@@ -20,6 +21,24 @@ class CommandGate:
                 return None
             self._active = Event()
             return self._active
+
+    def start_worker(self, active: Event, worker: Thread) -> bool:
+        """Serialize worker startup with shutdown so a late command cannot escape."""
+        with self._lock:
+            if self._closed or active is not self._active:
+                return False
+            worker.start()
+            self._worker = worker
+            return True
+
+    def wait_for_worker(self, timeout: float) -> bool:
+        """Allow bounded cleanup after cancellation without blocking finish()."""
+        with self._lock:
+            worker = self._worker
+        if worker is None or worker is current_thread():
+            return True
+        worker.join(timeout)
+        return not worker.is_alive()
 
     def interrupt(self) -> None:
         with self._lock:

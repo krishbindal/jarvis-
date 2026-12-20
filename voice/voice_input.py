@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from memory.notes import notes_query
+from core.direct_requests import direct_request
 from utils.logger import get_logger
 from voice.microphone import InputSelection, input_devices, input_settings
 
@@ -35,7 +36,7 @@ except Exception as exc:  # noqa: BLE001
 
 COMMAND_KEYWORDS = [
     "open", "close", "download", "search",
-    "play", "stop", "list", "create", "delete", "jarvis", "send", "kill",
+    "weather", "remember", "play", "stop", "list", "create", "delete", "jarvis", "send", "kill",
     "text", "whatsapp", "message", "write", "start", "type", "click", "press", "launch"
 ]
 
@@ -79,7 +80,7 @@ def _control(text):
 
 def _command_like(text):
     words = text.casefold().split()
-    return len(words) > 2 or any(word.strip(".,!?") in COMMAND_KEYWORDS for word in words)
+    return len(words) > 2 or direct_request(text) is not None or any(word.strip(".,!?") in COMMAND_KEYWORDS for word in words)
 
 
 def _close_alternatives(options, max_gap=1):
@@ -511,7 +512,7 @@ class VoiceListener:
 
         # Never send a locally understood interrupt to a network service.
         eligible = full_audio and (offline_text or len(full_audio) >= 32000)
-        if (_control(offline_text) or notes_query(offline_text) is not None
+        if (_control(offline_text) or notes_query(offline_text) is not None or direct_request(offline_text)
                 or not eligible or not self._cloud_slot.acquire(blocking=False)):
             deliver(offline_text)
             return

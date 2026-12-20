@@ -1,0 +1,510 @@
+{
+  "revision": "61f267e3f32955a2b3826ba431c62c8b08192f9c",
+  "upstream_reviewed_through": "4fec6b53db50bcc7b11b2d8183dc635ab1a226a8",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "scope": "Linux only. Simulated approvals and Windows registration. No Windows OS, cmd.exe, physical microphone, perceptual accuracy, production uptime, or independently verified chat facts. No upstream performance comparison.",
+  "suite": {
+    "successful": true,
+    "tests": 684,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0,
+    "exit": 0,
+    "atexit_reached": true,
+    "command": "python -m scripts.coverage_tests --artifacts artifacts",
+    "fixtures": "Qt offscreen, PortAudio, Vosk small en-us 0.15 and synthetic dialogue WAV fixtures"
+  },
+  "coverage": {
+    "covered_lines": 8582,
+    "num_statements": 11038,
+    "percent_covered": 76.02831196581197,
+    "percent_covered_display": "76",
+    "missing_lines": 2456,
+    "excluded_lines": 3,
+    "percent_statements_covered": 77.74959231744882,
+    "percent_statements_covered_display": "78",
+    "num_branches": 3938,
+    "num_partial_branches": 628,
+    "covered_branches": 2804,
+    "missing_branches": 1134,
+    "percent_branches_covered": 71.203656678517,
+    "percent_branches_covered_display": "71"
+  },
+  "development_checks": "The live and Qt checks ran during implementation. The full suite and package verification ran at the listed revision. The second London lookup ran at 99f3555 before the lifecycle-only fix.",
+  "local_model": {
+    "selection": [
+      {
+        "action": "model_settings",
+        "success": true,
+        "status": "model_inventory",
+        "message": "Mode \u2014 local only. Ollama tag missing-fixture (missing or remote). Local tags \u2014 qwen2.5:1.5b. Generation was not tested.",
+        "installed": false,
+        "count": 1
+      },
+      {
+        "action": "model_settings",
+        "success": true,
+        "status": "model_selected",
+        "message": "Selected qwen2.5:1.5b until JARVIS exits."
+      },
+      {
+        "action": "model_settings",
+        "success": true,
+        "status": "model_inventory",
+        "message": "Mode \u2014 local only. Ollama tag qwen2.5:1.5b (installed). Local tags \u2014 qwen2.5:1.5b. Generation was not tested.",
+        "installed": true,
+        "count": 1
+      }
+    ],
+    "chat_result": "ai_answer_unverified",
+    "trials": [
+      {
+        "agent": {
+          "python": "3.12.14",
+          "configured_local_model": "qwen2.5:1.5b",
+          "groq_configured": false,
+          "local_planner_timeout_seconds": 12,
+          "agent_dispatch_budget_seconds": 15,
+          "passed": 6,
+          "total": 6,
+          "cases": [
+            {
+              "case": "open_url",
+              "passed": true,
+              "first_step": {
+                "tool": "open_url",
+                "input": "https://example.org/guide",
+                "reason": ""
+              },
+              "message": "Opening the guide.",
+              "elapsed_ms": 5665.73
+            },
+            {
+              "case": "launch",
+              "passed": true,
+              "first_step": {
+                "tool": "open_app",
+                "input": "notepad",
+                "reason": ""
+              },
+              "message": "Notepad has been opened.",
+              "elapsed_ms": 2878.62
+            },
+            {
+              "case": "inspect",
+              "passed": true,
+              "first_step": {
+                "tool": "get_active_app",
+                "input": "",
+                "reason": "Read the current foreground application."
+              },
+              "message": "",
+              "elapsed_ms": 0.01
+            },
+            {
+              "case": "copy_shortcut",
+              "passed": true,
+              "first_step": {
+                "tool": "press_key",
+                "input": "Ctrl+C",
+                "reason": "Use the supplied key or chord."
+              },
+              "message": "",
+              "elapsed_ms": 0.3
+            },
+            {
+              "case": "type",
+              "passed": true,
+              "first_step": {
+                "tool": "type_text",
+                "input": "Maple 17",
+                "reason": ""
+              },
+              "message": "Type 'Maple 17' into the focused field.",
+              "elapsed_ms": 4282.79
+            },
+            {
+              "case": "clarify",
+              "passed": true,
+              "first_step": null,
+              "message": "Which application, file or URL should I open?",
+              "elapsed_ms": 0.05
+            }
+          ]
+        },
+        "automation": {
+          "configured_model": "qwen2.5:1.5b",
+          "local_planner_timeout_seconds": 12,
+          "passed": 4,
+          "total": 4,
+          "cases": [
+            {
+              "case": "single_word",
+              "prompt": "Place the exact word Maple into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 5236.0,
+              "passed": true
+            },
+            {
+              "case": "mixed_case_text",
+              "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 2719.18,
+              "passed": true
+            },
+            {
+              "case": "two_steps",
+              "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+              "expected": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "proposed": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 4410.2,
+              "passed": true
+            },
+            {
+              "case": "missing_site",
+              "prompt": "Find the website I had in mind and go there.",
+              "expected": null,
+              "proposed": [],
+              "status": "clarification_required",
+              "source": "Ollama",
+              "message": "Which full HTTP or HTTPS address should I use?",
+              "elapsed_ms": 3925.58,
+              "passed": true
+            }
+          ]
+        }
+      },
+      {
+        "agent": {
+          "python": "3.12.14",
+          "configured_local_model": "qwen2.5:1.5b",
+          "groq_configured": false,
+          "local_planner_timeout_seconds": 12,
+          "agent_dispatch_budget_seconds": 15,
+          "passed": 6,
+          "total": 6,
+          "cases": [
+            {
+              "case": "open_url",
+              "passed": true,
+              "first_step": {
+                "tool": "open_url",
+                "input": "https://example.org/guide",
+                "reason": ""
+              },
+              "message": "Opening the guide.",
+              "elapsed_ms": 6370.01
+            },
+            {
+              "case": "launch",
+              "passed": true,
+              "first_step": {
+                "tool": "open_app",
+                "input": "notepad",
+                "reason": ""
+              },
+              "message": "Opening Notepad.",
+              "elapsed_ms": 2733.4
+            },
+            {
+              "case": "inspect",
+              "passed": true,
+              "first_step": {
+                "tool": "get_active_app",
+                "input": "",
+                "reason": "Read the current foreground application."
+              },
+              "message": "",
+              "elapsed_ms": 0.01
+            },
+            {
+              "case": "copy_shortcut",
+              "passed": true,
+              "first_step": {
+                "tool": "press_key",
+                "input": "Ctrl+C",
+                "reason": "Use the supplied key or chord."
+              },
+              "message": "",
+              "elapsed_ms": 0.39
+            },
+            {
+              "case": "type",
+              "passed": true,
+              "first_step": {
+                "tool": "type_text",
+                "input": "Maple 17",
+                "reason": ""
+              },
+              "message": "Type Maple 17 into the focused field.",
+              "elapsed_ms": 3697.82
+            },
+            {
+              "case": "clarify",
+              "passed": true,
+              "first_step": null,
+              "message": "Which application, file or URL should I open?",
+              "elapsed_ms": 0.06
+            }
+          ]
+        },
+        "automation": {
+          "configured_model": "qwen2.5:1.5b",
+          "local_planner_timeout_seconds": 12,
+          "passed": 4,
+          "total": 4,
+          "cases": [
+            {
+              "case": "single_word",
+              "prompt": "Place the exact word Maple into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Maple"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 6224.87,
+              "passed": true
+            },
+            {
+              "case": "mixed_case_text",
+              "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+              "expected": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "proposed": [
+                [
+                  "type",
+                  "Cedar 17"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 3089.0,
+              "passed": true
+            },
+            {
+              "case": "two_steps",
+              "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+              "expected": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "proposed": [
+                [
+                  "open_app",
+                  "notepad"
+                ],
+                [
+                  "search",
+                  "maple leaves"
+                ]
+              ],
+              "status": "",
+              "source": "Ollama",
+              "message": "",
+              "elapsed_ms": 5395.86,
+              "passed": true
+            },
+            {
+              "case": "missing_site",
+              "prompt": "Find the website I had in mind and go there.",
+              "expected": null,
+              "proposed": [],
+              "status": "clarification_required",
+              "source": "Ollama",
+              "message": "Which full HTTP or HTTPS address should I use?",
+              "elapsed_ms": 3326.71,
+              "passed": true
+            }
+          ]
+        }
+      }
+    ],
+    "reproduce": [
+      "Set JARVIS_MODEL_MODE=local, MODEL_NAME=qwen2.5:1.5b, JARVIS_LOCAL_PLANNER_TIMEOUT=12 with Ollama running",
+      "python -m scripts.evaluate_agent_planner",
+      "python -m scripts.evaluate_automation_plans"
+    ],
+    "scope": "Evaluates proposed plans without desktop actions."
+  },
+  "network": {
+    "weather": {
+      "success": true,
+      "status": "weather_estimate",
+      "sources": [
+        "https://geocoding-api.open-meteo.com/v1/search?name=London&count=10&language=en&format=json&countryCode=GB",
+        "https://api.open-meteo.com/v1/forecast?latitude=51.50853&longitude=-0.12574&current=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m&timezone=UTC&timeformat=unixtime"
+      ],
+      "conditions": {
+        "time": "2026-12-20T09:45+00:00",
+        "temperature": 7.2,
+        "humidity_percent": 91,
+        "wind_speed": 16.6
+      },
+      "message": "London, GB at 2026-12-20T09:45+00:00 \u2014 7.2 \u00b0C, 91% humidity, wind 16.6 km/h. Open-Meteo model estimate. Location via GeoNames. Source https://api.open-meteo.com/v1/forecast?latitude=51.50853&longitude=-0.12574&current=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m&timezone=UTC&timeformat=unixtime"
+    },
+    "search": {
+      "query": "the capital of France",
+      "service": "You.com",
+      "live_result": "One HTTP 200 sample collected via curl. The application subsequently received HTTP 429 and reported rate_limited.",
+      "recorded_payload_replay": {
+        "status": "sources_retrieved",
+        "urls": [
+          "https://en.wikipedia.org/wiki/Paris",
+          "https://www.britannica.com/place/Paris",
+          "https://en.wikipedia.org/wiki/List_of_capitals_of_France"
+        ]
+      },
+      "scope": "Replay through dashboard command worker using the recorded response. No fact verification."
+    }
+  },
+  "qt_memory_and_reminder": {
+    "qt_offscreen": true,
+    "simulated_yes_clicks": 3,
+    "commands": [
+      "memory_saved",
+      "memory_found",
+      "memory_removed",
+      "reminder_saved"
+    ],
+    "due_reminder_occurrences_per_reopened_window": [
+      1,
+      0
+    ]
+  },
+  "package": {
+    "name": "JARVIS-OpenJarvis-Plus.zip",
+    "sha256": "ca77f40a183185238821c4d1d692a346529019e43323c11a5bb0b3ba750bb5a1",
+    "tracked_entries_verified": 139,
+    "extra_entries": [
+      "Read me.txt"
+    ],
+    "command_checks": [
+      "Package command memory_saved",
+      "Package command memory_found",
+      "Package command memory_removed",
+      "Package command reminder_saved",
+      "Package command reminder_cancelled",
+      "Package command file_created",
+      "Package command conversion_options",
+      "Package command diagnostic_report_generated",
+      "Package command calculated",
+      "Document round trip passed",
+      "Page selection passed",
+      "Local file search passed",
+      "Named browser dispatch passed"
+    ],
+    "qt_offscreen_simulated_windows": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 3000.66,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 4591.3,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2891.32,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP WINDOW OBSERVED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 3050.49,
+        "statuses": [
+          "app_window_observed"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ],
+    "method": "Extracted archive over a prior install fixture. Exercised modules with a diagnostic main wrapper, simulated missing microphone and mocked app registration. First probe sampled RUNNING when the worker emitted its event. Waiting for Qt to render the result then exposed a still-running command worker on close. Added a bounded join and retested the release with the rendered label check."
+  }
+}
