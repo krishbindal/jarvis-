@@ -12,10 +12,11 @@ import psutil
 from scripts.windows_test_kit import confirm
 
 
-def evaluate(output, minutes):
+def evaluate(output, minutes, *, choose=False):
     os.environ["JARVIS_ALLOW_CLOUD_STT"] = "0"
     import config
     from scripts.evaluate_microphone import probe
+    from scripts.mic_check import choose_input, input_label
     from utils.events import EventBus
     from voice.voice_input import VoiceListener, sd
 
@@ -33,16 +34,18 @@ def evaluate(output, minutes):
             super()._callback(indata, frames, time_info, status)
 
     report = {"os": platform.system(), "release": platform.release(), "minutes_requested": minutes,
-              "mode": "idle microphone, wake and cloud transcription disabled", "samples": [], **probe(sd)}
+              "mode": "idle microphone, wake and cloud transcription disabled", "samples": [], "status": "incomplete"}
     listener = None
     with output.open("x", encoding="utf-8") as stream:
         try:
+            selected = choose_input(sd) if choose else None
+            report.update(probe(sd, selected))
             if report["status"] != "input_supported":
                 return 2
             if config.ALLOW_CLOUD_STT:
                 report["status"] = "cloud_enabled"
                 return 2
-            print("The default microphone stays open. No audio files, transcription or tool execution.")
+            print(f"Using {input_label(selected)}. No audio files, transcription or tool execution.")
             if not confirm(f"Start a {minutes}-minute microphone test?"):
                 report["status"] = "declined"
                 return 2
@@ -52,7 +55,10 @@ def evaluate(output, minutes):
             bus.subscribe("voice_state", lambda state: ready.set() if state["available"] else None)
             listener = MeteredListener(bus)
             listener._oww_model = None
-            listener.start()
+            if selected is None:
+                listener.start()
+            else:
+                listener.start(selection=selected)
             if not ready.wait(8):
                 report["status"] = "stream_unavailable"
                 return 2
@@ -91,7 +97,7 @@ def evaluate(output, minutes):
                               threads_joined=all(not t or not t.is_alive() for t in
                                                  (listener._thread, listener._audio_worker)))
             report["passed"] = (report["status"] == "measured" and report["threads_joined"]
-                                and report["samples"][-1]["frames"] >= minutes * 60 * 16000 * 0.95
+                                and 0.95 <= report["samples"][-1]["frames"] / (minutes * 60 * 16000) <= 1.05
                                 and not report["queue_drops"] and not report["input_overflows"]
                                 and report["max_callback_gap_s"] <= 2)
             json.dump(report, stream, indent=2)
@@ -102,6 +108,7 @@ def evaluate(output, minutes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--choose-input", action="store_true", help="Pick a local input before checking it.")
     parser.add_argument("--minutes", default=30, type=int, choices=range(1, 1441), metavar="1-1440")
     args = parser.parse_args()
-    raise SystemExit(evaluate(args.output, args.minutes))
+    raise SystemExit(evaluate(args.output, args.minutes, choose=args.choose_input))

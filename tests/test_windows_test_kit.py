@@ -82,7 +82,7 @@ class TestHardwareKit(unittest.TestCase):
         import config
         from voice import voice_input
         from types import SimpleNamespace
-        for seconds, passed in ((60, True), (30, False)):
+        for seconds, passed in ((60, True), (30, False), (70, False)):
             ticks = iter([0, 0, 60])
             listeners = []
 

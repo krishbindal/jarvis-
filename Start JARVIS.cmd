@@ -12,7 +12,9 @@ for /d %%D in ("%LOCALAPPDATA%\JarvisTest\*-*-*") do (
 )
 if not defined JARVIS_FOUND goto missing
 :launch
-"%JARVIS_FOUND%\env\Scripts\python.exe" -I -X utf8 "%~dp0scripts\windows_test_kit.py" installed "%~dp0Results"
+set "JARVIS_MODE=installed"
+if defined JARVIS_KIT_TEST set "JARVIS_MODE=installed-tests"
+"%JARVIS_FOUND%\env\Scripts\python.exe" -I -X utf8 "%~dp0scripts\windows_test_kit.py" "%JARVIS_MODE%" "%~dp0Results"
 if errorlevel 1 goto failed
 goto finish
 :multiple

@@ -17,7 +17,7 @@ MODEL = "vosk-model-small-en-us-0.15"
 MODEL_DIGEST = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
 PACKAGES = ("automation", "brain", "core", "executor", "hardware", "memory",
             "skills", "triggers", "ui", "utils", "voice")
-TOOLS = ("windows_test_kit", "evaluate_microphone", "evaluate_microphone_stability", "diagnose_voice")
+TOOLS = ("windows_test_kit", "mic_check", "evaluate_microphone", "evaluate_microphone_stability", "diagnose_voice")
 
 
 def sources(root):
@@ -66,9 +66,9 @@ def safe_env(app):
     return env
 
 
-def run(app, *args):
+def run(app, *args, source=None):
     return subprocess.run([sys.executable, "-s", "-X", "utf8", *args],
-                          cwd=app, env=safe_env(app), check=False).returncode
+                          cwd=source or app, env=safe_env(app), check=False).returncode
 
 
 def confirm(question):
@@ -219,23 +219,36 @@ def install():
     os.startfile(str(folder))
 
 
-def check_mic(app, report, rounds):
+def check_mic(app, report, rounds, *, signal=False):
     args = ["--rounds", str(rounds)] if rounds else ["--check-only"]
-    code = run(app, "-m", "scripts.evaluate_microphone", *args, str(report))
+    if signal:
+        args = ["--signal"]
+    code = run(app, "-m", "scripts.evaluate_microphone", "--choose-input", *args, str(report),
+               source=Path(__file__).resolve().parents[1])
     if not report.is_file() or not report.stat().st_size:
         print("The listener could not start. Check the error above.")
         return
     result = json.loads(report.read_text(encoding="utf-8"))
-    if result["status"] == "declined":
-        print("Microphone test cancelled. No phrases were measured.")
+    if result["status"] in ("declined", "interrupted"):
+        print("Microphone test cancelled. Start again to complete the test.")
     elif result["status"] == "measured":
         counts = result["totals"]
         print(f'Exact trials {counts["exact"]}/{counts["trials"]}. '
               f'Queue drops {result["queue_drops"]}. Input overflows {result["input_overflow_events"]}.')
     elif result["status"] == "input_supported":
-        print("Default input supports 16 kHz mono. Try the quick test next.")
+        print("Input supports 16 kHz mono. Choose 8 to check levels before testing speech.")
+    elif result["status"].startswith("signal_"):
+        print(f'Peak {result["peak_percent"]}% | frames {result["frames"]} | '
+              f'queue drops {result["queue_drops"]} | overflows {result["input_overflow_events"]}')
+        print({
+            "signal_silent": "No signal. Unmute the microphone or try a different input.",
+            "signal_low": "Very low level. Speak closer or raise the Windows input volume.",
+            "signal_clipping": "Input is clipping. Reduce the Windows input volume.",
+            "signal_incomplete": "Unexpected audio frame count or dropped audio. Close other audio apps or try the WASAPI input.",
+            "signal_detected": "Audio detected. Try option 2 on the same input to check speech recognition.",
+        }[result["status"]])
     elif result["status"] in ("stream_unavailable", "input_unavailable", "stream_lost", "backend_unavailable"):
-        print("Check Windows microphone privacy, the default input and other apps using the microphone.")
+        print("Check Windows microphone privacy, the selected input and other apps using the microphone.")
     print("Report", report, "(exit code", str(code) + ")")
 
 
@@ -243,9 +256,9 @@ def menu(app, results):
     results.mkdir(exist_ok=True)
     print("Close JARVIS first. The tests never dispatch commands or save recordings.")
     while True:
-        print("\n1  Check default microphone (no capture)\n2  Quick test, 6 phrases\n"
+        print("\n1  Check microphone format (no capture)\n2  Quick test, 6 phrases\n"
               "3  Quiet room, 30 phrases\n4  Background noise, 30 phrases\n"
-              "5  Play local speaker test\n6  Open results folder\n7  30-minute idle microphone stability test\n0  Exit")
+              "5  Play local speaker test\n6  Open results folder\n7  30-minute idle microphone stability test\n8  Check input levels for 5 seconds\n0  Exit")
         choice = input("Select a number > ").strip()
         if choice == "0":
             return
@@ -254,21 +267,22 @@ def menu(app, results):
             continue
         if choice == "7":
             report = results / f"stability-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
-            run(app, "-m", "scripts.evaluate_microphone_stability", str(report))
+            run(app, "-m", "scripts.evaluate_microphone_stability", "--choose-input", str(report),
+                source=Path(__file__).resolve().parents[1])
             continue
-        labels = {"1": "device", "2": "quick", "3": "quiet", "4": "noise", "5": "speaker"}
+        labels = {"1": "device", "2": "quick", "3": "quiet", "4": "noise", "5": "speaker", "8": "signal"}
         if choice not in labels:
             continue
         report = results / f"{labels[choice]}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
         if choice == "5":
-            code = run(app, "-m", "scripts.diagnose_voice")
+            code = run(app, "-m", "scripts.diagnose_voice", source=Path(__file__).resolve().parents[1])
             heard = confirm("Did you hear the full sentence clearly?")
             with report.open("x", encoding="utf-8") as stream:
                 json.dump({"os": platform.system(), "release": platform.release(),
                            "playback_exit": code, "user_confirmed_audible": heard}, stream, indent=2)
             print("Report", report)
         else:
-            check_mic(app, report, {"1": 0, "2": 1, "3": 5, "4": 5}[choice])
+            check_mic(app, report, {"1": 0, "2": 1, "3": 5, "4": 5, "8": 0}[choice], signal=choice == "8")
 
 
 def main():
@@ -279,13 +293,16 @@ def main():
         install()
         return
     app = Path(__file__).resolve().parents[1]
-    if mode == "installed":
+    if mode in {"installed", "installed-tests"}:
         base = Path(sys.prefix).resolve().parent
         expected = (Path(os.environ["LOCALAPPDATA"]) / "JarvisTest").resolve()
         if sys.prefix == sys.base_prefix or base.parent != expected:
             raise SystemExit("Unable to verify the JARVIS installation folder.")
         if not (app / "main.py").is_file() or not (app / "ui/styles.qss").is_file():
             raise SystemExit("Extract the entire JARVIS update folder before starting.")
+        if mode == "installed-tests":
+            menu(base / "app", Path(sys.argv[2]))
+            return
         # Use updated code and assets with the existing local model and working data.
         raise SystemExit(launch_dashboard(base / "app", Path(sys.argv[2]), source=app))
     if mode == "app":

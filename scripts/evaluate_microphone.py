@@ -1,4 +1,4 @@
-"""Supervised offline TALK test using the actual default input, without tool dispatch."""
+"""Supervised offline TALK test using the selected input, without tool dispatch."""
 import argparse
 from collections import Counter
 import json
@@ -8,6 +8,7 @@ import platform
 from threading import Event
 
 from scripts.windows_test_kit import confirm
+from scripts.mic_check import choose_input, input_label, measure_signal
 
 # Prompt, expected command, expected interruption of speech
 CASES = (("stop", "stop", True), ("open calculator", "open calculator", False),
@@ -15,7 +16,8 @@ CASES = (("stop", "stop", True), ("open calculator", "open calculator", False),
          ("quiet", None, True), ("search for weather", "search for weather", False))
 
 
-def probe(sd):
+def probe(sd, selected=None):
+    from voice.microphone import input_settings
     if sd is None:
         return {"status": "backend_unavailable"}
     report = {"status": "input_unavailable"}
@@ -23,7 +25,9 @@ def probe(sd):
         devices = sd.query_devices()
         report["inputs"] = sum(device["max_input_channels"] > 0 for device in devices)
         if report["inputs"]:
-            sd.check_input_settings(samplerate=16000, channels=1, dtype="int16")
+            if selected is not None:
+                report["input_index"] = selected.index
+            sd.check_input_settings(**input_settings(sd, selected))
             report["status"] = "input_supported"
     except Exception as exc:
         report["error_type"] = type(exc).__name__
@@ -39,7 +43,7 @@ def score(case, commands, interrupts, completions):
             "duplicate": int(max(len(commands), completions, interrupts) > 1)}
 
 
-def capture(report, rounds):
+def capture(report, rounds, selected=None):
     import config
     from utils.events import EventBus
     from voice.voice_input import VoiceListener
@@ -68,10 +72,13 @@ def capture(report, rounds):
     rows = report["cases"] = {phrase: Counter() for phrase, _, _ in CASES}
     report["status"] = "incomplete"
     try:
-        if not confirm("Open the default microphone until the test ends?"):
+        if not confirm(f"Open {input_label(selected)} until the test ends?"):
             report["status"] = "declined"
             return
-        listener.start()
+        if selected is None:
+            listener.start()
+        else:
+            listener.start(selection=selected)
         if not ready.wait(8):
             report["status"] = "stream_unavailable"
             return
@@ -112,23 +119,33 @@ def capture(report, rounds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New JSON file. Existing files are preserved.")
-    parser.add_argument("--check-only", action="store_true", help="Check input support without opening the microphone.")
+    parser.add_argument("--choose-input", action="store_true", help="Pick a local input before checking it.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--signal", action="store_true", help="Check input levels without speech recognition.")
+    modes.add_argument("--check-only", action="store_true", help="Check input support without opening the microphone.")
     parser.add_argument("--rounds", type=int, default=5, choices=range(1, 101), metavar="1-100")
     args = parser.parse_args()
     os.environ["JARVIS_ALLOW_CLOUD_STT"] = "0"
     from voice.voice_input import sd
 
     report = {"os": platform.system(), "release": platform.release(), "python": platform.python_version(),
-              "check_only": args.check_only, **probe(sd)}
+              "check_only": args.check_only, "signal_only": args.signal}
     with args.output.open("x", encoding="utf-8") as stream:
-        if report["status"] == "input_supported" and not args.check_only:
-            try:
-                capture(report, args.rounds)
-            except (KeyboardInterrupt, EOFError):
-                report["status"] = "interrupted"
+        try:
+            selected = choose_input(sd) if args.choose_input else None
+            report.update(probe(sd, selected))
+            if report["status"] == "input_supported" and not args.check_only:
+                if args.signal:
+                    measure_signal(sd, report, selected)
+                else:
+                    capture(report, args.rounds, selected)
+        except (KeyboardInterrupt, EOFError):
+            report["status"] = "interrupted"
         json.dump(report, stream, indent=2)
         stream.write("\n")
     print(report["status"])
+    if args.signal:
+        return 0 if report["status"] == "signal_detected" else 2
     if args.check_only:
         return 0 if report["status"] == "input_supported" else 2
     if report["status"] != "measured":
