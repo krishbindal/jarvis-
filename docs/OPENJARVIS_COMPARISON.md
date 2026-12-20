@@ -28,6 +28,10 @@ See [commands and data handling](../README.md#new-dashboard-commands), [source a
 
 OpenJarvis still offers broader connector support, skill permissions, research workflows, scheduling and model infrastructure. The next implementation priority is per-skill capability declarations backed by enforcement and denial tests. Account connectors require separate scopes, token storage, revocation and live integration checks. Enabling unrestricted generated skills, background automation or external telemetry would change the desktop application's trust model.
 
+### Measured results for this pass
+
+The [validation record for 61f267e](evaluations/openjarvis-plus-61f267e.json) includes 684 passing tests, no skips and 76.03% combined line and branch coverage on Linux. Both Qwen 2.5 1.5B trials passed 6/6 agent and 4/4 automation plan cases. The tests check proposed steps. The live London weather request returned an estimate. You.com returned a sample and subsequently rate-limited the application. Replaying the recorded response produced three linked snippets. Two simulated Windows registration cases in offscreen Qt exited without tracked command, voice, startup or TTS workers after the shutdown fix.
+
 ## What changed after the baseline
 
 - Adapted the [calculator](../executor/calculator.py), [PDF page parser](../executor/pdf_text_worker.py), [credential patterns](../core/privacy.py) and [sensitive filename checks](../core/file_policy.py) under the [upstream license and notices](../third_party/openjarvis/README.md).
