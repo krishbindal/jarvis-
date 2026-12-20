@@ -28,20 +28,29 @@ required. It creates a new folder under `%LOCALAPPDATA%\JarvisTest` and a
 **JARVIS Hardware Test** folder on the Windows Desktop. Existing folders stay intact.
 No administrator access, startup task or API key is needed.
 
-Close the full assistant before testing. In **Start tests.cmd**, choose **1** to
-check the default input, **2** for six prompted phrases and **5** to check speaker
-playback. For a full session use **3** in quiet surroundings and **4** with
+Close the full assistant before testing. Use **Test microphone.cmd** in the
+extracted update folder to run the new tests with your existing installation.
+Fresh installs can also use **Start tests.cmd**. Select an input number or
+type **D** for the system default. Choose **1** for a format check, **8** for
+five seconds of signal levels, **2** for six prompted phrases and **5** to
+check speaker playback. Choose the same microphone for each check.
+For option **8**, type **yes** when asked and speak normally after the cue.
+A detected signal can be background sound. Only the prompted trials score
+recognition. Empty confirmation cancels capture. No decline counts as a trial. For a full session use **3** in quiet surroundings and **4** with
 background noise. Type YES for capture, then press Enter before each phrase
 and wait for the cue. The microphone stays open until that session ends.
 Option **7** monitors idle input for 30 minutes with wake detection disabled.
-It requires at least 95% of nominal frames, no gap over two seconds, no queue
+It requires 95–105% of nominal frames, no gap over two seconds, no queue
 drops or reported input overflows, and clean shutdown. It does not score speech.
 Use **6** to open the timestamped JSON reports. The tests have no tool dispatcher
 and save no recordings. Review reports before sharing. If input fails, enable
 microphone access for desktop apps and select your default devices in Windows Sound settings.
 
 **Open JARVIS.cmd** launches the real app separately. Use TALK for voice input.
-If the input stream fails, check microphone privacy and the default input,
+Use **Change mic** to release a working input before choosing another one.
+If the input stops sending frames for over two seconds, JARVIS disables TALK,
+discards the pending capture and offers a retry. Silent frames still count
+as input. If the input stream fails, check microphone privacy and the default input,
 then pick your microphone from the list and select **Retry mic**. Try the
 Windows WASAPI entry for your own microphone if the system default fails.
 The list includes alternative drivers for the same hardware. JARVIS opens only

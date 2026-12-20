@@ -14,6 +14,7 @@ from typing import Callable, Optional
 
 from memory.notes import notes_query
 from utils.logger import get_logger
+from voice.microphone import InputSelection, input_devices, input_settings
 
 logger = get_logger(__name__)
 
@@ -116,16 +117,7 @@ def _offline_result(result, *, answering=False):
 
 
 def _input_devices():
-    """Enumerate inputs for local selection without opening any of them."""
-    try:
-        hosts = sd.query_hostapis()
-        return {
-            index: (device["name"], hosts[device["hostapi"]]["name"])
-            for index, device in enumerate(sd.query_devices())
-            if device["max_input_channels"] > 0
-        }
-    except Exception:
-        return {}
+    return input_devices(sd)
 
 
 def _audio_error_code(exc):
@@ -154,6 +146,8 @@ class VoiceListener:
         self._cloud_slot = threading.BoundedSemaphore(1)
         self._mic_status = "idle"
         self._mic_error = None
+        self._last_callback = 0.0
+        self._stalled = False
         self._input_devices = {}
         self._input_device = None
         self._oww_model = None
@@ -180,6 +174,7 @@ class VoiceListener:
             self._event_bus.subscribe("jarvis_wake", self._on_jarvis_wake)
             self._event_bus.subscribe("overlay_state", self._on_overlay_state)
             self._event_bus.subscribe("system_shutdown", self.stop)
+            self._event_bus.subscribe("voice_change_input", self._change_input)
             self._event_bus.subscribe("voice_retry", self._retry_microphone)
             self._event_bus.subscribe("interrupt_autonomy", self._cancel_capture)
         
@@ -241,10 +236,15 @@ class VoiceListener:
                 "model": "Voice unavailable • check the Vosk model",
                 "device": ("Microphone unavailable • check input and privacy settings" if sd is not None
                            else "Microphone unavailable • audio backend missing"),
+                "switching": "Releasing microphone…",
                 "stopped": "Mic off",
             }.get(self._mic_status, "Mic active • " + ("wake word or TALK" if self._oww_model else "TALK only"))
             if self._mic_status == "device" and self._mic_error is not None:
                 label = f"Mic unavailable (PortAudio {self._mic_error}) • choose input"
+            if self._mic_status == "device" and self._stalled:
+                label = "Mic stopped sending audio • choose input or retry"
+            if ready and self._input_device is not None:
+                label += f" • input {self._input_device}"
             if self._listening_for_command:
                 label = "Listening • " + ("cloud enabled" if config.ALLOW_CLOUD_STT and config.GROQ_API_KEY else "local only")
             if self._upload_active:
@@ -253,6 +253,7 @@ class VoiceListener:
             self._event_bus.emit("voice_state", {
                 "label": label, "available": ready and not self._listening_for_command,
                 "revision": self._state_revision, "notice": notice,
+                "can_change": ready and not self._listening_for_command and not self._upload_active,
                 "retry": self._mic_status == "device" and sd is not None and not self._closed,
                 "inputs": self._input_devices.copy() if self._mic_status == "device" else {},
             })
@@ -378,6 +379,8 @@ class VoiceListener:
 
     def _callback(self, indata, frames, time_info, status):
         """Queue a short audio frame; ML and event handlers run on a worker."""
+        if frames > 0:
+            self._last_callback = time.monotonic()
         if status and getattr(status, "input_overflow", False):
             self._input_overflows += 1
         try:
@@ -560,40 +563,57 @@ class VoiceListener:
     def _run(self):
         logger.info("[VOICE] Starting background hybrid voice listener.")
         try:
-            settings = {}
+            selected = None
             if self._input_device is not None:
-                selected = self._input_devices[self._input_device]
-                if _input_devices().get(self._input_device) != selected:
-                    raise RuntimeError("Input changed. Select the device again.")
-                settings["device"] = self._input_device
-                if selected[1] == "Windows WASAPI":
-                    # Request shared-mode conversion for e.g. a 48 kHz Windows mixer.
-                    settings["extra_settings"] = sd.WasapiSettings(auto_convert=True)
+                selected = InputSelection(self._input_device, *self._input_devices[self._input_device])
+            settings = input_settings(sd, selected, devices=_input_devices() if selected else None)
+            if self._closed:
+                return
             with sd.RawInputStream(
-                samplerate=16000,
-                dtype='int16',
-                channels=1,
-                blocksize=1280, # Match OpenWakeWord's preference
+                blocksize=1280,  # Match OpenWakeWord's preference
                 callback=self._callback,
                 **settings,
             ) as stream:
                 with self._buffer_lock:
                     if not self._running:
                         return
+                    self._last_callback = time.monotonic()
                     self._mic_status = "ready"
                     self._publish_state()
                 while self._running and stream.active:
                     sd.sleep(100)
+                    # Some drivers leave stream.active true after the device stalls.
+                    if self._running and time.monotonic() - self._last_callback > 2.0:
+                        self._stalled = True
+                        break
         except Exception as exc:
             self._mic_error = _audio_error_code(exc)
             logger.error("[VOICE] Microphone failed (%s, code=%s)", type(exc).__name__, self._mic_error)
         finally:
+            # Invalidate queued audio before enumerating devices, which can be slow.
+            with self._buffer_lock:
+                self._running = False
+                if not self._closed:
+                    self._mic_status = "switching"
+                    self._cancel_capture()
             inputs = _input_devices() if not self._closed else {}
+            # Avoid offering Retry while the previous audio queue is still draining.
+            if self._audio_worker and self._audio_worker.is_alive():
+                self._audio_worker.join(timeout=0.5)
             with self._buffer_lock:
                 self._input_devices = inputs
-                self._running = False
                 self._mic_status = "stopped" if self._closed else "device"
-                self._cancel_capture()
+                self._publish_state()
+
+    def _change_input(self):
+        """Release the live stream off the UI thread. Retry opens the new input."""
+        with self._buffer_lock:
+            if (self._closed or not self._running or self._mic_status != "ready"
+                    or self._listening_for_command or self._upload_active):
+                return
+            self._mic_status = "switching"
+            self._running = False
+            self._cancel_capture()
 
     def _retry_microphone(self, device=None):
         """Only open the requested input after an explicit retry and worker shutdown."""
@@ -604,16 +624,20 @@ class VoiceListener:
                 return
             if device is not None and (type(device) is not int or device not in self._input_devices):
                 return
-            self._input_device = device
-            self.start()
+            selected = InputSelection(device, *self._input_devices[device]) if device is not None else None
+            self.start(selection=selected)
 
-    def start(self):
+    def start(self, *, selection=None):
         if self._running:
             return
         if self.model is None or self.rec is None or sd is None:
             self._mic_status = "model" if self.model is None or self.rec is None else "device"
             self._publish_state()
             return
+        self._input_device = None if selection is None else selection.index
+        if selection is not None:
+            self._input_devices = {selection.index: (selection.name, selection.host)}
+        self._stalled = False
         self._closed = False
         self._running = True
         self._mic_error = None

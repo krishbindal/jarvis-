@@ -12,7 +12,7 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 | Installed apps | `open Instagram`, `open Notepad` | Windows checks for the installed app, system utility or matching shortcut. Inspect the app ID or shortcut when prompted. Look for **APP WINDOW OBSERVED** or **APP LAUNCH REQUESTED**. Check the content yourself. An installed web app may still run inside a browser runtime. |
 | Browser selection | `open GitHub in Chrome`, `open https://example.org/Guide in Firefox` | Check the Windows executable and destination in the approval. A failed named launch stops the sequence. A website request without browser selection or context uses the default handler. |
 | Keyboard and pointer | `Type "Maple 17"`, `Press Ctrl+S`, `Click the Save button` | Use a disposable document. Confirm the target window and refocus it. Keyboard delivery cannot establish whether the document was saved. Exact Windows control invocation requires a unique accessible control. |
-| Voice | **TALK**, **Retry mic**, **Stop** | Local Vosk recognition and speech playback with optional cloud services. The test kit uses manual activation. Hardware accuracy varies by input device, language and noise. |
+| Voice | **TALK**, **Change mic**, **Retry mic**, **Stop** | Local Vosk recognition and speech playback with optional cloud services. The test kit uses manual activation. Hardware accuracy varies by input device, language and noise. |
 | Chat and planning | `Explain recursion` then `Give me an example` | Requires a model. The test kit uses local Ollama. Source installs can use Groq or Gemini. AI answers are labeled as unverified. Task plans have step limits and duplicate checks. |
 | Recall and notes | `What did I just ask?`, `Search my notes for maple` | Recent history lives in local SQLite. Explicit note search covers a configured folder of TXT and Markdown files. Semantic matching needs a local embedding model. Filtering can miss secrets. |
 | Research | `Summarize this page https://example.org` | Page reading needs browser dependencies and consent. Encyclopedia lookup can return linked excerpts. Retrieved text and headings alone cannot verify each claim. |
@@ -20,6 +20,20 @@ Use the new **Start JARVIS.cmd** in the extracted update directory if you alread
 | Reminders | `remind me in 5 minutes to check the build` | Runs while the app stays open. Closing cancels these timers. The stored-job backend has no dashboard editor for recurring jobs. |
 | Optional integrations | n8n workflows, MCP tools, screen analysis, clipboard, camera | Each requires its own setup or opt-in. Review the actual destination and payload. The Windows kit intentionally clears many credentials and sharing flags. |
 | Optional background help | Proactive notifications and routine suggestions | Disabled by default. Screen-based proposals can appear as suggestions only. The app-change observer no longer stores raw commands or window titles, or counts an unchanged desktop repeatedly. Existing databases remain unchanged. |
+
+## Check a microphone on Windows
+
+Close the dashboard. Run **Test microphone.cmd** from the extracted update folder. Start with **8** and select an input number. Windows can list the same hardware under several drivers. Try the Windows WASAPI entry. Type **yes** when prompted, then speak at the cue. If the level check succeeds, try **2** on the same input for six prompted phrases. A format check alone cannot establish that the microphone receives sound.
+
+| Result | Next step |
+| --- | --- |
+| `signal_silent` or `signal_low` | Check mute, input selection and Windows input volume. |
+| `signal_clipping` | Lower the input volume or move the microphone farther away. |
+| `signal_incomplete` | Check the driver or try another entry. Frame totals outside 95–105% of the expected count, drops or overflows invalidate the reading. |
+| `signal_detected` | Some audio arrived. Background sound can also trigger this result. Run the prompted test. |
+| `declined` or `interrupted` | The test stopped before completion. No accuracy score is available. |
+
+The [microphone validation report](evaluations/microphone-fd2d4a7.json) uses synthetic input on Linux. The short level check flags digital silence, an RMS level below roughly −50 dBFS, and at least 1% of samples at full scale. These thresholds are troubleshooting aids. Reports contain counts and levels. No captured audio, device names or transcripts are saved by the microphone tests. The full assistant has separate conversation history and sharing settings.
 
 ## What changed after the OpenJarvis comparison
 

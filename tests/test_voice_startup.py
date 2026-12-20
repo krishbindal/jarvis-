@@ -156,6 +156,35 @@ class VoiceDashboardTests(unittest.TestCase):
             self.assertEqual(audio.RawInputStream.call_count, 2)
             self.listener.stop()
 
+    def test_change_mic_releases_active_stream_before_user_selects_another(self):
+        with patch.object(voice, "sd") as audio:
+            audio.query_hostapis.return_value = [{"name": "Windows WASAPI"}]
+            audio.query_devices.return_value = [{"name": "Headset", "max_input_channels": 1, "hostapi": 0}]
+            self.listener.model = Mock()
+            ready = threading.Event()
+            audio.sleep.side_effect = lambda ms: (ready.set(), time.sleep(.01))
+            self.listener.start()
+            self.assertTrue(ready.wait(2))
+            self.app.processEvents()
+            self.assertTrue(self.window.change_mic.isVisible())
+            self.window.change_mic.click()
+            self.listener._thread.join(timeout=2)
+            self.app.processEvents()
+            self.assertFalse(self.listener._thread.is_alive())
+            self.assertFalse(self.listener._audio_worker.is_alive())
+            self.assertFalse(self.window.talk_button.isEnabled())
+            self.assertTrue(self.window.retry_mic.isVisible())
+            audio.RawInputStream.assert_called_once()
+            audio.RawInputStream.return_value.__exit__.assert_called_once()
+            ready.clear()
+            self.window.mic_input.setCurrentIndex(1)
+            self.window.retry_mic.click()
+            self.assertTrue(ready.wait(2))
+            self.app.processEvents()
+            self.assertIn("input 0", self.window.voice_label.text())
+            self.assertEqual(audio.RawInputStream.call_args.kwargs["device"], 0)
+            self.listener.stop()
+
     def test_device_change_requires_new_selection(self):
         with patch.object(voice, "sd") as audio:
             self.listener._input_devices = {1: ("Original", "Windows WASAPI")}
