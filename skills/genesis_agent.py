@@ -9,6 +9,8 @@ from core.privacy import redact
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "genesis"
 SKILL_DESCRIPTION = "Draft a skill proposal for human review (not automatically installed)"
 SKILL_PATTERNS = [
@@ -25,6 +27,7 @@ Use a lowercase snake_case SKILL_NAME. This code will not run automatically.
 """
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     if type(target) is not str or not target.strip() or len(target) > 4096:
         return {"success": False, "status": "invalid_request", "message": "Supply a short skill request."}

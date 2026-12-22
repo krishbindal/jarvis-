@@ -26,6 +26,11 @@ Enter one command at a time. Use **Show Details** to inspect the exact text befo
 | --- | --- |
 | `AI status` | The selected Ollama tag and up to 12 installed local tags. A tag listing does not test inference. |
 | `Use local model qwen2.5:1.5b` | In local mode, confirm an installed tag from AI status. The selection lasts until exit. No automatic download or provider change. |
+| `Skill permissions` | Review the 12 registered skills and their capabilities. Use `Disable skill music` or `Enable skill music` to change session access after confirmation. |
+| `Research solar energy` | Approve sending the topic to Wikipedia, Crossref and OpenAlex. Compare excerpts and publication links. |
+| `Verify DOI 10.1038/s41467-023-41971-7` | Compare the exact DOI, title and year in Crossref and OpenAlex. Review partial results or disagreements. |
+| `Use reasoning model TAG` | In local mode, substitute an installed tag from AI status. `Clear reasoning model` restores single-model chat. |
+| `Save reminder every 30 minutes to stretch` | Confirm a repeating dashboard message. Use `Pause saved reminder 1`, `Resume saved reminder 1` or `Cancel saved reminder 1` with its ID. |
 | `Remember project: Atlas` | Confirm a new local entry. Repeat with a different value to review the previous and proposed values. |
 | `List memories`, `Recall memory project`, `Forget memory project` | List keys, read a value or confirm deletion of that exact entry. |
 | `Show my preferences`, `Recall preference user_name`, `Forget preference user_name` | Inspect or remove a learned preference, such as a name learned from “Call me Robin”. |
@@ -33,11 +38,26 @@ Enter one command at a time. Use **Show Details** to inspect the exact text befo
 | `Weather in London, GB` | Approve an Open-Meteo lookup for a city and two-letter country code. Results show an estimate, UTC timestamp, metric units and a source link. |
 | `What is the capital of France?` | Review the provider and query. Quick search displays up to three linked snippets. Check the original pages before trusting an answer. |
 
-Explicit local memory, saved reminders, model settings and current weather commands bypass conversation history and model planning. Their results appear on screen. Recognized offline requests bypass cloud transcription. Misheard audio may still leave the computer when cloud recognition is enabled. Use text for private entries. SQLite data is unencrypted. Local memories stay separate from learned preferences, which can be included in model context. Removing a value leaves earlier conversations and backups intact.
+Standalone research, DOI, skill settings, local memory, saved reminders, model settings and current weather commands bypass conversation history and model planning. Their results appear on screen. Recognized offline requests bypass cloud transcription. Misheard audio may still leave the computer when cloud recognition is enabled. Use text for private entries. SQLite data is unencrypted. Local memories stay separate from learned preferences, which can be included in model context. Removing a value leaves earlier conversations and backups intact.
 
-Saved reminders support 1 second to 7 days, up to 32 pending. They appear in the visible dashboard when due or after reopening. They never execute commands or speak. A crash after a reminder is claimed but before rendering could lose the alert. Ordinary spoken timers still end on exit.
+Saved reminders support one-time delays of 1 second to 7 days, repeating intervals of 1 minute to 7 days and up to 32 pending entries. Missed intervals produce one alert on return. Resume waits one full interval. Days mean 24 hours, so wall-clock time can shift at daylight saving changes. They appear in the visible dashboard when due or after reopening. They never execute commands or speak. A crash after a reminder is claimed but before rendering could lose the alert. Ordinary spoken timers still end on exit.
 
 Weather uses [Open-Meteo](https://open-meteo.com/) with [GeoNames](https://www.geonames.org/) location data. The service receives the city and matching coordinates after approval. Review [usage terms](https://open-meteo.com/en/terms) before commercial deployment. Ambiguous locations and stale responses return no estimate. Quick search uses DuckDuckGo where its Python package is installed, otherwise the keyless You.com endpoint. Providers can rate-limit requests. Quick search can enter ordinary conversation history. Browser tools and research skills have separate permission paths.
+
+### Skill and model settings
+
+JARVIS imports registered built-ins only. A Python file dropped into `skills/` no longer becomes a plugin. Each [skill declaration](core/skill_policy.py) covers its whole entry point, including alternate modes. Blocking any required capability blocks that skill. Confirmation dialogs and other opt-ins still apply. To restrict future sessions, set either or both variables before launching, or use the source installation's `.env`. The Windows kit accepts these two settings from the process environment.
+
+```ini
+JARVIS_BLOCK_SKILLS=music,automation
+JARVIS_BLOCK_SKILL_CAPABILITIES=shell:execute,screen:share
+```
+
+Unknown entries block all skill calls until corrected and restarted. A session command cannot override startup restrictions. These checks cover registered skills. They do not sandbox Python, stop an already running operation or control other tools like quick search, file commands, cloud speech or MCP.
+
+The optional reasoning tag applies to local conversational answers. A heuristic scores length, code, math, reasoning and multi-part prompts. Scores of 0.30 or higher select the approved reasoning tag. The dashboard reports the model used. If the tag disappears or its advertised digest changes, JARVIS uses the primary tag and indicates fallback. Tool planning stays on the primary tag. Select models you trust and can run within the local timeout.
+
+Research sends only the approved topic or identifier as query data to the displayed services. Index results are bibliographic records. Follow the links to inspect the original studies before relying on their claims. Provider rate limits, timeouts and unsupported identifiers can leave partial coverage. The source list combines records by DOI, so two indexes describing one paper count as one link.
 
 ## Guided Windows hardware test
 

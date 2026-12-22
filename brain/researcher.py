@@ -7,23 +7,24 @@ It never fabricates references or asks an LLM to pretend it accessed pages.
 from __future__ import annotations
 
 import json
-from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
 from core.action_policy import ApprovalPreview, check_action
+from core.command_control import command_cancelled, cancelled_result
+from core.privacy import redact
+from core.prompt_evidence import suspicious
+from executor.public_data import WIKIPEDIA as _API, fetch_json
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
-_API = "https://en.wikipedia.org/w/api.php"
 _MAX_RESULTS = 5
-_TIMEOUT = (3, 12)
 
 
 def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
     """Fetch real article intros; reject untrusted/broken source URLs."""
-    response = requests.get(
+    data, _ = fetch_json(
         _API,
         params={
             "action": "query",
@@ -38,15 +39,7 @@ def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
             "format": "json",
             "formatversion": "2",
         },
-        headers={"User-Agent": "JarvisX-Desktop/1.0 (source-grounded personal research tool)"},
-        timeout=_TIMEOUT,
-        allow_redirects=False,
     )
-    response.raise_for_status()
-    # A redirect or HTTP error cannot be silently treated as sourced research.
-    if response.status_code != 200:
-        raise ValueError("Research API did not return a valid response")
-    data: Any = response.json()
     if not isinstance(data, dict):
         return []
     pages = data.get("query", {})
@@ -63,11 +56,14 @@ def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
         excerpt = page.get("extract")
         if not all(isinstance(item, str) for item in (title, url, excerpt)):
             continue
-        if url in seen_urls or any(char.isspace() or ord(char) < 32 for char in url):
+        if (len(url) > 512 or url in seen_urls or not url.isprintable() or any(char.isspace() for char in url)
+                or any(suspicious(v) or redact(v) != v for v in (title, url, excerpt))):
             continue
         try:
             parsed = urlparse(url)
         except ValueError:
+            continue
+        if parsed.fragment or parsed.query or parsed.params or "\\" in url:
             continue
         if parsed.scheme != "https" or parsed.netloc != "en.wikipedia.org" or not parsed.path.startswith("/wiki/") or parsed.path == "/wiki/":
             continue
@@ -76,7 +72,7 @@ def _article_sources(topic: str, limit: int) -> list[dict[str, str]]:
             continue
         seen_urls.add(url)
         results.append({
-            "title": title.strip()[:200],
+            "title": " ".join(title.split())[:200],
             "url": url,
             "excerpt": excerpt,
         })
@@ -98,7 +94,7 @@ class DeepResearchAgent:
         self.source_count = 0
         self.denial = None
         topic = topic.strip() if isinstance(topic, str) else ""
-        if not topic or len(topic) > 300:
+        if not topic or len(topic) > 300 or not topic.isprintable() or suspicious(topic) or redact(topic) != topic:
             return "No verified research performed. Provide a topic of 1–300 characters."
 
         try:
@@ -112,6 +108,9 @@ class DeepResearchAgent:
             return self.denial["message"]
         try:
             sources = _article_sources(topic, limit)
+            if command_cancelled():
+                self.denial = cancelled_result()
+                return self.denial["message"]
         except (requests.RequestException, ValueError, TypeError) as exc:
             logger.warning("[RESEARCH] Source retrieval unavailable (%s)", type(exc).__name__)
             return (

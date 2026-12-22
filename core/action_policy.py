@@ -28,7 +28,7 @@ CONFIRM_ACTIONS = frozenset({
     "trigger_n8n", "power_state", "kill_process", "execute_python",
     "open_executable", "share_clipboard", "capture_photo",
     "get_ui_tree", "click_element", "capture_screen", "automation:click", "automation:type", "automation:press_key",
-    "automation:download", "stage_skill", "manage_memory", "manage_reminder", "weather_lookup", "share_search", "select_local_model",
+    "automation:download", "stage_skill", "manage_memory", "manage_skill", "manage_reminder", "weather_lookup", "share_search", "select_local_model",
 })
 
 

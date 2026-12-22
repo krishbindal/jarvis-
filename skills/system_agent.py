@@ -13,6 +13,8 @@ from executor.python_runner import run_python_code
 
 logger = get_logger(__name__)
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "system_agent"
 SKILL_DESCRIPTION = "Request a Python script for local review"
 SKILL_PATTERNS = [r"^(?:run|execute) generated python to\s+(.+)"]
@@ -73,6 +75,7 @@ def _generate_code(intent: str) -> str:
     raise Exception("No AI provider available or all failed.")
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     """Execute model-generated code only when both explicit opt-ins are enabled.
 

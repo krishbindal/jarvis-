@@ -2,12 +2,17 @@
 # Adapted keyless endpoint and result normalization from tools/web_search.py.
 """Read bounded public JSON from fixed endpoints after the caller obtains consent."""
 import json
+import re
+from urllib.parse import quote
 import time
 
 import requests
 
 from core.command_control import command_cancelled
 
+WIKIPEDIA = "https://en.wikipedia.org/w/api.php"
+CROSSREF = "https://api.crossref.org/works"
+OPENALEX = "https://api.openalex.org/works"
 _YOU = "https://api.you.com/v1/agents/search"
 _GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 _FORECAST = "https://api.open-meteo.com/v1/forecast"
@@ -17,9 +22,13 @@ class RateLimited(ValueError):
     """The provider asked the client to stop requesting data."""
 
 
-def fetch_json(endpoint, params):
-    if endpoint not in (_YOU, _GEOCODE, _FORECAST) or command_cancelled():
+def fetch_json(endpoint, params, *, doi=None):
+    if endpoint not in (_YOU, _GEOCODE, _FORECAST, WIKIPEDIA, CROSSREF, OPENALEX) or command_cancelled():
         raise ValueError("Unavailable endpoint")
+    if doi is not None:
+        if endpoint != CROSSREF or not re.fullmatch(r"10\.[0-9]{4,9}/[-._;()/:A-Za-z0-9]{1,180}", doi):
+            raise ValueError("Invalid Crossref identifier")
+        endpoint += "/" + quote(doi, safe="")
     deadline = time.monotonic() + 12
     with requests.Session() as session:
         session.auth = lambda request: request  # Skip .netrc while honoring system TLS and proxy settings.

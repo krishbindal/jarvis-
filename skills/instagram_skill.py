@@ -11,6 +11,8 @@ from urllib.parse import quote
 from executor.browser_apps import windows_browser_path
 from core.action_policy import ApprovalPreview, check_action
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "instagram"
 SKILL_DESCRIPTION = "Launch Instagram on Windows or request a profile in the browser."
 SKILL_PATTERNS = [
@@ -41,6 +43,7 @@ def _chrome_path():
     return windows_browser_path("chrome")
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     if not isinstance(target, str):
         return {"success": False, "status": "invalid_request", "message": "A text target is required."}

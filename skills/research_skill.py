@@ -1,13 +1,16 @@
 """A limited, source-backed research lookup — no fabricated web results."""
 from __future__ import annotations
 
+import re
 from typing import Any, Dict
 
 from brain.researcher import DeepResearchAgent
 from utils.events import EventBus
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "deep_research"
-SKILL_DESCRIPTION = "Fetch cited encyclopedia excerpts, not comprehensive web research."
+SKILL_DESCRIPTION = "Retrieve cited encyclopedia excerpts and publication records."
 SKILL_PATTERNS = [
     r"deep(?:[- ])research (.+)",
     r"thoroughly research (.+)",
@@ -16,6 +19,7 @@ SKILL_PATTERNS = [
 ]
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     """Fail closed without sources; explicitly label the limited coverage."""
     options = extra if isinstance(extra, dict) else {}
@@ -26,6 +30,10 @@ def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
             "status": "invalid_topic",
             "message": "Please provide a research topic.",
         }
+    request = re.fullmatch(r"((?:deep[ -])?research|verify doi|check doi)\b(.*)", topic.strip(), re.I | re.S)
+    if request:
+        from brain.source_report import research
+        return research(request[2].strip(), exact=request[1].casefold().endswith("doi"))
     researcher = DeepResearchAgent(event_bus=EventBus())
     report = researcher.perform_research(topic.strip())
     if researcher.denial is not None:

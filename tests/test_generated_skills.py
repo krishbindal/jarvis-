@@ -96,19 +96,12 @@ class SkillGenerationSafetyTests(unittest.TestCase):
         self.assertEqual(json.loads(save.args[1].details)["source"], GOOD.strip())
         self.assertFalse(self.folder.exists())
 
-    def test_substitute_plugin_receives_only_snapshot_of_reviewed_arguments(self):
+    def test_substitute_plugin_cannot_run_even_with_approved_arguments(self):
         handler = Mock(return_value={"success": True})
-        extra = {"nested": ["approved value"]}
-
-        def approve(action, preview):
-            self.assertEqual(action, "skill:forge")
-            self.assertIn("approved value", preview.details)
-            extra["nested"].clear()
-            return True
-
-        self.ask.side_effect = approve
         with patch.dict(skills._loaded_skills, {"forge": {"execute": handler}}):
-            self.assertTrue(skills.execute_skill("forge", "task", extra)["success"])
-            self.assertFalse(skills.execute_skill("forge", "task", {"object": object()})["success"])
-        handler.assert_called_once_with("task", {"nested": ["approved value"]})
-        self.ask.assert_called_once()
+            for extra in ({"nested": ["reviewed"]}, {"approved": True}, {"object": object()}):
+                result = skills.execute_skill("forge", "task", extra)
+                self.assertFalse(result["success"])
+                self.assertEqual(result["status"], "skill_unavailable")
+        handler.assert_not_called()
+        self.ask.assert_not_called()

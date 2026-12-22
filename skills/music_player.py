@@ -22,6 +22,8 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "music"
 SKILL_DESCRIPTION = "Download or request playback of YouTube audio with truthful statuses"
 SKILL_PATTERNS = [
@@ -95,6 +97,7 @@ def _clean_query(target: str) -> str:
     return query or "lofi hip hop beats"
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     """Only acknowledge playback after download and mixer have actually run."""
     if not isinstance(target, str) or not target.strip():

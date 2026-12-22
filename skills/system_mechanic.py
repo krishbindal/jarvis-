@@ -13,6 +13,8 @@ from core.action_policy import check_action
 from core.command_control import cancelled_result, command_cancelled
 from executor.system_executor import _mutation_path, delete_file
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "system_mechanic"
 SKILL_DESCRIPTION = "Inspect health or review stale JARVIS download fragments"
 _CLEANUP = r"(?:(?:perform|run|do) (?:system )?cleanup|clear (?:temp|temporary) files)"
@@ -70,6 +72,7 @@ def _stopped(cleared, failure):
             "message": f"Cleanup stopped after {cleared} removals. {failure['message']}"}
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: dict | None = None) -> dict:
     """A hidden action or PID can never select a different maintenance task."""
     if not isinstance(target, str) or (extra is not None and extra != {}):
