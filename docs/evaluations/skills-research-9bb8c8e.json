@@ -1,0 +1,533 @@
+{
+  "revision": "9bb8c8eec8aa9a6e671e17e1c9c3f4e99ba24537",
+  "upstream_reviewed_through": "7a012ddb75e159b43b6bc001514551ffe28af1d3",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "scope": "Linux. Offscreen Qt, simulated consent and simulated Windows registration. No cmd.exe, physical Windows device, live microphone, full-text fact checking, production uptime or head-to-head comparison.",
+  "suite": {
+    "successful": true,
+    "tests": 708,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unexpected_successes": 0,
+    "exit": 0,
+    "atexit_reached": true,
+    "command": "python -m scripts.coverage_tests --artifacts artifacts",
+    "fixtures": "Qt offscreen, PortAudio, Vosk small en-us 0.15 and synthetic dialogue WAV fixtures"
+  },
+  "coverage": {
+    "covered_lines": 8970,
+    "num_statements": 11453,
+    "percent_covered": 76.61036542290155,
+    "percent_covered_display": "77",
+    "missing_lines": 2483,
+    "excluded_lines": 3,
+    "percent_statements_covered": 78.32009080590238,
+    "percent_statements_covered_display": "78",
+    "num_branches": 4118,
+    "num_partial_branches": 653,
+    "covered_branches": 2959,
+    "missing_branches": 1159,
+    "percent_branches_covered": 71.85526954832443,
+    "percent_branches_covered_display": "72"
+  },
+  "development_checks": "Routing, planning, isolated diagnostics and Qt dialogs were tested during development. The full suite, package verification and network recheck ran on the listed clean revision.",
+  "diagnostics": {
+    "command": "python -m diagnostics.feature_verification",
+    "tests": 4,
+    "passed": 4,
+    "scope": "Synthetic startup directory, skill inventory, monitor lifecycle, denied webhook."
+  },
+  "local_model": {
+    "implementation": "Ollama 0.40.19 with qwen2.5:1.5b, local mode, local planner timeout 12 seconds. Copied the tag to route-fixture:latest in a disposable service, selected it as reasoning model and removed it before the last query. Both tags share weights. Cold and warm times are observations only.",
+    "routes": [
+      {
+        "prompt": "Define a leaf in one short sentence.",
+        "submitted_model": "qwen2.5:1.5b",
+        "num_predict": 512,
+        "status": "ai_answer_unverified",
+        "route": {
+          "model": "qwen2.5:1.5b",
+          "tier": "trivial",
+          "budget": 512,
+          "fallback": false
+        },
+        "elapsed_ms": 8324
+      },
+      {
+        "prompt": "Explain the probability of heads, then compare it to tails for a fair coin. Use one sentence.",
+        "submitted_model": "route-fixture:latest",
+        "num_predict": 1024,
+        "status": "ai_answer_unverified",
+        "route": {
+          "model": "route-fixture:latest",
+          "tier": "moderate",
+          "budget": 1024,
+          "fallback": false
+        },
+        "elapsed_ms": 1980
+      },
+      {
+        "prompt": "Explain the probability of tails, then compare it to heads for a fair coin. Use one sentence.",
+        "submitted_model": "qwen2.5:1.5b",
+        "num_predict": 1024,
+        "status": "ai_answer_unverified",
+        "route": {
+          "model": "qwen2.5:1.5b",
+          "tier": "moderate",
+          "budget": 1024,
+          "fallback": true
+        },
+        "elapsed_ms": 5187
+      }
+    ],
+    "agent": {
+      "python": "3.12.14",
+      "configured_local_model": "qwen2.5:1.5b",
+      "groq_configured": false,
+      "local_planner_timeout_seconds": 12,
+      "agent_dispatch_budget_seconds": 15,
+      "passed": 6,
+      "total": 6,
+      "cases": [
+        {
+          "case": "open_url",
+          "passed": true,
+          "first_step": {
+            "tool": "open_url",
+            "input": "https://example.org/guide",
+            "reason": ""
+          },
+          "message": "Opening the guide.",
+          "elapsed_ms": 6877.29
+        },
+        {
+          "case": "launch",
+          "passed": true,
+          "first_step": {
+            "tool": "open_app",
+            "input": "notepad",
+            "reason": ""
+          },
+          "message": "Opening Notepad.",
+          "elapsed_ms": 2991.79
+        },
+        {
+          "case": "inspect",
+          "passed": true,
+          "first_step": {
+            "tool": "get_active_app",
+            "input": "",
+            "reason": "Read the current foreground application."
+          },
+          "message": "",
+          "elapsed_ms": 0.01
+        },
+        {
+          "case": "copy_shortcut",
+          "passed": true,
+          "first_step": {
+            "tool": "press_key",
+            "input": "Ctrl+C",
+            "reason": "Use the supplied key or chord."
+          },
+          "message": "",
+          "elapsed_ms": 0.33
+        },
+        {
+          "case": "type",
+          "passed": true,
+          "first_step": {
+            "tool": "type_text",
+            "input": "Maple 17",
+            "reason": ""
+          },
+          "message": "Type 'Maple 17' into the focused field.",
+          "elapsed_ms": 3912.92
+        },
+        {
+          "case": "clarify",
+          "passed": true,
+          "first_step": null,
+          "message": "Which application, file or URL should I open?",
+          "elapsed_ms": 0.07
+        }
+      ]
+    },
+    "automation": {
+      "configured_model": "qwen2.5:1.5b",
+      "local_planner_timeout_seconds": 12,
+      "passed": 4,
+      "total": 4,
+      "cases": [
+        {
+          "case": "single_word",
+          "prompt": "Place the exact word Maple into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Maple"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 5440.5,
+          "passed": true
+        },
+        {
+          "case": "mixed_case_text",
+          "prompt": "Using the keyboard, enter Cedar 17 into the focused field.",
+          "expected": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "proposed": [
+            [
+              "type",
+              "Cedar 17"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 2603.14,
+          "passed": true
+        },
+        {
+          "case": "two_steps",
+          "prompt": "Bring the notepad application to the foreground, then look up maple leaves in the browser.",
+          "expected": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "proposed": [
+            [
+              "open_app",
+              "notepad"
+            ],
+            [
+              "search",
+              "maple leaves"
+            ]
+          ],
+          "status": "",
+          "source": "Ollama",
+          "message": "",
+          "elapsed_ms": 4588.7,
+          "passed": true
+        },
+        {
+          "case": "missing_site",
+          "prompt": "Find the website I had in mind and go there.",
+          "expected": null,
+          "proposed": [],
+          "status": "clarification_required",
+          "source": "Ollama",
+          "message": "Which full HTTP or HTTPS address should I use?",
+          "elapsed_ms": 3396.1,
+          "passed": true
+        }
+      ]
+    },
+    "commands": [
+      "python -m scripts.evaluate_agent_planner",
+      "python -m scripts.evaluate_automation_plans"
+    ],
+    "scope": "Proposed plans only. No Windows actions or comparison of model quality."
+  },
+  "network": {
+    "initial": [
+      {
+        "command": "Research solar energy",
+        "status": "research_sources",
+        "providers": {
+          "Wikipedia": "retrieved",
+          "Crossref": "retrieved",
+          "OpenAlex": "retrieved"
+        },
+        "elapsed_ms": 1058,
+        "sources": [
+          {
+            "title": "Solar energy",
+            "url": "https://en.wikipedia.org/wiki/Solar_energy",
+            "providers": [
+              "Wikipedia"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Solar power in the United States",
+            "url": "https://en.wikipedia.org/wiki/Solar_power_in_the_United_States",
+            "providers": [
+              "Wikipedia"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "SOLAR CELL\u2013SOLAR ENERGY FUTURE ENERGY",
+            "year": 2026,
+            "url": "https://doi.org/10.58532/nbennurraif11",
+            "providers": [
+              "Crossref"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Solar Energy: Engineering of Solar Energy Systems",
+            "year": 2015,
+            "url": "https://doi.org/10.4028/www.scientific.net/978-3-03826-942-7",
+            "providers": [
+              "Crossref"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Gera\u00e7\u00e3o solar / Solar energy",
+            "year": 2018,
+            "url": "https://doi.org/10.34115/basr.v3i1.773",
+            "providers": [
+              "Crossref"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Physics of Solar Energy",
+            "year": 2011,
+            "url": "https://doi.org/10.1002/9781118172841",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Photochemical Conversion of Solar Energy",
+            "year": 2008,
+            "url": "https://doi.org/10.1002/cssc.200700087",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "The momentum of the solar energy transition",
+            "year": 2023,
+            "url": "https://doi.org/10.1038/s41467-023-41971-7",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          }
+        ]
+      },
+      {
+        "command": "Verify DOI 10.1038/s41467-023-41971-7",
+        "status": "doi_matched",
+        "providers": {
+          "Crossref": "retrieved",
+          "OpenAlex": "retrieved"
+        },
+        "elapsed_ms": 1135,
+        "sources": [
+          {
+            "title": "The momentum of the solar energy transition",
+            "year": 2023,
+            "url": "https://doi.org/10.1038/s41467-023-41971-7",
+            "providers": [
+              "Crossref",
+              "OpenAlex"
+            ],
+            "conflict": false
+          }
+        ]
+      }
+    ],
+    "qt_crossref_search_failures": 2,
+    "fix": "Switched DOI verification to the single-work endpoint. Topic search still uses title search and can return partial results.",
+    "recheck": [
+      {
+        "command": "Research solar energy",
+        "status": "research_partial",
+        "providers": {
+          "Wikipedia": "retrieved",
+          "Crossref": "unavailable",
+          "OpenAlex": "retrieved"
+        },
+        "elapsed_ms": 5061,
+        "sources": [
+          {
+            "title": "Solar energy",
+            "url": "https://en.wikipedia.org/wiki/Solar_energy",
+            "providers": [
+              "Wikipedia"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Solar power",
+            "url": "https://en.wikipedia.org/wiki/Solar_power",
+            "providers": [
+              "Wikipedia"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Physics of Solar Energy",
+            "year": 2011,
+            "url": "https://doi.org/10.1002/9781118172841",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "Photochemical Conversion of Solar Energy",
+            "year": 2008,
+            "url": "https://doi.org/10.1002/cssc.200700087",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          },
+          {
+            "title": "The momentum of the solar energy transition",
+            "year": 2023,
+            "url": "https://doi.org/10.1038/s41467-023-41971-7",
+            "providers": [
+              "OpenAlex"
+            ],
+            "conflict": false
+          }
+        ]
+      },
+      {
+        "command": "Verify DOI 10.1038/s41467-023-41971-7",
+        "status": "doi_matched",
+        "providers": {
+          "Crossref": "retrieved",
+          "OpenAlex": "retrieved"
+        },
+        "elapsed_ms": 461,
+        "sources": [
+          {
+            "title": "The momentum of the solar energy transition",
+            "year": 2023,
+            "url": "https://doi.org/10.1038/s41467-023-41971-7",
+            "providers": [
+              "Crossref",
+              "OpenAlex"
+            ],
+            "conflict": false
+          }
+        ]
+      }
+    ],
+    "scope": "Queries through the command worker. Excerpts excluded. Live index metadata does not verify article claims."
+  },
+  "qt_after_fix": {
+    "qt_offscreen": true,
+    "simulated_yes_clicks": 7,
+    "simulated_no_clicks": 1,
+    "statuses": [
+      "skill_inventory",
+      "skill_updated",
+      "skill_blocked",
+      "skill_updated",
+      "approval_required",
+      "doi_matched",
+      "reminder_saved",
+      "reminder_paused",
+      "reminder_resumed",
+      "reminder_cancelled"
+    ],
+    "doi_visible": true,
+    "capabilities_visible": true
+  },
+  "package": {
+    "name": "JARVIS-Skills-Research.zip",
+    "sha256": "ae6d2e6b3405d39075a5917c154d2737dc05ea53c684c0b8a8f44ede72e2ec99",
+    "tracked_entries_verified": 142,
+    "extra_entries": [
+      "Read me.txt"
+    ],
+    "command_checks": [
+      "Package command memory_saved",
+      "Package command memory_found",
+      "Package command memory_removed",
+      "Package command reminder_saved",
+      "Package command reminder_cancelled",
+      "Package command skill_inventory",
+      "Package command skill_updated",
+      "Package command skill_blocked",
+      "Package command skill_updated",
+      "Package command reminder_saved",
+      "Package command reminder_paused",
+      "Package command reminder_resumed",
+      "Package command reminder_cancelled",
+      "Package command file_created",
+      "Package command conversion_options",
+      "Package command diagnostic_report_generated",
+      "Package command calculated",
+      "Document round trip passed",
+      "Page selection passed",
+      "Local file search passed",
+      "Named browser dispatch passed"
+    ],
+    "qt_offscreen_simulated_windows": [
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 2375.7,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP LAUNCH REQUESTED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 4085.88,
+        "statuses": [
+          "app_launch_requested"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      },
+      {
+        "startup": "normal",
+        "mic_options": 2,
+        "ready_ms": 3055.04,
+        "voice_unavailable": true,
+        "approved_id": true,
+        "calls": [],
+        "invoked": 1,
+        "status_label": "APP WINDOW OBSERVED",
+        "closed": true,
+        "cli_exit": 0,
+        "total_ms": 3225.12,
+        "statuses": [
+          "app_window_observed"
+        ],
+        "port_released": true,
+        "workers": [],
+        "passed": true
+      }
+    ],
+    "method": "Extracted update against a previous install fixture. Diagnostic wrapper, simulated missing microphone and mocked app registration."
+  }
+}

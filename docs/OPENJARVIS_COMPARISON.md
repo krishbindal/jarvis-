@@ -26,6 +26,10 @@ See [command examples](../README.md#new-dashboard-commands) and [license mapping
 
 OpenJarvis still offers broader connector, orchestration and multi-engine infrastructure. The next useful extension is claim-level evidence that connects a statement to the exact passage supporting it. Account integrations also require independent permission and revocation checks.
 
+### Validation of the third pass
+
+The [test record for 9bb8c8e](evaluations/skills-research-9bb8c8e.json) records 708 passing tests without skips and 76.61% combined statement and branch coverage. The first public research check returned eight links. The final check returned five when Crossref title search was unavailable. Both indexes matched the sample DOI using the new single-record lookup. Offscreen Qt exercised ten commands with seven approvals and one denial. Qwen 2.5 1.5B passed 6/6 agent and 4/4 automation proposal cases. Two tags for the same weights exercised selection and fallback. No physical Windows test or model quality comparison was performed.
+
 ## Second adaptation pass
 
 I checked the [ten upstream commits after the inventory](https://github.com/open-jarvis/OpenJarvis/compare/efc83dbcf435f1161afdc9f55a20260ba725810f...4fec6b53db50bcc7b11b2d8183dc635ab1a226a8). Changes included Google connectors, iMessage, digest routes, telemetry and installer work. The source files used below were unchanged. The inventory and topic tables remain pinned to the original comparison.
