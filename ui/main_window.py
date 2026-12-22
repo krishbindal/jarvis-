@@ -475,7 +475,7 @@ class JarvisWindow(QMainWindow):
         input_hint = ""
         if action in {"automation:type", "automation:press_key", "click_element", "get_ui_tree"}:
             input_hint = "After choosing Yes, refocus the indicated window within 5 seconds.\n"
-        elif action in {"manage_memory", "manage_reminder", "share_search"}:
+        elif action in {"manage_memory", "manage_reminder", "share_search", "manage_skill"}:
             input_hint = "Open Show Details to review the complete text before approving.\n"
         elif action == "skill:music" and payload.get("details"):
             input_hint = "Check the search and save folder in Show Details before contacting YouTube.\n"
@@ -560,9 +560,17 @@ class JarvisWindow(QMainWindow):
         reported_success = payload.get("success") is True
         if payload.get("action") == "local_memory" and reported_success:
             label = "LOCAL MEMORY"
+        elif payload.get("action") == "skill_settings" and reported_success:
+            label = "SKILL PERMISSIONS"
         elif payload.get("action") == "dashboard_reminder" and reported_success:
             label = "SAVED REMINDERS"
             self._reminder_timer.start(100)
+        elif status == "metadata_conflict":
+            label = "CONFLICTING PUBLICATION RECORDS"
+        elif status in {"research_partial", "doi_partial"}:
+            label = "PARTIAL SOURCE RESULTS"
+        elif status in {"research_sources", "doi_matched", "sourced_excerpt_retrieval"} and reported_success:
+            label = "SOURCES • CLAIMS NOT VERIFIED"
         elif status == "sources_retrieved" and reported_success:
             label = "SEARCH SNIPPETS • FACTS NOT VERIFIED"
         elif status == "weather_estimate" and reported_success:
@@ -600,8 +608,14 @@ class JarvisWindow(QMainWindow):
         detail = summary if status == "browser_open_requested" else f"{status.upper()}: {summary}"
         self.execution_label.setText(detail if len(detail) <= 105 else detail[:102] + "…")
         self._append_log(f"JARVIS [{status.upper()}] > {message}")
+        route = payload.get("local_route")
+        if status == "ai_answer_unverified" and isinstance(route, dict):
+            note = " • reasoning model unavailable, used primary" if route.get("fallback") else ""
+            self._append_log(f"LOCAL AI > {route['model']} • {route['tier']}{note}")
         result = payload.get("exec_result") or payload
-        if reported_success and status == "sources_retrieved" and isinstance(result, dict):
+        show_sources = status in {"sources_retrieved", "research_sources", "research_partial", "doi_matched",
+                                  "doi_partial", "sourced_excerpt_retrieval", "page_text_observed", "search_headings_observed"}
+        if ((reported_success and show_sources) or status == "metadata_conflict") and isinstance(result, dict):
             output = result.get("output")
             if isinstance(output, str) and output:
                 self._append_log(output[:8500])

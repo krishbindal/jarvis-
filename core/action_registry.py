@@ -371,7 +371,7 @@ def execute_action(
 
     # -- 1.5 Skill Handlers (Phase 16) ----------------------─
     if action.startswith("skill:"):
-        skill_name = action.replace("skill:", "")
+        skill_name = action.removeprefix("skill:")
         logger.info(f"[EXEC] Routing to skill: {skill_name}")
         return _safe_exec(execute_skill, skill_name, target, extra)
 

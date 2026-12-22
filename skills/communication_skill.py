@@ -24,6 +24,8 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "communication"
 SKILL_DESCRIPTION = "Submit email via SMTP or open a WhatsApp draft for user review."
 SKILL_PATTERNS = MESSAGE_PATTERNS
@@ -152,6 +154,7 @@ def _whatsapp_draft(recipient: str, body: str) -> Dict[str, Any]:
     }
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     """Parse an explicit recipient and refuse ambiguous or unverified delivery."""
     if not isinstance(target, str):

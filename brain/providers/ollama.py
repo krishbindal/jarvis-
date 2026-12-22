@@ -5,7 +5,7 @@ import config
 import requests
 from utils.logger import get_logger
 from core.command_control import check_provider_stop, command_cancelled, cancelled_result
-from core.action_policy import check_action
+from core.action_policy import ApprovalPreview, check_action
 from core.privacy import redact
 from config import LOCAL_PLANNER_TIMEOUT, MODEL_NAME
 from brain.providers.base import (
@@ -58,6 +58,7 @@ def local_request_options():
 
 _TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*(?::[A-Za-z0-9_.-]+)?")
 _session_model = None
+_reasoning_model = None
 
 
 def active_model():
@@ -93,11 +94,17 @@ def _local_tags(data):
     return tags
 
 
-def model_status(requested=None):
+def model_status(requested=None, *, reasoning=False):
     """Discover installed tags and allow an explicit, session-only selection."""
-    global _session_model, _available_cache
+    global _session_model, _available_cache, _reasoning_model
     if command_cancelled():
         return cancelled_result()
+    if reasoning and requested is None:
+        denied = check_action("select_local_model", "Clear the session reasoning model and use only the primary model?")
+        if denied is not None:
+            return denied
+        _reasoning_model = None
+        return {"success": True, "status": "model_selected", "message": "Reasoning model cleared."}
     if requested is not None and not config.LOCAL_MODELS_ONLY:
         return {"success": False, "status": "unavailable",
                 "message": "Use local model mode to select a session model. Configured mode retains its provider order."}
@@ -110,29 +117,46 @@ def model_status(requested=None):
             present = _canonical(selected) in tags
             listing = ", ".join(name for name, _ in list(tags.values())[:12]) or "none"
             mode = "local only" if config.LOCAL_MODELS_ONLY else "configured providers"
+            reason = "off"
+            if _reasoning_model and config.LOCAL_MODELS_ONLY:
+                reason = _reasoning_model[0]
+                if tags.get(_canonical(reason)) != _reasoning_model:
+                    reason += " (missing or changed, using primary)"
             return {"success": True, "status": "model_inventory",
                     "message": f"Mode — {mode}. Ollama tag {redact(selected)[:128]} "
                                f"({'installed' if present else 'missing or remote'}). "
-                               f"Local tags — {listing}. Generation was not tested.",
+                               f"Reasoning model — {reason}. Local tags — {listing}. Generation was not tested.",
                     "installed": present, "count": len(tags)}
         candidate = tags.get(_canonical(requested))
         if not candidate:
             return {"success": False, "status": "missing_model",
                     "message": "Choose an exact installed local tag from AI status."}
         name, digest = candidate
-        denied = check_action("select_local_model", f"Use {name} for local AI until JARVIS exits?")
+        purpose = "more complex conversation questions, with the primary as fallback" if reasoning else "primary local AI"
+        if reasoning and (not isinstance(digest, str) or not digest):
+            return {"success": False, "status": "unavailable", "message": "Ollama did not provide a model digest."}
+        denied = check_action("select_local_model", ApprovalPreview(
+            f"Use this model for {purpose} until JARVIS exits? Review Show Details.", name))
         if denied is not None:
             return denied
         if _local_tags(_discover()).get(_canonical(name)) != (name, digest):
             return {"success": False, "status": "target_changed", "message": "The model changed. Check AI status again."}
         if command_cancelled():
             return cancelled_result()
+        if reasoning:
+            _reasoning_model = (name, digest)
+            return {"success": True, "status": "model_selected",
+                    "message": f"Selected {name} for more complex local questions until exit."}
         _session_model = name
         _available_cache = None
         return {"success": True, "status": "model_selected", "message": f"Selected {name} until JARVIS exits."}
     except (requests.RequestException, ValueError):
         return {"success": False, "status": "unavailable",
                 "message": "Cannot read the local model list. Start Ollama and check ollama list."}
+
+
+def routing_enabled():
+    return config.LOCAL_MODELS_ONLY and _reasoning_model is not None
 
 
 def completed_response(resp):
@@ -203,19 +227,45 @@ class OllamaProvider(AIProvider):
     def query_json(self, system_msg: str, prompt: str, schema: dict) -> str:
         return self._query_chat(system_msg, prompt, schema)
 
-    def _query_chat(self, system_msg: str, prompt: str, schema: dict | None = None) -> str:
-        if not self.is_available():
+    def routed_answer(self, system_msg, prompt):
+        """Route only conversational replies. Recheck the optional tag before sending a question."""
+        from brain.query_routing import score_complexity
+        if not config.LOCAL_MODELS_ONLY:
+            raise ValueError("Local routing requires local mode")
+        assessment = score_complexity(prompt)
+        model = None
+        reason = _reasoning_model
+        fallback = False
+        if reason and assessment.score >= 0.30:
+            check_provider_stop()
+            try:
+                local = _local_tags(_discover())
+            except (requests.RequestException, ValueError):
+                local = {}
+            if local.get(_canonical(reason[0])) == reason:
+                model = reason[0]
+            else:
+                fallback = True
+        answer = self._query_chat(system_msg, prompt, selected=model, budget=assessment.budget)
+        return answer, {"model": redact(model or active_model())[:128], "tier": assessment.tier,
+                        "budget": assessment.budget, "fallback": fallback}
+
+    def _query_chat(self, system_msg: str, prompt: str, schema: dict | None = None,
+                    *, selected=None, budget=None) -> str:
+        if selected is None and not self.is_available():
             raise ValueError(f"Provider {self.name} is not reachable.")
 
         check_provider_stop()
         payload = {
-            "model": active_model(),
+            "model": selected or active_model(),
             "messages": [
                 {"role": "system", "content": system_msg},
                 {"role": "user", "content": prompt},
             ],
             "stream": False,
         }
+        if budget is not None:
+            payload["options"] = {"num_predict": budget}
         if schema is not None:
             payload.update(format=schema, options={"temperature": PLANNING_TEMP, "num_predict": 384})
         timeout = LOCAL_PLANNER_TIMEOUT if schema is not None else NORMAL_TIMEOUT + 2

@@ -14,6 +14,10 @@ Adapted from [open-jarvis/OpenJarvis at efc83db](https://github.com/open-jarvis/
 - `tools/web_search.py` → `executor/public_data.py`. Keyless You.com endpoint and web/news ordering with bounded retrieval and local approval.
 - `tools/weather.py` → `executor/weather.py`. Structured conditions and UTC handling rewritten for the Open-Meteo schema.
 
+- `skills/security.py` and `skills/executor.py` → `core/skill_policy.py` and `skills/__init__.py`. Capability validation and trust checks restricted to bundled skill registrations.
+- `learning/routing/complexity.py` and `learning/routing/router.py` → `brain/query_routing.py` and `brain/providers/ollama.py`. Modified English query signals and token budgets for opt-in local conversation routing.
+- `agents/deep_research.py` → `brain/source_report.py`. Collect and deduplicate structured URLs across approved public providers with explicit conflict reporting.
+
 Design references for independent desktop implementations include `sessions/compression.py` (history limits), `tools/memory_manage.py` and `tools/user_profile_manage.py` (local entries and preferences), `engine/_discovery.py` (Ollama selection) and `scheduler/scheduler.py` (saved reminders).
 
 These modules were modified for this project. The upstream daemon, models, services and third-party plugins are not bundled.

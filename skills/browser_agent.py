@@ -19,6 +19,8 @@ from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "browser"
 SKILL_DESCRIPTION = "Search Google, request browser URL opening, or read an explicitly supplied URL"
 SKILL_PATTERNS = [
@@ -243,6 +245,7 @@ def parse_browser_task(target: str) -> tuple[str, str]:
     return "search", query
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     """Route commands without assuming access to the currently active browser."""
     if not isinstance(target, str) or not target.strip():

@@ -95,14 +95,16 @@ def observe_screen(prompt: str, *, discarded: Event | None = None) -> str:
 
 def describe_current_screen(prompt: str = "") -> dict:
     """Answer an on-demand request after capture and cloud-sharing checks."""
-    from core.action_policy import check_action
+    from core.action_policy import ApprovalPreview, check_action
     from core.command_control import cancelled_result
     try:
         _require_cloud_vision()
-        denied = check_action("capture_screen", "Send the current screen to Gemini for description")
+        request = prompt or "Describe what is visible on this screen. State any uncertainty."
+        denied = check_action("capture_screen", ApprovalPreview(
+            "Send the current screen and question to Gemini? Review Show Details.", request))
         if denied is not None:
             return denied
-        text = observe_screen(prompt or "Describe what is visible on this screen. State any uncertainty.")
+        text = observe_screen(request)
     except ScreenUnavailable as exc:
         return {"success": False, "status": "unavailable", "message": str(exc)}
     except ProviderStopped:

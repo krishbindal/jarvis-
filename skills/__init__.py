@@ -1,145 +1,91 @@
-"""
-JARVIS-X Phase 26: Plugin/Skill System
-
-Auto-discovers and registers skill modules from the /skills/ directory.
-Each skill is a .py file that exposes:
-  - SKILL_NAME: str — unique identifier
-  - SKILL_PATTERNS: list[str] — regex patterns to match commands
-  - SKILL_DESCRIPTION: str — human-readable description
-  - execute(target: str, extra: dict) -> dict — the handler function
-"""
-
+"""Load only declared, bundled JARVIS skills. Loose Python files are inert."""
 from __future__ import annotations
 
-import importlib
-import json
-import os
+import importlib.util
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
+from core.skill_policy import BUNDLED, denial
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+SKILLS_DIR = Path(__file__).resolve().parent
+_loaded_skills: dict[str, dict[str, Any]] = {}
+_handlers = {}
 
-SKILLS_DIR = Path(__file__).parent
-_loaded_skills: Dict[str, Dict[str, Any]] = {}
 
-
-def discover_skills() -> Dict[str, Dict[str, Any]]:
-    """Scan the skills directory and load all valid skill modules."""
+def discover_skills():
+    """Check the module origin before import. Never enumerate or import drop-ins."""
     global _loaded_skills
-    _loaded_skills.clear()
-
-    skills_path = SKILLS_DIR
-    if not skills_path.exists():
-        logger.warning("[SKILLS] Skills directory not found: %s", skills_path)
-        return _loaded_skills
-
-    # Ensure skills dir is in path
-    str_path = str(skills_path.parent)
-    if str_path not in sys.path:
-        sys.path.insert(0, str_path)
-
-    for file in sorted(skills_path.glob("*.py")):
-        if file.name.startswith("_") or file.name == "loader.py":
-            continue
-
-        module_name = f"skills.{file.stem}"
+    loaded = {}
+    for name, manifest in BUNDLED.items():
+        module_name = f"skills.{manifest.module}"
+        file = SKILLS_DIR / (manifest.module + ".py")
         try:
-            mod = importlib.import_module(module_name)
-
-            # Validate required attributes
-            name = getattr(mod, "SKILL_NAME", None)
-            patterns = getattr(mod, "SKILL_PATTERNS", None)
-            execute_fn = getattr(mod, "execute", None)
-
-            if not all([name, patterns, execute_fn]):
-                logger.debug("[SKILLS] Skipping %s — missing required attributes", file.name)
+            spec = importlib.util.find_spec(module_name)
+            if (not file.is_file() or file.is_symlink() or file.resolve() != file
+                    or spec is None or not spec.origin or Path(spec.origin).absolute() != file):
+                logger.warning("[SKILLS] Unexpected module location for %s", name)
                 continue
-
-            _loaded_skills[name] = {
+            mod = importlib.import_module(module_name)
+            handler = mod.execute
+            if (mod.SKILL_NAME != name or handler.__module__ != module_name
+                    or not callable(handler) or not mod.SKILL_PATTERNS
+                    or _handlers.setdefault(name, handler) is not handler):
+                logger.warning("[SKILLS] Invalid or replaced entry point for %s", name)
+                continue
+            loaded[name] = {
                 "name": name,
-                "patterns": [re.compile(p, re.IGNORECASE) for p in patterns],
-                "description": getattr(mod, "SKILL_DESCRIPTION", "No description"),
-                "execute": execute_fn,
+                "patterns": tuple(re.compile(p, re.IGNORECASE) for p in mod.SKILL_PATTERNS),
+                "description": mod.SKILL_DESCRIPTION,
+                "execute": handler,
                 "source": str(file),
             }
-            logger.info("[SKILLS] Loaded skill: %s (%s)", name, file.name)
-
-        except Exception as e:
-            logger.error("[SKILLS] Failed to load %s: %s", file.name, e)
-
-    logger.info("[SKILLS] Total skills loaded: %d", len(_loaded_skills))
-    return _loaded_skills
+        except Exception as exc:
+            logger.error("[SKILLS] Could not load %s (%s)", name, type(exc).__name__)
+    _loaded_skills = loaded
+    return {key: dict(value) for key, value in loaded.items()}
 
 
-def match_skill(text: str) -> Optional[Dict[str, Any]]:
-    """Try to match input text against loaded skill patterns."""
-    for skill_name, skill in _loaded_skills.items():
+def available_names():
+    return frozenset(k for k, v in _loaded_skills.items() if k in BUNDLED and v.get("execute") is _handlers.get(k))
+
+
+def match_skill(text):
+    # Preserve routing for disabled skills so an alternate planner cannot take over.
+    for name, skill in _loaded_skills.items():
         for pattern in skill["patterns"]:
             match = pattern.search(text)
             if match:
-                return {
-                    "skill_name": skill_name,
-                    "match": match,
-                    "execute": skill["execute"],
-                    "description": skill["description"],
-                }
+                return {"skill_name": name, "match": match, "description": skill["description"]}
     return None
 
 
-# These built-ins request context-specific approval at the point of use.
-# Any replacement callable goes through the normal plugin prompt.
-_GUARDED_MODULES = {
-    "deep_research": "skills.research_skill",
-    "browser": "skills.browser_agent",
-    "instagram": "skills.instagram_skill",
-    "reminder": "skills.reminder",
-    "forge": "skills.forge_skill",
-    "genesis": "skills.genesis_agent",
-    "automation": "skills.automation_agent",
-    "system_agent": "skills.system_agent",
-    "system_mechanic": "skills.system_mechanic",
-    "music": "skills.music_player",
-    "communication": "skills.communication_skill",
-}
-
-
-def execute_skill(skill_name: str, target: str, extra: Optional[Dict] = None) -> Dict[str, Any]:
-    """Execute a loaded skill by name."""
-    skill = _loaded_skills.get(skill_name)
-    if not skill:
-        return {"success": False, "status": "error", "message": f"Skill not found: {skill_name}"}
-
-    # Every dynamic skill is a potentially consequential plugin. Require a
-    # one-time user confirmation; model-provided extras cannot grant approval.
-    from core.tool_consent import approved_json
-    handler = skill["execute"]
-    module = sys.modules.get(_GUARDED_MODULES.get(skill_name, ""))
-    if module is None or handler is not getattr(module, "execute", None):
-        snapshot = approved_json(f"skill:{skill_name}", f"plugin {skill_name}",
-                                 {"target": target, "extra": {} if extra is None else extra})
-        if isinstance(snapshot, dict):
-            return snapshot
-        payload = json.loads(snapshot)
-        target, extra = payload["target"], payload["extra"]
-
+def execute_skill(skill_name, target, extra=None):
+    blocked = denial(skill_name)
+    if blocked:
+        return blocked
+    handler = _handlers.get(skill_name)
+    module = sys.modules.get("skills." + BUNDLED[skill_name].module)
+    if (handler is None or _loaded_skills.get(skill_name, {}).get("execute") is not handler
+            or getattr(module, "execute", None) is not handler):
+        return {"success": False, "status": "skill_unavailable",
+                "message": "The bundled skill is missing or changed. Review the installation."}
     try:
-        return handler(target, {} if extra is None else extra)
-    except Exception as e:
-        logger.error("[SKILLS] Execution failed for %s (%s)", skill_name, type(e).__name__)
+        result = handler(target, {} if extra is None else extra)
+        if not isinstance(result, dict) or type(result.get("success")) is not bool:
+            return {"success": False, "status": "unverified", "message": "The skill returned no valid result."}
+        return result
+    except Exception as exc:
+        logger.error("[SKILLS] Execution failed for %s (%s)", skill_name, type(exc).__name__)
         return {"success": False, "status": "error", "message": "Skill execution failed."}
 
 
-def list_skills() -> List[Dict[str, str]]:
-    """Return a list of all loaded skills with their descriptions."""
-    return [
-        {"name": s["name"], "description": s["description"], "source": s["source"]}
-        for s in _loaded_skills.values()
-    ]
+def list_skills():
+    return [{"name": s["name"], "description": s["description"], "source": s["source"]}
+            for s in _loaded_skills.values()]
 
 
-# Auto-discover on import
 discover_skills()

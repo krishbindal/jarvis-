@@ -1,105 +1,52 @@
+"""Isolated feature checks. Run with python -m diagnostics.feature_verification."""
 import os
-import sys
-import importlib
-import threading
-import time
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
 
-print("--- JARVIS-X ADVANCED FEATURE VERIFICATION ---")
 
-def test_autostart_persistence():
-    print("[1] Verifying Autostart Registry/Bat...")
-    from utils.startup import enable_autostart, disable_autostart
-    
-    # Enable Autostart for verification
-    if enable_autostart():
-        appdata = os.environ.get("APPDATA")
-        startup_dir = os.path.join(appdata, r"Microsoft\Windows\Start Menu\Programs\Startup")
-        bat_path = os.path.join(startup_dir, "JarvisCopilot.bat")
-        
-        if os.path.exists(bat_path):
-            print(f"  ✓ Startup BAT CREATED at: {bat_path}")
-            with open(bat_path, 'r') as f:
-                content = f.read()
-                print(f"  - BAT Content Preview: {content[:100]}...")
-        else:
-            print("  ! Startup BAT NOT FOUND even after enabling.")
-    else:
-        print("  ! enable_autostart() returned False.")
+class FeatureChecks(unittest.TestCase):
+    def test_autostart_in_disposable_profile(self):
+        from utils.startup import disable_autostart, enable_autostart
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, APPDATA=folder):
+            self.assertTrue(enable_autostart())
+            scripts = list(Path(folder).rglob("*JarvisCopilot.bat"))
+            self.assertEqual(len(scripts), 1)
+            self.assertIn("main.py", scripts[0].read_text())
+            self.assertTrue(disable_autostart())
+            self.assertFalse(scripts[0].exists())
 
-def test_genesis_evolution():
-    print("\n[2] Verifying Genesis Evolution Mode...")
-    from skills import discover_skills
-    
-    # Dummy skill for test
-    dummy_skill_content = """
-SKILL_NAME = 'dumbo_skill'
-def execute(intent, **kwargs):
-    return {'success': True, 'message': 'Hello from the evolution!'}
-"""
-    skill_path = os.path.abspath("skills/dumbo_skill.py")
-    try:
-        with open(skill_path, "w") as f:
-            f.write(dummy_skill_content)
-        print(f"  - Dummy skill 'dumbo_skill' written to {skill_path}")
-        
-        # Trigger hot-reload
-        discover_skills(log_results=False)
-        
-        # Verify execution
-        from skills import execute_skill
-        res = execute_skill("dumbo_skill", "test")
-        if res and res.get('success'):
-            print("  ✓ Genesis Hot-Reload: SUCCESS! New skill executes correctly.")
-        else:
-            print("  ! Genesis Hot-Reload: FAILED execution.")
-            
-    except Exception as e:
-        print(f"  ! Genesis Error: {e}")
-    finally:
-        if os.path.exists(skill_path):
+    def test_only_registered_skills_are_available(self):
+        import skills
+        from core.skill_policy import BUNDLED
+        self.assertEqual(skills.available_names(), set(BUNDLED))
+        result = skills.execute_skill("unregistered_probe", "fixture")
+        self.assertEqual(result["status"], "skill_blocked")
+
+    def test_monitor_starts_and_stops(self):
+        from triggers.system_monitor import SystemMonitor
+        from utils.events import EventBus
+        monitor = SystemMonitor(EventBus(), interval_sec=0.05)
+        with patch.object(monitor, "_check_app_health"), patch.object(monitor, "_check_disk_health"), patch.object(
+                monitor, "_check_ram_offender"):
+            monitor.start()
             try:
-                os.remove(skill_path)
-            except: pass
+                self.assertTrue(monitor._thread.is_alive())
+            finally:
+                monitor.stop()
+            self.assertFalse(monitor._thread.is_alive())
 
-def test_monitoring_proactivity():
-    print("\n[3] Verifying Iron Man Monitor proactivity...")
-    from triggers.system_monitor import SystemMonitor
-    from utils.events import EventBus
-    
-    received_event = []
-    def on_warning(data=None):
-        received_event.append(data)
-        
-    bus = EventBus()
-    bus.subscribe("proactive_warning", on_warning)
-    
-    monitor = SystemMonitor(bus)
-    monitor.start()
-    
-    print("  - Monitor thread started. Checking state...")
-    time.sleep(1)
-    
-    # Corrected attribute from _thread check
-    if hasattr(monitor, '_thread') and monitor._thread and monitor._thread.is_alive():
-        print("  ✓ Monitor thread is ALIVE and Proactive.")
-    else:
-        print("  ! Monitor thread is NOT RUNNING.")
-        
-    monitor.stop()
+    def test_denied_webhook_does_not_submit(self):
+        from skills.automation_agent import execute
+        with patch("config.N8N_WEBHOOK_URL", "https://example.org/hook"), patch(
+                "core.action_policy.ActionApprovalManager.request", return_value=False), patch(
+                "executor.n8n_executor.requests.post") as send:
+            result = execute("test event")
+            self.assertFalse(result["success"])
+            self.assertIn(result["status"], {"approval_required", "skill_blocked"})
+            send.assert_not_called()
 
-def test_n8n_automation():
-    print("\n[4] Verifying N8N/Automation skill integrity...")
-    try:
-        from skills.automation_agent import execute as auto_exec
-        res = auto_exec("turn off the living room lights")
-        if res:
-            print(f"  ✓ Automation Skill: Integrity check passed. Result: {res.get('message', 'No message')}")
-    except Exception as e:
-        print(f"  ! Automation Agent Error: {e}")
 
 if __name__ == "__main__":
-    test_autostart_persistence()
-    test_genesis_evolution()
-    test_monitoring_proactivity()
-    test_n8n_automation()
-    print("\n--- ALL FEATURES VERIFIED ---")
+    unittest.main()

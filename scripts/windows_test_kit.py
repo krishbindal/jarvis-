@@ -63,6 +63,9 @@ def safe_env(app):
                WAKE_MODEL_NAME="", VOICE_MODEL_PATH=str(app / "voice" / "model"), PYGAME_HIDE_SUPPORT_PROMPT="1",
                N8N_WEBHOOK_URL="", JARVIS_ALLOW_CLOUD_STT="0", JARVIS_ALLOW_CLOUD_TTS="0",
                JARVIS_LOG_COMMAND_TEXT="0")
+    for key in ("JARVIS_BLOCK_SKILLS", "JARVIS_BLOCK_SKILL_CAPABILITIES"):
+        if key in os.environ:
+            env[key] = os.environ[key]
     return env
 
 

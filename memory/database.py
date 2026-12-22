@@ -65,9 +65,22 @@ class MemoryDB:
                 CREATE TABLE IF NOT EXISTS dashboard_reminders (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     due REAL NOT NULL,
-                    message TEXT NOT NULL
+                    message TEXT NOT NULL,
+                    interval_seconds INTEGER NOT NULL DEFAULT 0,
+                    paused INTEGER NOT NULL DEFAULT 0
                 )
             """)
+            # Keep existing one-time reminders on upgrade. Recheck under the
+            # write lock if another dashboard is upgrading the same database.
+            def reminder_columns():
+                return {row[1] for row in cursor.execute("PRAGMA table_info(dashboard_reminders)")}
+            if not {"interval_seconds", "paused"} <= reminder_columns():
+                cursor.execute("BEGIN IMMEDIATE")
+                if "interval_seconds" not in reminder_columns():
+                    cursor.execute("ALTER TABLE dashboard_reminders ADD COLUMN interval_seconds INTEGER NOT NULL DEFAULT 0")
+                if "paused" not in reminder_columns():
+                    cursor.execute("ALTER TABLE dashboard_reminders ADD COLUMN paused INTEGER NOT NULL DEFAULT 0")
+                conn.commit()
 
             # Phase 24: Usage Stats for Habit Tracking
             cursor.execute('''

@@ -11,6 +11,8 @@ from core.action_policy import ApprovalPreview, check_action
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "reminder"
 SKILL_DESCRIPTION = "Set reminders such as 'remind me in 5 minutes to check the build'."
 SKILL_PATTERNS = [
@@ -57,6 +59,7 @@ def cancel_all_reminders() -> int:
     return len(outstanding)
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     if not isinstance(target, str):
         return {"success": False, "status": "invalid_request", "message": "A text reminder is required."}

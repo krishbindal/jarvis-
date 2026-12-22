@@ -9,6 +9,8 @@ from core.privacy import redact
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+from core.skill_policy import skill_entry
+
 SKILL_NAME = "forge"
 SKILL_DESCRIPTION = "Draft a skill for manual review, not installation"
 SKILL_PATTERNS = [
@@ -25,6 +27,7 @@ This candidate must not be installed or executed automatically.
 """
 
 
+@skill_entry(SKILL_NAME)
 def execute(target: str, extra: Dict[str, Any] = None) -> Dict[str, Any]:
     requirements = target or (extra or {}).get("requirements")
     if type(requirements) is not str or not requirements.strip() or len(requirements) > 4096:

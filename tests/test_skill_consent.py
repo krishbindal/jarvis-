@@ -14,7 +14,7 @@ class SkillConsentTests(unittest.TestCase):
         self.ask = self.enterContext(patch.object(get_action_approvals(), "request", return_value=False))
         self.browser = self.enterContext(patch("webbrowser.open"))
         self.launch = self.enterContext(patch("os.startfile", create=True))
-        self.fetch = self.enterContext(patch("brain.researcher.requests.get"))
+        self.fetch = self.enterContext(patch("brain.researcher.fetch_json"))
         self.timer = self.enterContext(patch("skills.reminder.threading.Timer"))
         self.api = Mock()
         self.enterContext(patch.dict(sys.modules, {"playwright.sync_api": self.api}))
