@@ -9,6 +9,7 @@ import re
 
 import requests
 
+from brain.research_evidence import clean_passage, crossref_abstract, openalex_abstract
 from brain.researcher import _article_sources
 from core.action_policy import ApprovalPreview, check_action
 from core.command_control import command_cancelled, cancelled_result
@@ -21,7 +22,7 @@ _ENDPOINTS = {"Wikipedia": WIKIPEDIA, "Crossref": CROSSREF, "OpenAlex": OPENALEX
 
 
 def _doi(value):
-    if not isinstance(value, str):
+    if not isinstance(value, str) or len(value) > 300 or redact(value) != value:
         return ""
     value = value.lower().removeprefix("https://doi.org/")
     return value if _DOI.fullmatch(value) and not {"", ".", ".."}.intersection(value.split("/")) else ""
@@ -47,14 +48,14 @@ def _papers(provider, topic, exact):
             # Crossref's single-record endpoint avoids an expensive filtered search.
             data, _ = fetch_json(CROSSREF, {}, doi=topic)
         else:
-            data, _ = fetch_json(CROSSREF, {"rows": 3, "select": "title,DOI,published,publisher,type",
+            data, _ = fetch_json(CROSSREF, {"rows": 3, "select": "title,DOI,published,publisher,type,abstract",
                                             "query.title": topic})
         message = data.get("message")
         if data.get("status") != "ok" or not isinstance(message, dict):
             raise ValueError("Invalid Crossref response")
         items = [message] if exact else message.get("items")
     else:
-        params = {"per_page": 3, "select": "id,display_name,doi,publication_year,type"}
+        params = {"per_page": 3, "select": "id,display_name,doi,publication_year,type,abstract_inverted_index"}
         params.update({"filter": "doi:" + topic} if exact else {"search": topic})
         data, _ = fetch_json(OPENALEX, params)
         items = data.get("results")
@@ -76,7 +77,12 @@ def _papers(provider, topic, exact):
             continue
         if type(year) is not int or not 1000 <= year <= date.today().year + 1:
             year = None
-        rows.append({"title": title, "year": year, "url": "https://doi.org/" + identifier})
+        row = {"title": title, "year": year, "url": "https://doi.org/" + identifier}
+        passage = (crossref_abstract(item.get("abstract")) if provider == "Crossref"
+                   else openalex_abstract(item.get("abstract_inverted_index")))
+        if passage:
+            row.update(excerpt=passage, passage_origin=provider + " abstract")
+        rows.append(row)
     return rows
 
 
@@ -107,6 +113,11 @@ def _extract_sources(results):
                 source.setdefault("differences", []).append({
                     "index": provider, "title": row["title"], "year": row.get("year")
                 })
+            if source["conflict"]:
+                source.pop("excerpt", None)
+                source.pop("passage_origin", None)
+            elif not source.get("excerpt") and row.get("excerpt"):
+                source.update(excerpt=row["excerpt"], passage_origin=row["passage_origin"])
             if row.get("year") and not source.get("year"):
                 source["year"] = row["year"]
     return list(sources.values())
@@ -159,8 +170,16 @@ def research(topic, *, exact=False):
         if exact:
             for alternate in source.get("differences", []):
                 lines.append(f"{alternate['index']} also returned {alternate['title']} ({alternate['year'] or 'year unknown'})")
-        if "excerpt" in source:
-            lines.append("Excerpt — " + source["excerpt"])
+        excerpt = clean_passage(source.get("excerpt"))
+        if excerpt:
+            origin = source.get("passage_origin", "Wikipedia intro")
+            lines.append(origin + " — " + excerpt[:200] + ("…" if len(excerpt) > 200 else ""))
+    if exact and conflict:
+        summary += " Passages withheld."
+    elif any(clean_passage(row.get("excerpt")) for row in sources):
+        summary += " Try Show source 1 or Check claim followed by a statement."
+    else:
+        summary += " Metadata only. No usable passages."
     return {"success": not (exact and conflict), "status": status, "source_count": len(sources),
             "sources": sources, "providers": states, "output": "\n".join(lines),
-            "message": summary + " Publication records are metadata only. Claims and full texts remain unchecked."}
+            "message": summary + " Claims and full texts remain unchecked."}

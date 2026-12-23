@@ -12,6 +12,8 @@ def direct_request(text):
     if memory:
         return "local_memory", memory
     body = question_body(text)
+    if re.match(r"^(?:show\s+source|(?:check|verify)\s+claim|clear\s+research)\b", body, re.I):
+        return "research_followup", body
     # Keep an explicit topic intact, including words such as "and" and "then".
     if re.match(r"^(?:(?:deep[ -])?research|verify doi|check doi)\b", body, re.I):
         return "research_sources", body
@@ -40,15 +42,22 @@ def direct_request(text):
     return None
 
 
-def execute_direct(request, source, reply_number):
+def execute_direct(request, source, reply_number, *, research=None):
     action, operand = request
     if command_cancelled():
         return cancelled_result()
     if source not in {"text", "voice"} or reply_number is not None:
         return {"success": False, "status": "unavailable", "message": "Use a standalone dashboard command."}
+    if action == "research_followup" and research is not None:
+        return research.followup(source, operand)
     if action == "research_sources":
         from skills import execute_skill
-        return execute_skill("deep_research", operand)
+        if research is not None:
+            research.clear(source)
+        result = execute_skill("deep_research", operand)
+        if research is not None:
+            research.remember(source, result)
+        return result
     if action == "local_memory":
         return manage_memory(operand)
     if action == "dashboard_reminder":

@@ -29,6 +29,9 @@ Enter one command at a time. Use **Show Details** to inspect the exact text befo
 | `Skill permissions` | Review the 12 registered skills and their capabilities. Use `Disable skill music` or `Enable skill music` to change session access after confirmation. |
 | `Research solar energy` | Approve sending the topic to Wikipedia, Crossref and OpenAlex. Compare excerpts and publication links. |
 | `Verify DOI 10.1038/s41467-023-41971-7` | Compare the exact DOI, title and year in Crossref and OpenAlex. Review partial results or disagreements. |
+| `Show source 1` | Display the first record and its available Wikipedia introduction or abstract. |
+| `Check claim Solar energy can supply electricity.` | Search the last source list locally. Compare the quoted wording and links. |
+| `Clear research` | Forget the current list for this input channel. Earlier dashboard output remains visible. |
 | `Use reasoning model TAG` | In local mode, substitute an installed tag from AI status. `Clear reasoning model` restores single-model chat. |
 | `Save reminder every 30 minutes to stretch` | Confirm a repeating dashboard message. Use `Pause saved reminder 1`, `Resume saved reminder 1` or `Cancel saved reminder 1` with its ID. |
 | `Remember project: Atlas` | Confirm a new local entry. Repeat with a different value to review the previous and proposed values. |
@@ -57,7 +60,7 @@ Unknown entries block all skill calls until corrected and restarted. A session c
 
 The optional reasoning tag applies to local conversational answers. A heuristic scores length, code, math, reasoning and multi-part prompts. Scores of 0.30 or higher select the approved reasoning tag. The dashboard reports the model used. If the tag disappears or its advertised digest changes, JARVIS uses the primary tag and indicates fallback. Tool planning stays on the primary tag. Select models you trust and can run within the local timeout.
 
-Research sends only the approved topic or identifier as query data to the displayed services. Index results are bibliographic records. Follow the links to inspect the original studies before relying on their claims. Provider rate limits, timeouts and unsupported identifiers can leave partial coverage. The source list combines records by DOI, so two indexes describing one paper count as one link.
+Research sends only the approved topic or identifier as query data to the displayed services. Indexes may also return abstracts. Follow the links to inspect the original studies before relying on their claims. Provider rate limits, timeouts and unsupported identifiers can leave partial coverage. The source list combines records by DOI, so two indexes describing one paper count as one link.
 
 ## Guided Windows hardware test
 
@@ -365,7 +368,11 @@ See the [deep audit findings](docs/DEEP_AUDIT.md) and the [release-readiness che
 
 ### Source-backed research and honest launch status
 
-The `deep_research` skill currently retrieves **up to three real English Wikipedia article introductions** through the Wikimedia API. It includes the retrieved article URLs, labels those excerpts as a *limited encyclopedia overview*, and fails if it cannot retrieve any attributable sources. **This is not a comprehensive web search, real-time news research, independent fact-check, or guarantee that article content is accurate.** Jarvis no longer prompts an AI to pretend it searched the web or invent citations. An internet connection is required.
+Try `Verify DOI 10.1038/s41467-023-41971-7`, approve the lookup and type `Show source 1`. If an abstract is available, copy a complete sentence after `Check claim `. Change a year and repeat. The dashboard distinguishes a matching sentence from related wording and highlights some number, unit and negation differences. Case and internal punctuation matter. Compare each quote with its linked publication before relying on it. A match cannot establish truth.
+
+`Research solar energy` asks Wikipedia for up to two introductions and two publication indexes for up to three records each. The legacy skill path for general investigations retrieves up to three Wikipedia introductions. The standalone commands keep the last approved results in memory separately for text and voice. A new lookup replaces the list even if denied or unsuccessful. Access expires after 15 minutes. Use `Clear research` to discard the list sooner.
+
+Follow-ups run locally. They quote up to three distinct records and exclude conflicting records and titles from matching. The search can miss paraphrases, abbreviations, unsupported markup and incomplete excerpts. It does not retrieve full papers. Run `python -m scripts.evaluate_research_evidence` for the offline citation checks.
 
 On Windows, `Open Instagram` and `Open Insta app` check registered apps, then exact Start menu and Desktop shortcuts. Review the Windows app ID or shortcut path before approving. A denied, ambiguous or failed launch never switches to the browser. A packaged web app can still use Edge internally. Use `Open Instagram website` for the default browser, `Open Instagram in Chrome` for a standard Chrome installation or `Instagram for @example` for a profile. For registered apps, system utilities and standard browser installations, JARVIS checks for a visible foreground window with the matching Windows app ID or executable path. **APP WINDOW OBSERVED** means two samples matched within 1.5 seconds. A previously open window can match. **APP LAUNCH REQUESTED** means Windows received a request but the window identity remains unconfirmed. This can happen with shortcuts, slow apps and web wrappers. JARVIS stops the remaining steps in that sequence. Check the window before issuing the next command. Neither status verifies the contents of a window or tab. Parsed commands in the LRU cache are now deep-copied on storage and lookup, so downstream execution cannot alter another command's cached target.
 

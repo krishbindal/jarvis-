@@ -18,6 +18,8 @@ Adapted from [open-jarvis/OpenJarvis at efc83db](https://github.com/open-jarvis/
 - `learning/routing/complexity.py` and `learning/routing/router.py` → `brain/query_routing.py` and `brain/providers/ollama.py`. Modified English query signals and token budgets for opt-in local conversation routing.
 - `agents/deep_research.py` → `brain/source_report.py`. Collect and deduplicate structured URLs across approved public providers with explicit conflict reporting.
 
-Design references for independent desktop implementations include `sessions/compression.py` (history limits), `tools/memory_manage.py` and `tools/user_profile_manage.py` (local entries and preferences), `engine/_discovery.py` (Ollama selection) and `scheduler/scheduler.py` (saved reminders).
+- `connectors/hybrid_search.py` → `brain/research_evidence.py`. Reciprocal rank fusion adapted for BM25 and adjacent-word rankings on the current set of passages.
+
+Design references for independent desktop implementations include `templates/data/fact-checker.toml` (evidence review), `evals/scorers/doc_qa.py` (citation scoring), `sessions/compression.py` (history limits), `tools/memory_manage.py` and `tools/user_profile_manage.py` (local entries and preferences), `engine/_discovery.py` (Ollama selection) and `scheduler/scheduler.py` (saved reminders).
 
 These modules were modified for this project. The upstream daemon, models, services and third-party plugins are not bundled.

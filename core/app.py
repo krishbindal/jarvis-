@@ -321,7 +321,8 @@ class JarvisApp:
         # of planner prompts, persistent interactions and speech providers.
         direct = direct_request(payload.get("text") or "")
         if direct and not payload.get("voice_reply_only"):
-            result = execute_direct(direct, source, payload.get("voice_reply_to"))
+            result = execute_direct(direct, source, payload.get("voice_reply_to"),
+                                    research=getattr(self._context, "research", None))
             self._events.emit("command_result", {"action": direct[0], **result})
             self._interactions.reset()
             self._interactions.finish("See the result on screen.")
