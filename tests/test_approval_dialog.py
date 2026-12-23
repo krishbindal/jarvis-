@@ -368,7 +368,7 @@ class ApprovalDialogTests(unittest.TestCase):
             self.assertTrue(finished.get(timeout=2))
             self.assertEqual(results[0]["status"], "clarification_required")
             self.assertFalse(self.window._approval_boxes)
-            self.wait_for(lambda: time.time() - listener._last_wake_time >= 2.0)
+            # TALK is a manual wake. A silent clarification must allow an immediate reply.
             deliver("calculator.wav", "calculator")
             self.wait_for(lambda: bool(self.window._approval_boxes))
             box = next(iter(self.window._approval_boxes.values()))

@@ -371,12 +371,12 @@ class VoiceListener:
     def _on_overlay_state(self, payload: dict):
         """Track if JARVIS is speaking to avoid hearing himself."""
         state = payload.get("state", "").lower()
-        self._is_jarvis_speaking = (state == "speaking")
-        if self._is_jarvis_speaking:
+        speaking = state == "speaking"
+        # Only a transition out of speech needs an echo cooldown. Silent UI
+        # updates can occur immediately before a reply or a Stop command.
+        if self._is_jarvis_speaking and not speaking:
             self._last_speaking_ts = time.time()
-        else:
-            # Mark when he stopped for a short cooldown
-            self._last_speaking_ts = time.time()
+        self._is_jarvis_speaking = speaking
 
     def _callback(self, indata, frames, time_info, status):
         """Queue a short audio frame; ML and event handlers run on a worker."""
