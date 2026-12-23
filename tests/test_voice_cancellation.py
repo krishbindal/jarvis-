@@ -36,6 +36,28 @@ class VoiceCancellationTests(unittest.TestCase):
         self.listener.rec.Result.return_value = json.dumps(result)
         self.listener._process_audio(bytes(1024))
 
+    def test_silent_dashboard_updates_do_not_discard_immediate_speech(self):
+        for state in ("thinking", "acting", "idle", "listening"):
+            self.bus.emit("overlay_state", {"state": state})
+            self.speak("stop")
+        self.assertEqual(len(self.commands), 4)
+        self.upload.assert_not_called()
+
+    def test_speech_end_still_suppresses_echo_without_extending_on_ui_updates(self):
+        with patch.object(voice.time, "time", return_value=100.0) as now:
+            self.bus.emit("overlay_state", {"state": "speaking"})
+            now.return_value = 103.0
+            self.bus.emit("overlay_state", {"state": "idle"})
+            self.wake()
+            self.listener.rec.Result.return_value = json.dumps({"text": "stop"})
+            now.return_value = 103.2
+            self.bus.emit("overlay_state", {"state": "thinking"})
+            self.listener._process_audio(bytes(1024))
+            self.listener.rec.AcceptWaveform.assert_not_called()
+            now.return_value = 103.31
+            self.listener._process_audio(bytes(1024))
+        self.assertEqual(self.commands, [{"text": "stop", "source": "voice"}])
+
     def test_control_words_bypass_upload_and_worker_even_with_cloud_enabled(self):
         with patch.object(voice.threading, "Thread") as worker:
             for phrase in ("Stop!", "cancel.", "abort", "quiet", "please stop", "stop everything", "kill task"):
@@ -49,7 +71,8 @@ class VoiceCancellationTests(unittest.TestCase):
 
     def test_recognized_local_memory_and_weather_skip_audio_upload(self):
         phrases = ("remember project is atlas", "list memories", "recall memory project",
-                   "weather in london", "what is my name", "ai status")
+                   "weather in london", "what is my name", "ai status",
+                   "show source one", "check claim solar output rose", "clear research")
         with patch.object(voice.threading, "Thread") as worker:
             for phrase in phrases:
                 self.speak(phrase)

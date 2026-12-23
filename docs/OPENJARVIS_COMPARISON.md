@@ -11,6 +11,16 @@
 
 The inventory includes every Git blob at both revisions. Test modules are files matching `test_*.py` anywhere under `tests/`. Workflows are YAML files under `.github/workflows/`. I checked 2,217 extracted upstream text files against their Git blob IDs. The other 23 files are inventory-only. The table below links representative implementations for 62 topics. Related components may solve different problems. This is selective source review with a complete file inventory. I did not execute OpenJarvis, audit every line, or benchmark the two projects against each other. Counts measure scope only.
 
+## Fourth adaptation pass
+
+[Upstream changes through 6b53aac](https://github.com/open-jarvis/OpenJarvis/compare/7a012ddb75e159b43b6bc001514551ffe28af1d3...6b53aac159c1c9f011bec070a9d26fbb5bc7a9ce) left the referenced code unchanged.
+
+- The [hybrid search ranker](https://github.com/open-jarvis/OpenJarvis/blob/efc83dbcf435f1161afdc9f55a20260ba725810f/src/openjarvis/connectors/hybrid_search.py) combines keyword and vector rankings. The [desktop version](../brain/research_evidence.py) combines BM25 with adjacent-word matches. It uses the last research response locally and requires no embedding model or additional requests.
+- The [fact-checker template](https://github.com/open-jarvis/OpenJarvis/blob/efc83dbcf435f1161afdc9f55a20260ba725810f/src/openjarvis/templates/data/fact-checker.toml) and [document QA scorer](https://github.com/open-jarvis/OpenJarvis/blob/efc83dbcf435f1161afdc9f55a20260ba725810f/src/openjarvis/evals/scorers/doc_qa.py) inspired a separate desktop workflow. It displays the exact passage, provider and link. Positions refer to the displayed, whitespace-normalized excerpt. Even an exact match leaves truth unverified.
+- [Offline checks](../scripts/evaluate_research_evidence.py) test first-source selection, quote offsets, altered claims and abstention. Run `python -m scripts.evaluate_research_evidence`. These development cases cannot measure general factual accuracy. A useful follow-up is a held-out evaluation with paraphrases, competing evidence and human judgments.
+
+The [local validation record](evaluations/cited-passages-29fd478.json) covers the offline benchmark, live queries, voice regression and packaged update. All 16 synthetic citation cases passed after tuning the minimum term overlap on these examples. The first solar query returned five links when Crossref was unavailable for that request. On repeat, solar and wind each returned eight. The Qt DOI test matched the original sentence and flagged a changed year. The voice fixture reproduced a dropped reply after a silent dashboard update. The corrected version accepted an immediate reply in three consecutive simulated denials. All 721 local tests passed with no skips. Combined statement and branch coverage was 77.10%. Physical Windows and real microphone behavior remain untested in this pass.
+
 ## Third adaptation pass
 
 Reviewed the [upstream delta through 7a012dd](https://github.com/open-jarvis/OpenJarvis/compare/4fec6b53db50bcc7b11b2d8183dc635ab1a226a8...7a012ddb75e159b43b6bc001514551ffe28af1d3). Those four commits changed release, accessibility and traffic files. They left the components below unchanged. Earlier tables describe historical versions.
@@ -24,7 +34,7 @@ Reviewed the [upstream delta through 7a012dd](https://github.com/open-jarvis/Ope
 
 See [command examples](../README.md#new-dashboard-commands) and [license mapping](../third_party/openjarvis/README.md). Reproduce the offline checks with `python -m scripts.coverage_tests --artifacts artifacts` and `python -m diagnostics.feature_verification`. To repeat the public lookup, run `Research solar energy` and `Verify DOI 10.1038/s41467-023-41971-7` after reviewing each dialog. Responses depend on service availability. Try `Disable skill deep research`, repeat the research command and check that JARVIS blocks it before external lookup. Re-enable the skill for further searches.
 
-OpenJarvis still offers broader connector, orchestration and multi-engine infrastructure. The next useful extension is claim-level evidence that connects a statement to the exact passage supporting it. Account integrations also require independent permission and revocation checks.
+OpenJarvis still offers broader connector, orchestration and multi-engine infrastructure. The fourth pass adds local passage comparison. Account integrations also require independent permission and revocation checks.
 
 ### Validation of the third pass
 

@@ -75,6 +75,17 @@ class SourceReportTests(unittest.TestCase):
         self.wiki.assert_not_called()
         self.fetch.assert_not_called()
 
+    def test_malformed_entries_and_sensitive_identifiers_are_discarded(self):
+        self.responses[report.OPENALEX]["results"] = [
+            dict(ALEX, doi="10.1234/ghp_" + "a" * 32),
+            dict(ALEX, doi=None), dict(ALEX, publication_year=True)]
+        self.responses[report.CROSSREF]["status"] = "failed"
+        result = self.run_query("Research test")
+        self.assertEqual(result["providers"]["Crossref"], "unavailable")
+        self.assertEqual(result["source_count"], 2)
+        self.assertIsNone(result["sources"][1]["year"])
+        self.assertNotIn("ghp_", str(result))
+
     def test_one_index_is_partial_and_wrong_doi_is_never_attributed(self):
         self.responses[report.OPENALEX]["results"] = [dict(ALEX, doi="10.3333/other")]
         result = self.run_query("Check DOI " + DOI)
@@ -112,6 +123,49 @@ class SourceReportTests(unittest.TestCase):
         out = self.run_query("Research climate")
         self.assertFalse(out["success"])
         self.assertEqual(out["source_count"], 0)
+
+    def test_cited_followup_is_local_and_does_not_repeat_claim_to_speech(self):
+        self.responses[report.CROSSREF]["message"]["items"][0] = dict(
+            CROSS, abstract="<p>First sentence. Solar power increased by 12%.</p>")
+        self.run_query("Research solar power")
+        self.assertIn("Crossref abstract", self.run_query("Show source 2")["output"])
+        self.assertEqual(self.run_query("Show source 3")["status"], "invalid_source")
+        result = self.run_query("Check claim Solar power increased by 12%.")
+        self.assertEqual(result["status"], "sentence_match")
+        self.assertEqual(result["citations"][0]["source"], 2)
+        self.assertEqual(result["citations"][0]["url"], "https://doi.org/" + DOI)
+        self.assertNotIn("12%", str(self.app._context.snapshot()))
+        self.app._interactions.finish.assert_called_with("See the result on screen.")
+        window = Mock(_closed=False)
+        JarvisWindow._on_command_result(window, result)
+        self.assertIn("CLAIM UNVERIFIED", window.status_label.setText.call_args.args[0])
+        self.assertIn("12%", window._append_log.call_args.args[0])
+        self.assertEqual(self.fetch.call_count, 2)
+        self.ask.assert_called_once()
+
+    def test_openalex_fallback_and_conflict_withholding(self):
+        self.responses[report.OPENALEX]["results"] = [dict(ALEX, abstract_inverted_index={"Rain": [0], "falls.": [1]})]
+        self.run_query("Verify DOI " + DOI)
+        self.assertIn("OpenAlex abstract", self.run_query("Show source #1")["output"])
+        self.responses[report.OPENALEX]["results"][0]["publication_year"] = 2020
+        report_result = self.run_query("Research rain")
+        self.assertNotIn("Rain falls", report_result["output"])
+        self.assertIn("Metadata only", self.run_query("Show source 2")["output"])
+        self.assertEqual(self.run_query("Verify claim Rain falls.")["status"], "no_passage_match")
+        self.assertEqual(self.run_query("Verify DOI " + DOI)["status"], "metadata_conflict")
+        self.assertEqual(self.run_query("Show source 1")["status"], "research_missing")
+
+    def test_revoke_clear_and_failed_lookup_prevent_reuse(self):
+        self.run_query("Research rain")
+        with patch.object(skill_policy, "_session", {"deep_research"}):
+            self.assertEqual(self.run_query("Show source 1")["status"], "skill_blocked")
+            self.assertEqual(self.run_query("Clear research")["status"], "research_cleared")
+        self.assertEqual(self.run_query("Show source 1")["status"], "research_missing")
+        self.run_query("Verify DOI " + DOI)
+        self.assertEqual(self.run_query("Check claim Solar energy")["status"], "no_passages")
+        self.ask.return_value = False
+        self.run_query("Research wind")
+        self.assertEqual(self.run_query("Show source 1")["status"], "research_missing")
 
     def test_interruption_discards_results(self):
         stop = Event()

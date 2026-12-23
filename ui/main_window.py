@@ -543,7 +543,7 @@ class JarvisWindow(QMainWindow):
         from core.direct_requests import direct_request
         from core.privacy import redact
         direct = direct_request(text)
-        private = direct and direct[0] in {"local_memory", "dashboard_reminder"}
+        private = direct and direct[0] in {"local_memory", "dashboard_reminder", "research_followup"}
         self._append_log("USR > Local request" if private else f"USR > {redact(text)}")
         self.command_input.clear()
         self._events.emit("command_received", {"text": text})
@@ -565,6 +565,14 @@ class JarvisWindow(QMainWindow):
         elif payload.get("action") == "dashboard_reminder" and reported_success:
             label = "SAVED REMINDERS"
             self._reminder_timer.start(100)
+        elif status == "sentence_match" and reported_success:
+            label = "WORDING MATCH • CLAIM UNVERIFIED"
+        elif status == "related_passages" and reported_success:
+            label = "RELATED PASSAGES • REVIEW REQUIRED"
+        elif status in {"source_displayed", "research_cleared"} and reported_success:
+            label = "LOCAL RESEARCH"
+        elif status in {"no_passages", "no_passage_match"}:
+            label = "INSUFFICIENT EVIDENCE"
         elif status == "metadata_conflict":
             label = "CONFLICTING PUBLICATION RECORDS"
         elif status in {"research_partial", "doi_partial"}:
@@ -613,7 +621,8 @@ class JarvisWindow(QMainWindow):
             note = " • reasoning model unavailable, used primary" if route.get("fallback") else ""
             self._append_log(f"LOCAL AI > {route['model']} • {route['tier']}{note}")
         result = payload.get("exec_result") or payload
-        show_sources = status in {"sources_retrieved", "research_sources", "research_partial", "doi_matched",
+        show_sources = status in {"source_displayed", "sentence_match", "related_passages",
+                                  "sources_retrieved", "research_sources", "research_partial", "doi_matched",
                                   "doi_partial", "sourced_excerpt_retrieval", "page_text_observed", "search_headings_observed"}
         if ((reported_success and show_sources) or status == "metadata_conflict") and isinstance(result, dict):
             output = result.get("output")

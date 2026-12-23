@@ -7,6 +7,7 @@ import threading
 import time
 from typing import Dict, Optional
 
+from brain.research_evidence import ResearchSession
 from core.app_names import resolve_app
 from core.command_control import command_cancelled
 from core.execution_evidence import normalize_executor_result
@@ -28,6 +29,8 @@ class ContextState:
         self._lock = threading.Lock()
         self._pending_target: _TargetQuestion | None = None
         self._question_number = 0
+        # Private to direct commands. Excluded from snapshots sent to planners.
+        self.research = ResearchSession()
         self._state: Dict[str, Optional[str]] = {
             "current_app": None,
             "current_url": None,
